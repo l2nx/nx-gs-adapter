@@ -445,8 +445,8 @@ replies-published == 0}` is visible as a failure rather than as silence
   behalf of a player acting with their own character MUST implement it. Today:
   `BuyFromPrivateStoreCommand`, `SellToPrivateStoreCommand`, `StartPrivateStoreSellCommand`, `StartPrivateStorePackageSellCommand`,
   `StopPrivateStoreCommand`, `SendChatMessageCommand`, `SendPlayerMailCommand` (produced only for the owner of the sender; the host still validates the wire),
-  `AcceptMailCommand`, `ReviveCharacterCommand`, `StartOfflineFishingCommand`, `StopOfflineFishingCommand`,
-  `CheckOfflineFishingCommand`. A new command of that kind implements it from
+  `AcceptMailCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`, `StartOfflineFishingCommand`,
+  `StopOfflineFishingCommand`, `CheckOfflineFishingCommand`. A new command of that kind implements it from
   its first release; the catalog marks each one (see `catalog.md` › Owner verification).
   - `true` — the platform verified, against fresh master-account data, that the acting user owns the
     character. "Fresh" is the platform's bounded-staleness guarantee, not a replica it happened to have.

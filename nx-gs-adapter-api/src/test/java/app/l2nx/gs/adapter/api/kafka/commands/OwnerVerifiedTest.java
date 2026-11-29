@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
 import app.l2nx.gs.adapter.api.domain.item.ItemSnapshot;
+import app.l2nx.gs.adapter.api.kafka.commands.character.clazz.change.ChangeCharacterClassCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.character.revive.ReviveCharacterCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.character.revive.model.RestartPoint;
 import app.l2nx.gs.adapter.api.kafka.commands.chat.SendChatMessageCommand;
@@ -149,6 +151,14 @@ class OwnerVerifiedTest {
                         .ownerVerified(true)
                         .deadline(Instant.parse("2026-10-25T12:00:00Z"))
                         .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000011"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
+                Arguments.of(ChangeCharacterClassCommand.builder()
+                        .characterId(5)
+                        .clazz(CharacterClass.SPELLSINGER)
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-11-29T12:00:00Z"))
+                        .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000021"))
                         .initiator(TestInitiators.USER)
                         .build()),
                 Arguments.of(StartOfflineFishingCommand.builder()

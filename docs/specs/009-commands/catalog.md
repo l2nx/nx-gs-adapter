@@ -81,21 +81,21 @@ same `expiresAt` is therefore idempotent without a key. Host rule, every host: a
 
 **Inputs**
 
-| Field         | Type       | Required    | Notes                                                                                                                                                                                                                                                                 |
-| ------------- | ---------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subjectType` | `String` | yes | `WellKnownBanSubjectTypes` value: `CHARACTER`, `ACCOUNT`, `IP`, `HWID`. Any other value is answered with `VALIDATION_FAILED` |
-| `subjectValue` | `String` | yes | Keyed datum for `subjectType` — char id (as a string), account login, plaintext IP, or HWID hash |
-| `banType`     | `String`   | yes         | `WellKnownBanTypes` value: `GAME_LOGIN`, `CHAT`, `CHAT_SHADOW`, `PARTY`, `JAIL`                                                                                                                                                                                       |
-| `permanent`   | `boolean`  | yes         | Drives expiry: `true` → `expiresAt` MUST be `null`; `false` → `expiresAt` required. Constructor enforces `permanent == (expiresAt == null)`                                                                                                                           |
-| `expiresAt`   | `Instant?` | conditional | Instant the ban lapses; `null` iff `permanent`                                                                                                                                                                                                                        |
-| `publicReason` | `String?` | no          | Human-readable ban reason, shown to the player and stored on the ban row                                                                                                                                                                                           |
-| `issuedBy`    | `String?`  | no          | Admin display name or service identifier, stored on the ban row for audit                                                                                                                                                                                             |
+| Field          | Type       | Required    | Notes                                                                                                                                       |
+| -------------- | ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subjectType`  | `String`   | yes         | `WellKnownBanSubjectTypes` value: `CHARACTER`, `ACCOUNT`, `IP`, `HWID`. Any other value is answered with `VALIDATION_FAILED`                |
+| `subjectValue` | `String`   | yes         | Keyed datum for `subjectType` — char id (as a string), account login, plaintext IP, or HWID hash                                            |
+| `banType`      | `String`   | yes         | `WellKnownBanTypes` value: `GAME_LOGIN`, `CHAT`, `CHAT_SHADOW`, `PARTY`, `JAIL`                                                             |
+| `permanent`    | `boolean`  | yes         | Drives expiry: `true` → `expiresAt` MUST be `null`; `false` → `expiresAt` required. Constructor enforces `permanent == (expiresAt == null)` |
+| `expiresAt`    | `Instant?` | conditional | Instant the ban lapses; `null` iff `permanent`                                                                                              |
+| `publicReason` | `String?`  | no          | Human-readable ban reason, shown to the player and stored on the ban row                                                                    |
+| `issuedBy`     | `String?`  | no          | Admin display name or service identifier, stored on the ban row for audit                                                                   |
 
 **Result** (`BanResult`)
 
 | Field        | Type              | Notes                                                                                                                                                                          |
 | ------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bans`       | `List<BanRecord>` | Every ban row created, extended or found, never `null` or empty: the shadow chat ban included (one per dimension of a deprecated `HARD` fan-out). Each `{source, row}` (below)    |
+| `bans`       | `List<BanRecord>` | Every ban row created, extended or found, never `null` or empty: the shadow chat ban included (one per dimension of a deprecated `HARD` fan-out). Each `{source, row}` (below) |
 | `observedAt` | `Instant`         | Host time the change was applied; the platform orders this reply against the ban sync stream (event timestamp = the engine's read instant, same host clock) by it, newest wins |
 
 `BanRecord`: `source` — required non-blank `String`, a `BanSource` token: `STANDARD` (`row.id` = host ban table row id,
@@ -105,11 +105,11 @@ the command, the same shape the ban sync stream carries.
 
 **Errors**
 
-| Status              | When                                                                                           |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| `NOT_FOUND`         | The subject character / account does not exist                                                |
+| Status              | When                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------ |
+| `NOT_FOUND`         | The subject character / account does not exist                                                   |
 | `VALIDATION_FAILED` | Wire payload missing `subjectType`, `subjectValue`, or `banType`, or an unrecognized combination |
-| `FORBIDDEN`         | Operation rejected on host policy grounds                                                      |
+| `FORBIDDEN`         | Operation rejected on host policy grounds                                                        |
 
 ---
 
@@ -123,25 +123,25 @@ ban) already holds.
 
 **Inputs**
 
-| Field         | Type     | Required | Notes                                                                                            |
-| ------------- | -------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `subjectType` | `String` | yes | `WellKnownBanSubjectTypes` value |
-| `subjectValue` | `String` | yes | Keyed datum for `subjectType` |
-| `banType`     | `String` | yes      | `WellKnownBanTypes` value naming which ban type to clear                                         |
+| Field          | Type     | Required | Notes                                                    |
+| -------------- | -------- | -------- | -------------------------------------------------------- |
+| `subjectType`  | `String` | yes      | `WellKnownBanSubjectTypes` value                         |
+| `subjectValue` | `String` | yes      | Keyed datum for `subjectType`                            |
+| `banType`      | `String` | yes      | `WellKnownBanTypes` value naming which ban type to clear |
 
 **Result** (`UnbanResult`)
 
-| Field         | Type           | Notes                                                                                                                                                   |
-| ------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Field          | Type           | Notes                                                                                                                                                   |
+| -------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `unbannedBans` | `List<BanRef>` | Rows cleared as `{String source, long id}` (`BanRecord` tokens and id spaces). Never `null`; empty when nothing matched — a no-op success, not an error |
-| `observedAt`  | `Instant`      | Host time the change was applied, as in `BanResult`                                                                                                     |
+| `observedAt`   | `Instant`      | Host time the change was applied, as in `BanResult`                                                                                                     |
 
 **Errors**
 
-| Status              | When                                                           |
-| ------------------- | -------------------------------------------------------------- |
+| Status              | When                                                             |
+| ------------------- | ---------------------------------------------------------------- |
 | `VALIDATION_FAILED` | Wire payload missing `subjectType`, `subjectValue`, or `banType` |
-| `FORBIDDEN`         | Operation rejected on host policy grounds                      |
+| `FORBIDDEN`         | Operation rejected on host policy grounds                        |
 
 ---
 
@@ -327,11 +327,11 @@ or to the offline row otherwise. `staffNotes` is a staff-only note (see
 
 **Result** (`SetCharacterAccessLevelResult`)
 
-| Field                 | Type      | Notes                                                                                                      |
-| --------------------- | --------- | ---------------------------------------------------------------------------------------------------------- |
-| `characterId`         | `Long`    | Echo                                                                                                       |
-| `accessLevel`         | `String`  | The level as the host stored it, in the same vocabulary                                                    |
-| `previousAccessLevel` | `String?` | The level before the write, `null` when the host could not read it                                         |
+| Field                 | Type      | Notes                                                                                                             |
+| --------------------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `characterId`         | `Long`    | Echo                                                                                                              |
+| `accessLevel`         | `String`  | The level as the host stored it, in the same vocabulary                                                           |
+| `previousAccessLevel` | `String?` | The level before the write, `null` when the host could not read it                                                |
 | `wasOnline`           | `boolean` | `true` when applied to the in-game character (full effect on next login); `false` when written to the offline row |
 
 **Errors**
@@ -412,6 +412,40 @@ refusal. Idempotent by `idempotencyKey` (command receipts, [`040`](../040-comman
 **Errors.** A missing character is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
 (`ReviveRefusal.REASON`) from the closed enum `ReviveRefusalReason`: `FEATURE_DISABLED`, `RESTART_POINT_UNAVAILABLE`,
 `NOT_DEAD`, `UNSAFE_LOGOUT_LOCATION` are `INVALID_STATE`; `RESTART_POINT_UNSUPPORTED` is `VALIDATION_FAILED`;
+`CHARACTER_BANNED` / `CHARACTER_JAILED` are `FORBIDDEN`. A passed deadline is the rail's `COMMAND_EXPIRED`.
+
+### `ChangeCharacterClassCommand`
+
+Package `character.clazz.change`. Full contract, reason-code table and edge flows:
+[`change-character-class.md`](./change-character-class.md).
+
+**Purpose.** Switch the active class of a character that is out of the game to another class it owns (its base class
+or a subclass), so the next app action runs with it. The host runs its engine's own active-class switch on the
+character loaded out of the world and never places it in the world; a character in the game or in an app session is
+refused. Idempotent by `idempotencyKey` (command receipts, [`040`](../040-command-receipts.md)). Owner-scoped: the
+player is `initiator.userId`.
+
+**Inputs**
+
+| Field            | Type             | Required | Notes                                                                                                      |
+| ---------------- | ---------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `characterId`    | `int`            | yes      | Character whose active class changes                                                                       |
+| `clazz`          | `CharacterClass` | yes      | Target class token, as in the class roster (no numeric id); the host resolves its id and the engine's slot |
+| `ownerVerified`  | `boolean`        | no       | See Cross-cutting › Owner verification; absent reads as `false`                                            |
+| `deadline`       | `Instant`        | yes      | Moment after which the host MUST refuse with `COMMAND_EXPIRED`; checked before anything is read or changed |
+| `idempotencyKey` | `UUID`           | yes      | Business identity of the change, stable across retries; a retry after success answers the recorded result  |
+
+**Result** (`ChangeCharacterClassResult`)
+
+| Field             | Type             | Notes                          |
+| ----------------- | ---------------- | ------------------------------ |
+| `previousClass`   | `CharacterClass` | Active class before the change |
+| `clazz`           | `CharacterClass` | Active class now               |
+| `level`           | `int`            | Level of the new active class  |
+
+**Errors.** A missing character is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
+(`ClassChangeRefusal.REASON`) from the closed enum `ClassChangeRefusalReason`: `FEATURE_DISABLED`, `CHARACTER_ONLINE`,
+`DEAD`, `ALREADY_ACTIVE`, `NOT_IN_PEACE_ZONE` are `INVALID_STATE`; `CLASS_NOT_OWNED` is `VALIDATION_FAILED`;
 `CHARACTER_BANNED` / `CHARACTER_JAILED` are `FORBIDDEN`. A passed deadline is the rail's `COMMAND_EXPIRED`.
 
 ---
@@ -874,8 +908,8 @@ fishing. There is no online start. Every store started by this command is an app
 
 **Start cooldown.** A start of a character whose previous app private-store session (sell, package sell or buy, open or
 closed) really started less than N minutes ago is refused with `COOLDOWN` (`INVALID_STATE`) plus `retryAt` (that start
-plus N), against dumping prices by restarting the store. N is `app.private-store.start-cooldown-minutes` of the host's app
-settings file (default 5, `0` turns the rule off). The scope is the character: another character of the same master
+plus N), against dumping prices by restarting the store. N is `app.session.private-store.start-cooldown-minutes` of the host's
+app settings file (default 5, `0` turns the rule off). The scope is the character: another character of the same master
 account is not held back, and a store opened in the game does not count. The host reads the previous start through
 `NxAppSessions.findLastStartedByCharacter(characterId, OFFLINE_PRIVATE_STORE)` ([`038`](../038-app-offline-sessions.md) R21, R23);
 a failed read refuses the start as temporarily unavailable, never as "no previous session". Every start command applies
@@ -887,7 +921,7 @@ it (sell, package sell, buy); `StopPrivateStoreCommand` never waits for it.
 | ------------------ | ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `characterId`      | `int`            | yes      | Character to open the store for                                                                                                                                                                                                                                                                                                                                                                                      |
 | `title`            | `String?`        | no       | Store banner text shown above the seller, max 29 characters, host-sanitized. `null` falls back to the host's default                                                                                                                                                                                                                                                                                                 |
-| `lines`            | `List<SellLine>` | yes      | Offered stacks, non-empty. Each `SellLine`: `itemId` (`int`, inventory instance object-id), `count` (`long`, positive), `priceAdena` (`long`, non-negative on the wire, the host refuses what its store rules forbid; engine charges `count * priceAdena` for the whole stack)                                                                                                                                                                |
+| `lines`            | `List<SellLine>` | yes      | Offered stacks, non-empty. Each `SellLine`: `itemId` (`int`, inventory instance object-id), `count` (`long`, positive), `priceAdena` (`long`, non-negative on the wire, the host refuses what its store rules forbid; engine charges `count * priceAdena` for the whole stack)                                                                                                                                       |
 | `sellerFeePercent` | `Integer?`       | no       | Seller fee, whole percent, not negative; `null` = no fee. The platform decides the rate; the host rejects a negative percent and one above `100` (proceeds cannot go negative). Declared on the sell branch (the abstract class shared by `StartPrivateStoreSellCommand` and `StartPrivateStorePackageSellCommand`), not on the base `StartPrivateStoreCommand`: a buy store has no seller. See **Seller fee** below |
 | `offlineAllowed`   | `Boolean`        | no       | Platform's verdict on the offline-store quota, taken before dispatch. `false`: the host refuses with `OFFLINE_QUOTA_EXCEEDED` (`INVALID_STATE`) before loading anything. `null` (older platform) reads as allowed                                                                                                                                                                                                    |
 | `ownerVerified`    | `boolean`        | no       | `true` only when the platform verified, against fresh master-account data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                                                                                                                                                                                                                                  |
@@ -1348,7 +1382,7 @@ Commands the platform sends on behalf of a player acting with their own characte
 `OwnerVerified` and carry `ownerVerified` (spec R28): `SendChatMessageCommand`,
 `StartPrivateStoreSellCommand`, `StartPrivateStorePackageSellCommand`, `StartPrivateStoreBuyCommand`,
 `StopPrivateStoreCommand`, `BuyFromPrivateStoreCommand`, `SellToPrivateStoreCommand`, `SendPlayerMailCommand`, `AcceptMailCommand`, `StartOfflineFishingCommand`,
-`StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`.
+`StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`.
 
 - `true` means the platform verified, against fresh master-account data, that the acting user owns
   the character. Everything else sends `false`: staff actions, socially linked characters, the
