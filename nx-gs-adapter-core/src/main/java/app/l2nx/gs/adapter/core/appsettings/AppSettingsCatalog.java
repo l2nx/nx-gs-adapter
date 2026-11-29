@@ -1,14 +1,19 @@
 package app.l2nx.gs.adapter.core.appsettings;
 
 import app.l2nx.gs.adapter.api.Vocabularies;
-import app.l2nx.gs.adapter.api.domain.character.ActivityType;
 import app.l2nx.gs.adapter.api.kafka.events.chat.model.ChatChannel;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.AppSessionRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.FishingSessionRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.HistoryRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.PhantomRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.PrivateStoreSessionRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.RestoreRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.ReviveTownMode;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.ShutdownRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.SpotOrder;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -20,32 +25,31 @@ import org.jspecify.annotations.Nullable;
 
 final class AppSettingsCatalog {
 
-    private static final Map<ActivityType, String> SESSION_TYPE_TOKENS = sessionTypeTokens();
-
-    static final String PHANTOM_TITLE_TEXT = "app.phantom.title.text";
-    static final String PHANTOM_TITLE_COLOR = "app.phantom.title.color";
-    static final String RECENT_LOGOUT_MINUTES = "app.session.recent-logout-minutes";
+    static final String RECENTLY_LEFT_GAME_MINUTES = "app.session.recently-left-game-minutes";
     static final String RESTART_WINDOW_MINUTES = "app.session.restart-window-minutes";
     static final String RETURN_THRESHOLD_MINUTES = "app.session.return-threshold-minutes";
-    static final String PRIVATE_STORE_ENABLED = enabledKey(ActivityType.OFFLINE_PRIVATE_STORE);
-    static final String PRIVATE_STORE_START_COOLDOWN_MINUTES = "app.private-store.start-cooldown-minutes";
-    static final String FISHING_ENABLED = enabledKey(ActivityType.OFFLINE_FISHING);
-    static final String FISHING_START_COOLDOWN_MINUTES = "app.fishing.start-cooldown-minutes";
-    static final String FISHING_MIN_DURATION_MINUTES = "app.fishing.min-duration-minutes";
-    static final String FISHING_MAX_DURATION_MINUTES = "app.fishing.max-duration-minutes";
-    static final String FISHING_FLOAT_DISTANCE = "app.fishing.float-distance";
-    static final String FISHING_SPOT_ORDER = "app.fishing.spot-order";
-    static final String FISHING_SPOT_POOL = "app.fishing.spot-pool";
-    static final String REVIVE_ENABLED = "app.revive.enabled";
-    static final String REVIVE_TOWN_MODE = "app.revive.town.mode";
-    static final String REVIVE_TOWN_SPOT_POOL = "app.revive.town.spot-pool";
+    static final String PHANTOM_TITLE_TEXT = "app.session.phantom.title.text";
+    static final String PHANTOM_TITLE_COLOR = "app.session.phantom.title.color";
+    static final String PRIVATE_STORE_ENABLED = "app.session.private-store.enabled";
+    static final String PRIVATE_STORE_START_COOLDOWN_MINUTES = "app.session.private-store.start-cooldown-minutes";
+    static final String FISHING_ENABLED = "app.session.fishing.enabled";
+    static final String FISHING_START_COOLDOWN_MINUTES = "app.session.fishing.start-cooldown-minutes";
+    static final String FISHING_MIN_DURATION_MINUTES = "app.session.fishing.min-duration-minutes";
+    static final String FISHING_MAX_DURATION_MINUTES = "app.session.fishing.max-duration-minutes";
+    static final String FISHING_FLOAT_DISTANCE = "app.session.fishing.float-distance";
+    static final String FISHING_SPOT_ORDER = "app.session.fishing.spot-order";
+    static final String FISHING_SPOT_POOL = "app.session.fishing.spot-pool";
+    static final String RESTORE_BATCH_SIZE = "app.session.restore.batch-size";
+    static final String RESTORE_BATCH_PAUSE_MILLIS = "app.session.restore.batch-pause-millis";
+    static final String SHUTDOWN_RESULT_MILLIS_PER_SESSION = "app.session.shutdown.result-millis-per-session";
+    static final String HISTORY_RETENTION_DAYS = "app.session.history.retention-days";
+    static final String REVIVE_ENABLED = "app.character.revive.enabled";
+    static final String REVIVE_TOWN_MODE = "app.character.revive.town.mode";
+    static final String REVIVE_TOWN_SPOT_POOL = "app.character.revive.town.spot-pool";
+    static final String CLASS_CHANGE_ENABLED = "app.character.class-change.enabled";
     static final String CHAT_ENABLED = "app.chat.enabled";
     static final String CHAT_ONLINE_SEND_CHANNELS = "app.chat.online-send-channels";
     static final String CHAT_OFFLINE_SEND_CHANNELS = "app.chat.offline-send-channels";
-    static final String RESTORE_BATCH_SIZE = "app.restore.batch-size";
-    static final String RESTORE_BATCH_PAUSE_MILLIS = "app.restore.batch-pause-millis";
-    static final String SHUTDOWN_RESULT_MILLIS_PER_SESSION = "app.shutdown.result-millis-per-session";
-    static final String HISTORY_RETENTION_DAYS = "app.history.retention-days";
 
     static final String UNSET = "<unset>";
     /** An empty list that is a value of its own, not a fallback to a default. */
@@ -54,9 +58,6 @@ final class AppSettingsCatalog {
     private static final Pattern RGB_HEX = Pattern.compile("[0-9A-Fa-f]{6}");
 
     private static final Set<ChatChannel> SENDABLE_FROM_APP = sendableFromApp();
-
-    /** In {@link AppRules#SESSION_TYPES} order, which the snapshot keeps. */
-    static final Map<String, ActivityType> SESSION_TYPE_KEYS = sessionTypeKeys();
 
     private static final Map<String, Key> KEYS = keys();
 
@@ -119,138 +120,143 @@ final class AppSettingsCatalog {
         }
     }
 
-    private static Map<ActivityType, String> sessionTypeTokens() {
-        Map<ActivityType, String> tokens = new EnumMap<ActivityType, String>(ActivityType.class);
-        tokens.put(ActivityType.OFFLINE_PRIVATE_STORE, "private-store");
-        tokens.put(ActivityType.OFFLINE_FISHING, "fishing");
-        return tokens;
-    }
-
-    private static String enabledKey(ActivityType activity) {
-        String token = SESSION_TYPE_TOKENS.get(activity);
-        if (token == null) {
-            throw new IllegalStateException("session type " + activity + " has no app.<type>.enabled key name");
-        }
-        return "app." + token + ".enabled";
-    }
-
-    private static Map<String, ActivityType> sessionTypeKeys() {
-        Map<String, ActivityType> keys = new LinkedHashMap<String, ActivityType>();
-        for (ActivityType activity : AppRules.SESSION_TYPES) {
-            keys.put(enabledKey(activity), activity);
-        }
-        return Collections.unmodifiableMap(keys);
-    }
-
+    /** In the reference file's order, which the change log keeps. */
     private static Map<String, Key> keys() {
         Map<String, Key> keys = new LinkedHashMap<String, Key>();
         put(
                 keys,
-                PHANTOM_TITLE_TEXT,
-                r -> orUnset(r.phantomTitleText()),
-                (raw, b) -> b.phantomTitleText(titleText(raw)));
-        put(
-                keys,
-                PHANTOM_TITLE_COLOR,
-                r -> String.format("%06X", r.phantomTitleColorRgb()),
-                (raw, b) -> b.phantomTitleColorRgb(rgb(raw)));
-        put(
-                keys,
-                RECENT_LOGOUT_MINUTES,
-                r -> String.valueOf(r.recentLogoutMinutes()),
-                (raw, b) -> b.recentLogoutMinutes(intIn(raw, AppRules.RECENT_LOGOUT_MINUTES)));
+                RECENTLY_LEFT_GAME_MINUTES,
+                r -> String.valueOf(r.appSession().recentlyLeftGameMinutes()),
+                (raw, b) -> b.appSession(
+                        s -> s.recentlyLeftGameMinutes(intIn(raw, AppSessionRules.RECENTLY_LEFT_GAME_MINUTES))));
         put(
                 keys,
                 RESTART_WINDOW_MINUTES,
-                r -> String.valueOf(r.restartWindowMinutes()),
-                (raw, b) -> b.restartWindowMinutes(intIn(raw, AppRules.RESTART_WINDOW_MINUTES)));
+                r -> String.valueOf(r.appSession().restartWindowMinutes()),
+                (raw, b) ->
+                        b.appSession(s -> s.restartWindowMinutes(intIn(raw, AppSessionRules.RESTART_WINDOW_MINUTES))));
         put(
                 keys,
                 RETURN_THRESHOLD_MINUTES,
-                r -> String.valueOf(r.returnThresholdMinutes()),
-                (raw, b) -> b.returnThresholdMinutes(intIn(raw, AppRules.RETURN_THRESHOLD_MINUTES)));
-        for (Map.Entry<String, ActivityType> type : SESSION_TYPE_KEYS.entrySet()) {
-            ActivityType activity = type.getValue();
-            put(
-                    keys,
-                    type.getKey(),
-                    r -> String.valueOf(r.sessionTypeEnabled(activity)),
-                    (raw, b) -> b.sessionTypeEnabled(activity, bool(raw)));
-        }
+                r -> String.valueOf(r.appSession().returnThresholdMinutes()),
+                (raw, b) -> b.appSession(
+                        s -> s.returnThresholdMinutes(intIn(raw, AppSessionRules.RETURN_THRESHOLD_MINUTES))));
+        put(
+                keys,
+                PHANTOM_TITLE_TEXT,
+                r -> orUnset(r.appSession().phantom().titleText()),
+                (raw, b) -> b.appSession(s -> s.phantom(p -> p.titleText(titleText(raw)))));
+        put(
+                keys,
+                PHANTOM_TITLE_COLOR,
+                r -> String.format("%06X", r.appSession().phantom().titleColorRgb()),
+                (raw, b) -> b.appSession(s -> s.phantom(p -> p.titleColorRgb(rgb(raw)))));
+        put(
+                keys,
+                PRIVATE_STORE_ENABLED,
+                r -> String.valueOf(r.appSession().privateStore().enabled()),
+                (raw, b) -> b.appSession(s -> s.privateStore(p -> p.enabled(bool(raw)))));
         put(
                 keys,
                 PRIVATE_STORE_START_COOLDOWN_MINUTES,
-                r -> String.valueOf(r.privateStoreStartCooldownMinutes()),
-                (raw, b) ->
-                        b.privateStoreStartCooldownMinutes(intIn(raw, AppRules.PRIVATE_STORE_START_COOLDOWN_MINUTES)));
+                r -> String.valueOf(r.appSession().privateStore().startCooldownMinutes()),
+                (raw, b) -> b.appSession(s -> s.privateStore(
+                        p -> p.startCooldownMinutes(intIn(raw, PrivateStoreSessionRules.START_COOLDOWN_MINUTES)))));
+        put(
+                keys,
+                FISHING_ENABLED,
+                r -> String.valueOf(r.appSession().fishing().enabled()),
+                (raw, b) -> b.appSession(s -> s.fishing(f -> f.enabled(bool(raw)))));
         put(
                 keys,
                 FISHING_START_COOLDOWN_MINUTES,
-                r -> String.valueOf(r.fishingStartCooldownMinutes()),
-                (raw, b) -> b.fishingStartCooldownMinutes(intIn(raw, AppRules.FISHING_START_COOLDOWN_MINUTES)));
+                r -> String.valueOf(r.appSession().fishing().startCooldownMinutes()),
+                (raw, b) -> b.appSession(s -> s.fishing(
+                        f -> f.startCooldownMinutes(intIn(raw, FishingSessionRules.START_COOLDOWN_MINUTES)))));
         put(
                 keys,
                 FISHING_MIN_DURATION_MINUTES,
-                r -> String.valueOf(r.fishingMinDurationMinutes()),
-                (raw, b) -> b.fishingMinDurationMinutes(intIn(raw, AppRules.FISHING_DURATION_MINUTES)));
+                r -> String.valueOf(r.appSession().fishing().minDurationMinutes()),
+                (raw, b) -> b.appSession(
+                        s -> s.fishing(f -> f.minDurationMinutes(intIn(raw, FishingSessionRules.DURATION_MINUTES)))));
         put(
                 keys,
                 FISHING_MAX_DURATION_MINUTES,
-                r -> String.valueOf(r.fishingMaxDurationMinutes()),
-                (raw, b) -> b.fishingMaxDurationMinutes(intIn(raw, AppRules.FISHING_DURATION_MINUTES)));
+                r -> String.valueOf(r.appSession().fishing().maxDurationMinutes()),
+                (raw, b) -> b.appSession(
+                        s -> s.fishing(f -> f.maxDurationMinutes(intIn(raw, FishingSessionRules.DURATION_MINUTES)))));
         put(
                 keys,
                 FISHING_FLOAT_DISTANCE,
-                r -> String.valueOf(r.fishingFloatDistance()),
-                (raw, b) -> b.fishingFloatDistance(intIn(raw, AppRules.FISHING_FLOAT_DISTANCE)));
+                r -> String.valueOf(r.appSession().fishing().floatDistance()),
+                (raw, b) -> b.appSession(
+                        s -> s.fishing(f -> f.floatDistance(intIn(raw, FishingSessionRules.FLOAT_DISTANCE)))));
         put(
                 keys,
                 FISHING_SPOT_ORDER,
-                r -> r.fishingSpotOrder().name(),
-                (raw, b) -> b.fishingSpotOrder(token(SpotOrder.class, raw)));
-        put(keys, FISHING_SPOT_POOL, r -> orUnset(r.fishingSpotPool()), (raw, b) -> b.fishingSpotPool(spotPool(raw)));
-        put(keys, REVIVE_ENABLED, r -> String.valueOf(r.reviveEnabled()), (raw, b) -> b.reviveEnabled(bool(raw)));
+                r -> r.appSession().fishing().spotOrder().name(),
+                (raw, b) -> b.appSession(s -> s.fishing(f -> f.spotOrder(token(SpotOrder.class, raw)))));
         put(
                 keys,
-                REVIVE_TOWN_MODE,
-                r -> r.reviveTownMode().name(),
-                (raw, b) -> b.reviveTownMode(token(ReviveTownMode.class, raw)));
-        put(
-                keys,
-                REVIVE_TOWN_SPOT_POOL,
-                r -> r.reviveTownSpotPools().isEmpty() ? UNSET : String.join(",", r.reviveTownSpotPools()),
-                (raw, b) -> b.reviveTownSpotPools(spotPools(raw)));
-        put(keys, CHAT_ENABLED, r -> String.valueOf(r.chatEnabled()), (raw, b) -> b.chatEnabled(bool(raw)));
-        put(
-                keys,
-                CHAT_ONLINE_SEND_CHANNELS,
-                r -> channels(r.chatOnlineSendChannels()),
-                (raw, b) -> b.chatOnlineSendChannels(chatChannels(raw, false)));
-        put(
-                keys,
-                CHAT_OFFLINE_SEND_CHANNELS,
-                r -> channels(r.chatOfflineSendChannels()),
-                (raw, b) -> b.chatOfflineSendChannels(chatChannels(raw, true)));
+                FISHING_SPOT_POOL,
+                r -> orUnset(r.appSession().fishing().spotPool()),
+                (raw, b) -> b.appSession(s -> s.fishing(f -> f.spotPool(spotPool(raw)))));
         put(
                 keys,
                 RESTORE_BATCH_SIZE,
-                r -> String.valueOf(r.restoreBatchSize()),
-                (raw, b) -> b.restoreBatchSize(intIn(raw, AppRules.RESTORE_BATCH_SIZE)));
+                r -> String.valueOf(r.appSession().restore().batchSize()),
+                (raw, b) -> b.appSession(s -> s.restore(rs -> rs.batchSize(intIn(raw, RestoreRules.BATCH_SIZE)))));
         put(
                 keys,
                 RESTORE_BATCH_PAUSE_MILLIS,
-                r -> String.valueOf(r.restoreBatchPauseMillis()),
-                (raw, b) -> b.restoreBatchPauseMillis(intIn(raw, AppRules.RESTORE_BATCH_PAUSE_MILLIS)));
+                r -> String.valueOf(r.appSession().restore().batchPauseMillis()),
+                (raw, b) -> b.appSession(
+                        s -> s.restore(rs -> rs.batchPauseMillis(intIn(raw, RestoreRules.BATCH_PAUSE_MILLIS)))));
         put(
                 keys,
                 SHUTDOWN_RESULT_MILLIS_PER_SESSION,
-                r -> String.valueOf(r.shutdownResultMillisPerSession()),
-                (raw, b) -> b.shutdownResultMillisPerSession(intIn(raw, AppRules.SHUTDOWN_RESULT_MILLIS_PER_SESSION)));
+                r -> String.valueOf(r.appSession().shutdown().resultMillisPerSession()),
+                (raw, b) -> b.appSession(s -> s.shutdown(
+                        sh -> sh.resultMillisPerSession(intIn(raw, ShutdownRules.RESULT_MILLIS_PER_SESSION)))));
         put(
                 keys,
                 HISTORY_RETENTION_DAYS,
-                r -> String.valueOf(r.historyRetentionDays()),
-                (raw, b) -> b.historyRetentionDays(intIn(raw, AppRules.HISTORY_RETENTION_DAYS)));
+                r -> String.valueOf(r.appSession().history().retentionDays()),
+                (raw, b) ->
+                        b.appSession(s -> s.history(h -> h.retentionDays(intIn(raw, HistoryRules.RETENTION_DAYS)))));
+        put(
+                keys,
+                REVIVE_ENABLED,
+                r -> String.valueOf(r.character().revive().enabled()),
+                (raw, b) -> b.character(c -> c.revive(rv -> rv.enabled(bool(raw)))));
+        put(
+                keys,
+                REVIVE_TOWN_MODE,
+                r -> r.character().revive().townMode().name(),
+                (raw, b) -> b.character(c -> c.revive(rv -> rv.townMode(token(ReviveTownMode.class, raw)))));
+        put(
+                keys,
+                REVIVE_TOWN_SPOT_POOL,
+                r -> r.character().revive().townSpotPools().isEmpty()
+                        ? UNSET
+                        : String.join(",", r.character().revive().townSpotPools()),
+                (raw, b) -> b.character(c -> c.revive(rv -> rv.townSpotPools(spotPools(raw)))));
+        put(
+                keys,
+                CLASS_CHANGE_ENABLED,
+                r -> String.valueOf(r.character().classChange().enabled()),
+                (raw, b) -> b.character(c -> c.classChange(cc -> cc.enabled(bool(raw)))));
+        put(keys, CHAT_ENABLED, r -> String.valueOf(r.chat().enabled()), (raw, b) -> b.chat(c -> c.enabled(bool(raw))));
+        put(
+                keys,
+                CHAT_ONLINE_SEND_CHANNELS,
+                r -> channels(r.chat().onlineSendChannels()),
+                (raw, b) -> b.chat(c -> c.onlineSendChannels(chatChannels(raw, false))));
+        put(
+                keys,
+                CHAT_OFFLINE_SEND_CHANNELS,
+                r -> channels(r.chat().offlineSendChannels()),
+                (raw, b) -> b.chat(c -> c.offlineSendChannels(chatChannels(raw, true))));
         return Collections.unmodifiableMap(keys);
     }
 
@@ -267,8 +273,8 @@ final class AppSettingsCatalog {
         if (raw.isEmpty()) {
             return null;
         }
-        if (raw.codePointCount(0, raw.length()) > AppRules.PHANTOM_TITLE_MAX_CODE_POINTS) {
-            throw new InvalidValueException("longer than " + AppRules.PHANTOM_TITLE_MAX_CODE_POINTS + " characters");
+        if (raw.codePointCount(0, raw.length()) > PhantomRules.TITLE_MAX_CODE_POINTS) {
+            throw new InvalidValueException("longer than " + PhantomRules.TITLE_MAX_CODE_POINTS + " characters");
         }
         return raw;
     }

@@ -2,6 +2,31 @@
 
 > Owner: @n1rmata
 
+## Summary
+
+An app command places a character into the world without a client for a typed action (offline fishing, the app
+private store); the adapter's session engine owns the session row, its clock (`active_ms`), the end, the restore after
+a restart and the presence events, while the host places the character, runs the action and enforces every game rule
+(R1-R13, [Lifecycle](#lifecycle)). Failure path: a placement or restore that cannot happen ends the session with a
+reason; an end that Kafka did not acknowledge is republished until it is (R24).
+
+The adapter also owns the app settings file `l2nx-app.properties` (R20): a game designer sets per server which app
+features are on (session types, revive, class change, chat) and their parameters; the adapter validates and reloads
+the file, hands the values to the host typed (`NxAppRules`) and publishes them as the `APP` settings snapshot. Keys and
+snapshot follow one canon, domain > feature group > field ([App settings file](#app-settings-file)).
+
+```mermaid
+flowchart TB
+    file["l2nx-app.properties"] -->|validate, reload| rules["AppRules (typed, live)"]
+    rules --> host["host: game rules, placement, action"]
+    rules --> engine["session engine: row, active_ms, end, restore"]
+    rules --> snap["AppSettings snapshot"]
+    snap -->|"gs.settings.sync"| platform["platform: shows features and thresholds"]
+    cmd["app command"] --> host
+    host -->|start / stop| engine
+    engine -->|presence events| platform
+```
+
 ## Problem
 
 A player who is not in the game client wants their character to keep doing something in the world: stand in a private
@@ -83,13 +108,15 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   of a session is `online = false` with the required `logoutReason` (R15) and the session's `result` (R27); a
   session restored after a restart is `online = true` with the same `sessionId` and `resumed = true` (R15).
 - [done] R13. Closed sessions older than the retention MUST be deleted at server start. The retention is the key
-  `app.history.retention-days` of the app settings file (R20).
-- [done] R18. A typed snapshot of the server's app settings MUST be published as the first entity of the shared settings
-  topic (see [Settings snapshot](#settings-snapshot)). The platform stores it per server. The adapter builds and
-  publishes it from its own file (R20).
-- [done] R20. The adapter MUST own the app settings file `l2nx-app.properties`: the key catalog, types, ranges and
-  defaults, whole-file validation, hot reload, the settings snapshot, and a typed read-only view of the live values for
-  the host (`NxAppRules` / `AppRules`). See [App settings file](#app-settings-file).
+  `app.session.history.retention-days` of the app settings file (R20).
+- [done] R18. A typed snapshot of the server's app settings
+  MUST be published as the first entity of the shared settings topic (see [Settings snapshot](#settings-snapshot)). The
+  platform stores it per server. The adapter builds and publishes it from its own file (R20).
+- [done] R20. The adapter MUST own the app settings file
+  `l2nx-app.properties`: the key catalog, types, ranges and defaults, whole-file validation, hot reload, the settings
+  snapshot, and a typed read-only view of the live values for the host (`NxAppRules` / `AppRules`). Keys, snapshot and
+  `AppRules` follow one canon: domain > feature group > field, every field of a feature (its `enabled` included) inside
+  its group. See [App settings file](#app-settings-file).
 - [done] R21. The adapter MUST give the host a read of session facts for its start rules, so the host never queries
   `l2nx_*`: the open sessions of a master account, every open session of a type (the host's limits and spot pick at
   `hostReady`, before the restore), the last real start of a master account's session of a type (the fishing cooldown)
@@ -98,7 +125,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
 - [done] R22. Every `hwid` and IP the adapter sends to the platform or stores in its table MUST pass
   `ClientIdentifiers` (`nx-gs-commons`): a placeholder becomes `null`. See [Client identifiers](#client-identifiers).
 - [host rule] R23. A new app private-store start (sell, package sell or buy) of a character MUST be refused with
-  `COOLDOWN` plus `retryAt` while less than `app.private-store.start-cooldown-minutes` passed since the real start of
+  `COOLDOWN` plus `retryAt` while less than `app.session.private-store.start-cooldown-minutes` passed since the real start of
   that character's previous app private-store session (owner decision 2026-10-23, against fast price dumping). The
   scope is the character, not the master account; only app sessions count (`OFFLINE_PRIVATE_STORE`; a store opened in
   the game does not); stopping a store is never refused. The host enforces it; the adapter carries the key (R20) and
@@ -152,7 +179,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   `APP_INVENTORY_FULL`; one that stops because of weight ends with the new `APP_OVERWEIGHT`, which
   `onActionEnded` accepts. `APP_INVENTORY_FULL` no longer covers weight.
 
-**Non-goals:**
+**Out of scope:**
 
 - Evaluating business rules, spot pool data, rendering the title, flags of the placed character: the host (R8). The
   adapter carries only the tenant-agnostic parameters (R20) and the session facts (R21).
@@ -164,6 +191,13 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   game" / "disconnect" notifications is in this iteration.
 - Mail notifications for the session owner; today the platform shows "character not in game" as it does for offline
   stores.
+- Removed with the app settings canon (phase 7): the flag list `sessionTypes` (`AppSessionTypeSettings`), the flat
+  snapshot fields at the root (`recentlyLeftGameMinutes`, `fishingStartCooldownMinutes`, ...) and the flat `AppRules`
+  getters with feature prefixes (`sessionTypeEnabled(ActivityType)`, `fishingMinDurationMinutes()`,
+  `reviveEnabled()`, `chatEnabled()`, ...). Replaced by the domain groups of [App settings file](#app-settings-file);
+  a feature flag list or a prefixed field is not brought back for a new feature.
+- The `GAME` settings snapshot ([`041`](041-settings-sync.md)): it already follows the same canon (groups `enchant`,
+  `attribute`, `mail`, `privateStore`, `fishing`).
 
 ### Edge cases
 
@@ -213,8 +247,9 @@ resume) go to the platform on the existing event rail.
   (`spi.capability`), their value types `OfflineSession`, `OfflineSessionPlacement`,
   `AppSessionStartRequest`, `AppSessionStartOutcome` (`spi.model`); session reason codes, presence additions (`source`,
   `activity`, `logoutReason`, `sessionId`, `resumed`), the closed enums `ActivityType`, `ServerOnlineBucket` and
-  `LogoutReason`, the settings snapshot DTO, the commands. R20 adds the capability `NxAppRules` and the value types
-  `AppRules` and `SpotOrder` (`spi.model.appsettings`).
+  `LogoutReason`, the settings snapshot DTOs (`kafka.sync.settings.app`), the commands. R20 adds the capability
+  `NxAppRules` and the value types `AppRules` with its group classes, `SpotOrder` and `ReviveTownMode`
+  (`spi.model.appsettings`).
 - `nx-gs-adapter-core` - the engine (package `core.appsessions`): `AppSessionEngine`, `JdbcOfflineSessionStore`,
   the built-in module `AppSessionsModule` and the JVM-wide holder `AppSessionsRuntime`. R20 adds the package
   `core.appsettings` (`AppSettingsFile` parse and validate, `AppSettingsWatcher` reload, `AppSettingsRuntime` the live
@@ -316,8 +351,8 @@ the database works. `active_ms` counts on a monotonic clock only while the actio
 
 All engine work shares one bounded executor that holds at most half of the adapter IO workers (`l2nx.io.workers / 2`,
 at least one), because each task blocks on the host or the database and the pool also serves every other module: a
-restore of many sessions or a mass end never takes the whole pool. The file's `app.restore.batch-size` is capped at that
-limit.
+restore of many sessions or a mass end never takes the whole pool. The file's `app.session.restore.batch-size` is capped
+at that limit.
 
 A close or a rolled-back start whose write the table refuses is kept in a retry queue (with the original `ended_at`,
 `end_reason`, `active_ms` and `result`) and retried on every flush tick, before each restore batch and once at shutdown, until it
@@ -429,7 +464,7 @@ closed, as today, and [planned] a native `.offline` store ends its store session
 `.offline` store is a client presence session, not a row of this table: the engine does not own it
 ([`043`](043-session-results.md#native-offline-store)).
 
-Cleanup: closed sessions older than `app.history.retention-days` are deleted at server start (R13).
+Cleanup: closed sessions older than `app.session.history.retention-days` are deleted at server start (R13).
 
 ### Lifecycle
 
@@ -450,8 +485,8 @@ logoutReason`. A failed close in the table is logged and retried until the table
 4. Server stop: running sessions keep their row open; `active_ms` is stored; nothing is published.
 5. Restart: at engine start closed rows past the retention are deleted and rows with `ended_at IS NULL` wait for the
    restore. Once the `app-sessions` module has started and the host has called `hostReady` (whichever comes last), the
-   first batch runs at once and the rest follow in batches at the file's pace (`app.restore.batch-size`, capped
-   at the engine's share of the IO pool, every `app.restore.batch-pause-millis`; the start of the restore logs the effective pace):
+   first batch runs at once and the rest follow in batches at the file's pace (`app.session.restore.batch-size`, capped
+   at the engine's share of the IO pool, every `app.session.restore.batch-pause-millis`; the start of the restore logs the effective pace):
    `placeInWorld` (+ the new spot and type state when the host changed them), `startAction`, then `online = true,
 resumed = true` with the same `sessionId`. A placement refused for now goes back to the queue (see the SPI). Any
    other refused or failed placement or action ends the session with `APP_RESTORE_FAILED` (return rule applies, `removeFromWorld` of a
@@ -544,55 +579,75 @@ it.
 **Location and override order.** Adapter defaults < the server's file. The file sits in the game server's working
 directory next to `l2nx.properties` (when `-Dl2nx.config-file` points elsewhere, next to that file). A missing key takes
 its default, a missing file means all defaults. JVM system properties do not override `app.*` keys. Every default is
-tenant-agnostic and every session type is off by default.
+tenant-agnostic and every feature that acts on the world (a session type, revive, class change, chat) is off by default.
 
 **Key admission rule.** A key enters this file (and the adapter) only when it is tenant-agnostic: meaningful for any
 host build, with no tenant, server or host-class name in its name or default, and describable on the public docs without
 host internals. A rule only one host has (for example its own fishing penalty tiers or daily ceiling) stays in that
 host's own configuration, never in `l2nx-app.properties`.
 
+**Canon.** One shape for the keys, the snapshot and `AppRules`, so a new feature has exactly one place to go:
+
+- The snapshot root holds only domains and `updatedAt`. Domains: `appSession` (characters the app places in the world:
+  the session types and the rules they share), `character` (actions on a character out of the world: revive, class
+  change), `chat` (chat with the app).
+- A domain holds its shared fields and its feature groups; a feature group holds every field of that feature, its
+  `enabled` included.
+- Forbidden: a shared field at the root, a flag list (one list of `{type, enabled}` entries instead of groups), a
+  feature prefix in a field name (`fishingMinDurationMs` instead of `fishing.minDurationMs`).
+- A group is `null` only for "this host does not know the feature": a group added after the canon (today
+  `character.classChange`) is nullable; every group that existed when the canon landed is always present.
+- A key mirrors the snapshot path in kebab-case segments: `app.<domain>.<feature>.<field>`, with `app.session` for the
+  `appSession` domain (`appSession.fishing.startCooldownMinutes` is `app.session.fishing.start-cooldown-minutes`). A key
+  the snapshot does not carry (host-only, engine-only) still lives under its domain and feature
+  (`app.session.fishing.spot-pool`, `app.session.restore.batch-size`). A snapshot field may carry another unit than its
+  key; the unit is in both names (`min-duration-minutes`, `minDurationMs`).
+
 **Key catalog.** Keys are lower case with dots and dashes, as in `l2nx.properties`. "Snapshot" marks a key the settings
-snapshot carries.
+snapshot carries, with its snapshot path.
 
-| Key                                        | Type    | Range                                                                             | Default                       | Meaning                                                                                                                                                                                                                                                                                                                                    |
-| ------------------------------------------ | ------- | --------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `app.phantom.title.text`                   | string  | 1-16 code points; blank = unset                                                   | `l2nx.app`                    | display-only title over a placed character; the platform's name by default, empty value: no override, the character shows its own title                                                                                                                                                                                                    |
-| `app.phantom.title.color`                  | string  | 6 hex digits, RGB                                                                 | `FFFF00`                      | colour of that title; used only when the text is set                                                                                                                                                                                                                                                                                       |
-| `app.session.recent-logout-minutes`        | int     | 0-60; 0 turns the rule off                                                        | `2`                           | no app start within this many minutes after the character left the game with a client (`RECENTLY_LOGGED_OUT`). Snapshot                                                                                                                                                                                                                    |
-| `app.session.restart-window-minutes`       | int     | 0-120                                                                             | `15`                          | no app start when a scheduled restart is closer than this (`RESTART_SOON`). Snapshot                                                                                                                                                                                                                                                       |
-| `app.session.return-threshold-minutes`     | int     | >= 0                                                                              | `30`                          | one threshold for every session type, fixed per session at its real start: a session that ends with `active_ms` below it returns the character to its origin, at or above it leaves the character in place. Snapshot                                                                                                                       |
-| `app.private-store.enabled`                | boolean | `true` / `false`                                                                  | `false`                       | the app private store (`OFFLINE_PRIVATE_STORE`) on this server; off: `FEATURE_DISABLED`. Snapshot                                                                                                                                                                                                                                          |
-| `app.private-store.start-cooldown-minutes` | int     | 0-1440; 0 turns the rule off                                                      | `5`                           | no new private-store start (sell, package sell, buy) of a character within this many minutes after the real start of that character's previous app private-store session (`COOLDOWN`, read through R21; R23). Stopping is never limited. Snapshot                                                                                          |
-| `app.fishing.enabled`                      | boolean | `true` / `false`                                                                  | `false`                       | offline fishing (`OFFLINE_FISHING`) on this server; off: `FEATURE_DISABLED`. `true` requires `app.fishing.spot-pool`. Snapshot                                                                                                                                                                                                             |
-| `app.fishing.start-cooldown-minutes`       | int     | 0-1440                                                                            | `15`                          | no new fishing start for any character of a master account within this many minutes after the real start of that master account's previous app fishing session (`COOLDOWN`, read through R21). Snapshot                                                                                                                                    |
-| `app.fishing.min-duration-minutes`         | int     | >= 1                                                                              | `30`                          | shortest fishing a start may ask for (`INVALID_DURATION` below). Snapshot                                                                                                                                                                                                                                                                  |
-| `app.fishing.max-duration-minutes`         | int     | >= `app.fishing.min-duration-minutes`                                             | `1440`                        | longest fishing a start may ask for (`INVALID_DURATION` above); the host's daily stop may still shorten the plan. Snapshot                                                                                                                                                                                                                 |
-| `app.fishing.float-distance`               | int     | 90-250, game units                                                                | `170`                         | fixed distance from the fisher to the float along the spot's heading                                                                                                                                                                                                                                                                       |
-| `app.fishing.spot-order`                   | enum    | `RANDOM` / `FIRST_FREE`                                                           | `RANDOM`                      | how the host picks a free spot of the pool                                                                                                                                                                                                                                                                                                 |
-| `app.fishing.spot-pool`                    | string  | `[a-z0-9_]{1,32}`; blank = unset                                                  | unset                         | name of the spot pool fishing uses on this server; the pool itself (spot ids, coordinates, heading) is host data                                                                                                                                                                                                                           |
-| `app.revive.enabled`                       | boolean | `true` / `false`                                                                  | `true`                        | revive of a dead character from the app ([`revive-character`](009-commands/revive-character.md)); off: `FEATURE_DISABLED`. On by default: with `NATIVE` it needs no other key. Snapshot (`revive.enabled`)                                                                                                                                 |
-| `app.revive.town.mode`                     | enum    | `NATIVE` / `SPOT_POOL`                                                            | `NATIVE`                      | how the host picks the location of a `TOWN` revive: `NATIVE` as the game does for "to village", `SPOT_POOL` a spot of `app.revive.town.spot-pool`. `SPOT_POOL` requires a non-empty `app.revive.town.spot-pool`                                                                                                                            |
-| `app.revive.town.spot-pool`                | list    | comma-separated `[a-z0-9_]{1,32}`, no repeats; blank = empty                      | empty                         | spot pools of a `SPOT_POOL` revive; may name the fishing pool; the pools are host data                                                                                                                                                                                                                                                     |
-| `app.chat.enabled`                         | boolean | `true` / `false`                                                                  | `false`                       | chat with the app as a whole ([`send-chat-message`](009-commands/send-chat-message.md) R33); off: the host publishes no game chat, refuses every send from a character with `CHAT_DISABLED` (the platform's own lines still go out) and answers an in-game whisper to `Name*` out of game as to an unknown name. Snapshot (`chat.enabled`) |
-| `app.chat.online-send-channels`            | list    | comma-separated `CLAN`, `ALLIANCE`, `PARTY`, `WHISPER`, no repeats; blank = empty | `CLAN,ALLIANCE,PARTY,WHISPER` | channels the app may send to while the character is in game (`CHANNEL_DISABLED` outside); empty: read-only. Snapshot (`chat.onlineSendChannels`)                                                                                                                                                                                           |
-| `app.chat.offline-send-channels`           | list    | as above, `PARTY` invalid                                                         | `CLAN,ALLIANCE,WHISPER`       | channels the app may send to while the character is out of game (`CHANNEL_DISABLED` outside); empty: read-only. Snapshot (`chat.offlineSendChannels`)                                                                                                                                                                                      |
-| `app.restore.batch-size`                   | int     | >= 1                                                                              | `10`                          | sessions restored per batch after a restart (capped at the engine's share of the IO pool)                                                                                                                                                                                                                                                  |
-| `app.restore.batch-pause-millis`           | int     | >= 0                                                                              | `1000`                        | pause between restore batches                                                                                                                                                                                                                                                                                                              |
-| `app.shutdown.result-millis-per-session`   | int     | >= 1                                                                              | see `AppRules`                | wait per open session, added to the 5 s base, for taking and writing the running results at a graceful stop ([`043`](043-session-results.md) R9)                                                                                                                                                                                           |
-| `app.history.retention-days`               | int     | >= 7                                                                              | `90`                          | closed sessions older than this are deleted from the adapter's table at server start (R13); bounds the session-history read                                                                                                                                                                                                                |
+| Key                                                | Type    | Range                                                                             | Default                       | Meaning                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------- | ------- | --------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app.session.recently-left-game-minutes`           | int     | 0-60; 0 turns the rule off                                                        | `2`                           | no app start within this many minutes after the character left the game with a client (`RECENTLY_LOGGED_OUT`). Snapshot `appSession.recentlyLeftGameMinutes`                                                                                                                                                                             |
+| `app.session.restart-window-minutes`               | int     | 0-120                                                                             | `15`                          | no app start when a scheduled restart is closer than this (`RESTART_SOON`). Snapshot `appSession.restartWindowMinutes`                                                                                                                                                                                                                   |
+| `app.session.return-threshold-minutes`             | int     | >= 0                                                                              | `30`                          | one threshold for every session type, fixed per session at its real start: a session that ends with `active_ms` below it returns the character to its origin, at or above it leaves the character in place. Snapshot `appSession.returnThresholdMinutes`                                                                                 |
+| `app.session.phantom.title.text`                   | string  | 1-16 code points; blank = unset                                                   | `l2nx.app`                    | display-only title over a placed character; the platform's name by default, empty value: no override, the character shows its own title                                                                                                                                                                                                  |
+| `app.session.phantom.title.color`                  | string  | 6 hex digits, RGB                                                                 | `FFFF00`                      | colour of that title; used only when the text is set                                                                                                                                                                                                                                                                                     |
+| `app.session.private-store.enabled`                | boolean | `true` / `false`                                                                  | `false`                       | the app private store (`OFFLINE_PRIVATE_STORE`) on this server; off: `FEATURE_DISABLED`. Snapshot `appSession.privateStore.enabled`                                                                                                                                                                                                      |
+| `app.session.private-store.start-cooldown-minutes` | int     | 0-1440; 0 turns the rule off                                                      | `5`                           | no new private-store start (sell, package sell, buy) of a character within this many minutes after the real start of that character's previous app private-store session (`COOLDOWN`, read through R21; R23). Stopping is never limited. Snapshot `appSession.privateStore.startCooldownMinutes`                                         |
+| `app.session.fishing.enabled`                      | boolean | `true` / `false`                                                                  | `false`                       | offline fishing (`OFFLINE_FISHING`) on this server; off: `FEATURE_DISABLED`. `true` requires `app.session.fishing.spot-pool`. Snapshot `appSession.fishing.enabled`                                                                                                                                                                      |
+| `app.session.fishing.start-cooldown-minutes`       | int     | 0-1440                                                                            | `15`                          | no new fishing start for any character of a master account within this many minutes after the real start of that master account's previous app fishing session (`COOLDOWN`, read through R21). Snapshot `appSession.fishing.startCooldownMinutes`                                                                                        |
+| `app.session.fishing.min-duration-minutes`         | int     | >= 1                                                                              | `30`                          | shortest fishing a start may ask for (`INVALID_DURATION` below). Snapshot `appSession.fishing.minDurationMs` (in ms)                                                                                                                                                                                                                     |
+| `app.session.fishing.max-duration-minutes`         | int     | >= `app.session.fishing.min-duration-minutes`                                     | `1440`                        | longest fishing a start may ask for (`INVALID_DURATION` above); the host's daily stop may still shorten the plan. Snapshot `appSession.fishing.maxDurationMs` (in ms)                                                                                                                                                                    |
+| `app.session.fishing.float-distance`               | int     | 90-250, game units                                                                | `170`                         | fixed distance from the fisher to the float along the spot's heading                                                                                                                                                                                                                                                                     |
+| `app.session.fishing.spot-order`                   | enum    | `RANDOM` / `FIRST_FREE`                                                           | `RANDOM`                      | how the host picks a free spot of the pool                                                                                                                                                                                                                                                                                               |
+| `app.session.fishing.spot-pool`                    | string  | `[a-z0-9_]{1,32}`; blank = unset                                                  | unset                         | name of the spot pool fishing uses on this server; the pool itself (spot ids, coordinates, heading) is host data                                                                                                                                                                                                                         |
+| `app.session.restore.batch-size`                   | int     | >= 1                                                                              | `10`                          | sessions restored per batch after a restart (capped at the engine's share of the IO pool)                                                                                                                                                                                                                                                |
+| `app.session.restore.batch-pause-millis`           | int     | >= 0                                                                              | `1000`                        | pause between restore batches                                                                                                                                                                                                                                                                                                            |
+| `app.session.shutdown.result-millis-per-session`   | int     | >= 1                                                                              | `20`                          | wait per open session, added to the 5 s base, for taking and writing the running results at a graceful stop ([`043`](043-session-results.md) R9)                                                                                                                                                                                         |
+| `app.session.history.retention-days`               | int     | >= 7                                                                              | `90`                          | closed sessions older than this are deleted from the adapter's table at server start (R13); bounds the session-history read                                                                                                                                                                                                              |
+| `app.character.revive.enabled`                     | boolean | `true` / `false`                                                                  | `false`                       | revive of a dead character from the app ([`revive-character`](009-commands/revive-character.md)); off: `FEATURE_DISABLED`. With `NATIVE` it needs no other key. Snapshot `character.revive.enabled`                                                                                                                                      |
+| `app.character.revive.town.mode`                   | enum    | `NATIVE` / `SPOT_POOL`                                                            | `NATIVE`                      | how the host picks the location of a `TOWN` revive: `NATIVE` as the game does for "to village", `SPOT_POOL` a spot of `app.character.revive.town.spot-pool`. `SPOT_POOL` requires a non-empty `app.character.revive.town.spot-pool`                                                                                                      |
+| `app.character.revive.town.spot-pool`              | list    | comma-separated `[a-z0-9_]{1,32}`, no repeats; blank = empty                      | empty                         | spot pools of a `SPOT_POOL` revive; may name the fishing pool; the pools are host data                                                                                                                                                                                                                                                   |
+| `app.character.class-change.enabled`               | boolean | `true` / `false`                                                                  | `false`                       | change of the active class of an out-of-game character from the app ([`change-character-class`](009-commands/change-character-class.md)); off: `FEATURE_DISABLED`. Snapshot `character.classChange.enabled`                                                                                                                              |
+| `app.chat.enabled`                                 | boolean | `true` / `false`                                                                  | `false`                       | chat with the app as a whole ([`send-chat-message`](009-commands/send-chat-message.md) R33); off: the host publishes no game chat, refuses every send from a character with `CHAT_DISABLED` (the platform's own lines still go out) and answers an in-game whisper to `Name*` out of game as to an unknown name. Snapshot `chat.enabled` |
+| `app.chat.online-send-channels`                    | list    | comma-separated `CLAN`, `ALLIANCE`, `PARTY`, `WHISPER`, no repeats; blank = empty | `CLAN,ALLIANCE,PARTY,WHISPER` | channels the app may send to while the character is in game (`CHANNEL_DISABLED` outside); empty: read-only. Snapshot `chat.onlineSendChannels`                                                                                                                                                                                           |
+| `app.chat.offline-send-channels`                   | list    | as above, `PARTY` invalid                                                         | `CLAN,ALLIANCE,WHISPER`       | channels the app may send to while the character is out of game (`CHANNEL_DISABLED` outside); empty: read-only. Snapshot `chat.offlineSendChannels`                                                                                                                                                                                      |
 
-A new session type adds one `app.<type>.enabled` key of the same form, not a new file layout. The spot pool name goes
-into `spot_pool` of the session row; a restored session uses its stored pool, so a changed `app.fishing.spot-pool`
-governs new starts only. A pool name the host has no data for is a host configuration error: the server still starts,
-the host logs an ERROR and refuses fishing starts with `FEATURE_DISABLED`.
-
+A new session type adds one feature group `app.session.<type>.*` with its own `enabled` (and, in the snapshot, a
+nullable group `appSession.<type>`), not a new file layout; a new action on an out-of-game character adds
+`app.character.<action>.*` the same way. The spot pool name goes into `spot_pool` of the session row; a restored session
+uses its stored pool, so a changed `app.session.fishing.spot-pool` governs new starts only. A pool name the host has no
+data for is a host configuration error: the server still starts, the host logs an ERROR and refuses fishing starts with
+`FEATURE_DISABLED`.
 **Validation of the whole file.** The file is read as strict UTF-8 through a `Reader` (comments in any language survive;
 a leading byte order mark is skipped) and checked as a whole before anything applies: bytes that are not UTF-8 or a
 malformed `\uXXXX` escape reject the file with one ERROR, like an invalid value; every value is trimmed, then checked for its type and range; `true` /
 `false` and the enum names are exact; cross-key rules hold (`max-duration-minutes >= min-duration-minutes`,
-`app.fishing.enabled=true` requires `app.fishing.spot-pool`, `app.revive.town.mode=SPOT_POOL` requires a non-empty
-`app.revive.town.spot-pool`; `PARTY` is invalid in `app.chat.offline-send-channels`); any key not in the catalog is an error (a typo is never a
-silent default). One error anywhere rejects the file: the previous values keep working and the log has one ERROR per
+`app.session.fishing.enabled=true` requires `app.session.fishing.spot-pool`, `app.character.revive.town.mode=SPOT_POOL`
+requires a non-empty `app.character.revive.town.spot-pool`; `PARTY` is invalid in `app.chat.offline-send-channels`); any
+key not in the catalog is an error (a typo is never a silent default, and a file with keys of an older catalog applies
+nothing: every feature stays off until the file is migrated, never half-configured). One error anywhere rejects the file: the previous values keep working and the log has one ERROR per
 problem, `app settings not applied, previous values stay: <key>: <reason>`.
 
 **Load and hot reload.**
@@ -624,7 +679,7 @@ A login server has no app sessions: there the capability returns the defaults an
 
 **Effect on running sessions.** New values govern new starts; a running session keeps what the host copied into its
 type state at start (the title). A disabled type lets running sessions finish and the host refuses new starts with
-`FEATURE_DISABLED`. The restore reads the current `app.restore.*` values. The return threshold is fixed at the real
+`FEATURE_DISABLED`. The restore reads the current `app.session.restore.*` values. The return threshold is fixed at the real
 start: the engine stores it in the session row (`return_threshold_ms`) and compares with it at the end.
 
 **What the host gets.** A read-only capability in api `spi.capability`, the same instance through
@@ -638,45 +693,102 @@ public interface NxAppRules {
 }
 ```
 
-`AppRules` (api `spi.model.appsettings`, immutable, a Java 8 class with getters) carries every catalog key typed:
-`@Nullable String phantomTitleText()`, `int phantomTitleColorRgb()`, `int recentLogoutMinutes()`,
-`int restartWindowMinutes()`, `int returnThresholdMinutes()`, `boolean sessionTypeEnabled(ActivityType)` (`false` for a
-type the catalog has no key for), `int privateStoreStartCooldownMinutes()`, `int fishingStartCooldownMinutes()`, `int fishingMinDurationMinutes()`,
-`int fishingMaxDurationMinutes()`, `int fishingFloatDistance()`, `SpotOrder fishingSpotOrder()` (enum `RANDOM`,
-`FIRST_FREE`), `@Nullable String fishingSpotPool()`, `boolean reviveEnabled()`, `ReviveTownMode reviveTownMode()`
-(enum `NATIVE`, `SPOT_POOL`), `List<String> reviveTownSpotPools()` (empty unless set), `boolean chatEnabled()`,
-`Set<ChatChannel> chatOnlineSendChannels()` (each `sendableFromApp()`), `Set<ChatChannel> chatOfflineSendChannels()`
-(each `sendableOffline()`; empty = read-only), `int restoreBatchSize()`, `int restoreBatchPauseMillis()`,
-`int historyRetentionDays()`, plus `static AppRules defaults()`. There is no change listener: the host reads `current()`
-once per check and has no consumer for a push. `AppRules` enforces the catalog itself: its builder throws
-`IllegalArgumentException` for a value outside its range or a broken cross-key rule, so no snapshot outside the catalog
-exists; the ranges are public `AppRules.Range` constants, and the file validation reads the same constants.
+`AppRules` (api `spi.model.appsettings`, immutable Java 8 classes with getters) carries every catalog key typed, in the
+groups of the canon, so a key, its snapshot field and its getter share one path
+(`app.session.fishing.start-cooldown-minutes`, `appSession.fishing.startCooldownMinutes`,
+`rules.appSession().fishing().startCooldownMinutes()`). Every group is non-null in `AppRules`: the host reads its own
+adapter's catalog, where every group exists.
 
-**Module placement.** The typed view (`NxAppRules` in `spi.capability`, `AppRules`, `SpotOrder` and `ReviveTownMode` in `spi.model.appsettings`; the chat channels are the event vocabulary `ChatChannel`) lives in `nx-gs-adapter-api`, because a
-host compiles against the contracts artifact alone. Parsing, validation, the key catalog and the watcher live in
-`nx-gs-adapter-core`, package `core.appsettings`: they need the adapter's lifecycle and threads, the config-file location
-resolved by `core.config`, the settings publisher and the engine as a consumer, all of which are core. `nx-gs-commons`
-holds stateless helpers shared by adapter modules and tenant providers; it has no lifecycle and cannot see core, so the
-settings runtime does not fit there.
+```java
+AppRules
+  AppSessionRules appSession()
+    int recentlyLeftGameMinutes(), int restartWindowMinutes(), int returnThresholdMinutes()
+    PhantomRules phantom()                 // @Nullable String titleText(), int titleColorRgb()
+    FishingSessionRules fishing()          // boolean enabled(), int startCooldownMinutes(), int minDurationMinutes(),
+                                           // int maxDurationMinutes(), int floatDistance(), SpotOrder spotOrder(),
+                                           // @Nullable String spotPool()
+    PrivateStoreSessionRules privateStore() // boolean enabled(), int startCooldownMinutes()
+    RestoreRules restore()                 // int batchSize(), int batchPauseMillis()
+    ShutdownRules shutdown()               // int resultMillisPerSession()
+    HistoryRules history()                 // int retentionDays()
+  CharacterRules character()
+    ReviveRules revive()                   // boolean enabled(), ReviveTownMode townMode(), List<String> townSpotPools()
+    ClassChangeRules classChange()         // boolean enabled()
+  ChatRules chat()                         // boolean enabled(), Set<ChatChannel> onlineSendChannels(),
+                                           // Set<ChatChannel> offlineSendChannels()
+  static AppRules defaults()
+```
+
+- `SpotOrder` is the enum `RANDOM`, `FIRST_FREE`; `ReviveTownMode` is `NATIVE`, `SPOT_POOL`; `townSpotPools()` is empty
+  unless set; `onlineSendChannels()` holds channels with `sendableFromApp()`, `offlineSendChannels()` channels with
+  `sendableOffline()` (empty = read-only).
+- There is no lookup by `ActivityType` (the removed `sessionTypeEnabled`): a host checks the group of the type it
+  starts (`appSession().fishing().enabled()`), so a new type is a new group the compiler shows to every caller.
+- There is no change listener: the host reads `current()` once per check and has no consumer for a push.
+- `AppRules` enforces the catalog itself: its builder throws `IllegalArgumentException` for a value outside its range or
+  a broken cross-key rule, so no snapshot outside the catalog exists; the ranges are public `Range` constants in
+  `spi.model.appsettings`, and the file validation reads the same constants.
+
+**Module placement.** The typed view (`NxAppRules` in `spi.capability`; `AppRules`, its group classes, `SpotOrder` and
+`ReviveTownMode` in `spi.model.appsettings`; the chat channels are the event vocabulary `ChatChannel`) lives in
+`nx-gs-adapter-api`, because a host compiles against the contracts artifact alone. Parsing, validation, the key catalog
+and the watcher live in `nx-gs-adapter-core`, package `core.appsettings`: they need the adapter's lifecycle and threads,
+the config-file location resolved by `core.config`, the settings publisher and the engine as a consumer, all of which are
+core. `nx-gs-commons` holds stateless helpers shared by adapter modules and tenant providers; it has no lifecycle and
+cannot see core, so the settings runtime does not fit there.
 
 #### Settings snapshot
 
 The adapter publishes the snapshot (R18) itself from the live `AppRules`. It rides one topic for every settings DTO,
 `<tenant>.gs.settings.sync`, routed by the envelope `entityName` the same way `<tenant>.gd.sync` is (see
 [`030-gamedata-sync`](030-gamedata-sync/spec.md) §7). The first entity is `appsettings`, DTO `AppSettings` (api
-`kafka.sync.settings.app`): one row per server.
+`kafka.sync.settings.app`): one row per server. Its shape follows the canon above:
 
-| Part             | Content                                                                                                                                                                                                                                                                    |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| per session type | the `ActivityType` of the session (`OFFLINE_FISHING`, `OFFLINE_PRIVATE_STORE`) and `enabled`, from `app.<type>.enabled`                                                                                                                                                    |
-| rule parameters  | the keys marked "Snapshot" above: recently-left minutes, fishing start cooldown (`fishingStartCooldownMinutes`), private-store start cooldown (`privateStoreStartCooldownMinutes`), return threshold, restart window, fishing minimum and maximum duration (sent in ms)    |
-| revive           | `revive.enabled` from `app.revive.enabled`; the whole `revive` group is `null` from a host on an adapter older than it, which the platform reads as "no revive on this server"                                                                                             |
-| chat             | `chat.enabled`, `chat.onlineSendChannels`, `chat.offlineSendChannels` (`ChatChannel` names) from `app.chat.*` ([`041-settings-sync`](041-settings-sync.md) R9); `null` from a host on an adapter older than it, which the platform reads as that host's built-in behaviour |
+```json
+{
+  "appSession": {
+    "recentlyLeftGameMinutes": 2,
+    "returnThresholdMinutes": 30,
+    "restartWindowMinutes": 15,
+    "fishing": {
+      "enabled": true,
+      "startCooldownMinutes": 15,
+      "minDurationMs": 1800000,
+      "maxDurationMs": 86400000
+    },
+    "privateStore": { "enabled": true, "startCooldownMinutes": 5 }
+  },
+  "character": {
+    "revive": { "enabled": true },
+    "classChange": { "enabled": false }
+  },
+  "chat": {
+    "enabled": true,
+    "onlineSendChannels": ["WHISPER", "PARTY", "CLAN", "ALLIANCE"],
+    "offlineSendChannels": ["WHISPER", "CLAN", "ALLIANCE"]
+  },
+  "updatedAt": "2026-11-15T12:29:53.609Z"
+}
+```
+
+| Class                         | Fields                                                                                                                                       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AppSettings`                 | `appSession`, `character`, `chat` (all required), `updatedAt`; `ENTITY_NAME = "appsettings"`                                                 |
+| `AppSessionSettings`          | `recentlyLeftGameMinutes`, `returnThresholdMinutes`, `restartWindowMinutes`, `fishing`, `privateStore` (both groups required)                |
+| `FishingSessionSettings`      | `enabled`, `startCooldownMinutes`, `minDurationMs`, `maxDurationMs` (`0 <= minDurationMs <= maxDurationMs`)                                  |
+| `PrivateStoreSessionSettings` | `enabled`, `startCooldownMinutes` (`0`: no rule)                                                                                             |
+| `CharacterSettings`           | `revive` (required), `classChange` (nullable: `null` from a host whose adapter predates the group, read as "no class change on this server") |
+| `ReviveSettings`              | `enabled`                                                                                                                                    |
+| `ClassChangeSettings`         | `enabled`                                                                                                                                    |
+| `ChatSettings`                | `enabled`, `onlineSendChannels`, `offlineSendChannels` (`ChatChannel` names as strings, [`041-settings-sync`](041-settings-sync.md) R9)      |
+
+Minutes stay minutes, fishing durations travel in ms (`minDurationMs`, `maxDurationMs`); every minute value is
+non-negative. The DTOs read their lists null-safe where Gson bypasses the constructor.
 
 Published on connect, after every applied change and on the 5-minute settings tick
-([`041-settings-sync`](041-settings-sync.md) R2, R3). The title, restore pace, retention, float distance, spot order, spot pools and the revive town mode do not travel. The platform
-stores the snapshot per server (type `APP`) and serves it to the app, which greys out a disabled type and shows the
-thresholds. A host's own fishing thresholds,
+([`041-settings-sync`](041-settings-sync.md) R2, R3). The title, restore pace, shutdown wait, retention, float distance,
+spot order, spot pools and the revive town mode do not travel. The platform stores the snapshot per server (type `APP`)
+and serves it to the app, which greys out a disabled feature and shows the thresholds. A host's own fishing thresholds,
 daily ceiling and reset are not here: they travel in the `usage` rows of each character
 ([`017`](017-character-runtime-activity.md)) and change only on a host restart, after which the host republishes every
 usage row.
@@ -730,7 +842,7 @@ CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(int chara
   already holds every open row, so the list is complete before the restore starts. The spot is the one the engine
   stored, which the restore may still replace (`OfflineSessionPlacement.placed(spotId, typeState)`).
 
-**`findLastStartedByMasterAccount`** - the fishing start cooldown (`COOLDOWN`, `retryAt = startedAt + app.fishing.start-cooldown-minutes`).
+**`findLastStartedByMasterAccount`** - the fishing start cooldown (`COOLDOWN`, `retryAt = startedAt + app.session.fishing.start-cooldown-minutes`).
 The cooldown is per master account: a fishing start of any character of that master account waits for the cooldown
 after the real start of the master account's previous app fishing session.
 
@@ -751,7 +863,7 @@ after the real start of the master account's previous app fishing session.
   session".
 
 **`findLastStartedByCharacter`** - the private-store start cooldown (R23, `COOLDOWN`,
-`retryAt = startedAt + app.private-store.start-cooldown-minutes`). The cooldown is per character: a private-store start
+`retryAt = startedAt + app.session.private-store.start-cooldown-minutes`). The cooldown is per character: a private-store start
 (sell, package sell or buy, all `OFFLINE_PRIVATE_STORE`) of a character waits for the cooldown after the real start of
 that character's previous app private-store session, open or closed. A `0` key turns the rule off and the host skips the
 read.
@@ -768,7 +880,7 @@ read.
   `@Deprecated` copy.
 
 **Retention.** Rows leave the table only at engine start, and only closed ones whose `ended_at` is older than
-`app.history.retention-days` (at least 7 days). The cleanup runs only when the live rules are the file's (a valid file
+`app.session.history.retention-days` (at least 7 days). The cleanup runs only when the live rules are the file's (a valid file
 applied, or no file at all): with a rejected, unreadable or half-written file the defaults only stand in for an unknown
 retention, so the engine deletes nothing that start and logs a WARN. The widest window a rule reads is a start
 cooldown (fishing or private store), at most 1440 minutes each, so the read never misses a session a rule needs. Invariant: any rule window read through R21 stays below the minimum
@@ -874,15 +986,15 @@ Phases across repos, in delivery order:
    (R21) and the new `LogoutReason.APP_INTERRUPTED`, accepted by `onActionEnded`. Additive, no migration. Order (new
    vocabulary value): this api release, then the platform enum and its CHECK learn `APP_INTERRUPTED`, then the host sends
    it; a host that never sends it needs no change.
-4. **[done] Host, second restart: offline fishing** (bohpts-core #3139, 2026-10-23; fishing enabled on x7 only). The host switches in one release: it reads its rule values from
+4. **[done] Host, second restart: offline fishing** (2026-10-23; fishing enabled on one server first). The host switches in one release: it reads its rule values from
    `NxAppRules`, drops its own settings-file code, uses R21 for `COOLDOWN` and the master-account limit and
    `ClientIdentifiers` for its own identifier checks, and runs offline fishing with its datapack (spot pool data, fishing
-   and peace zones where needed). `app.fishing.enabled=true` and `app.fishing.spot-pool` only on the servers that get
-   fishing. Every `app.*` line of a server's file must pass the adapter's validation (for example `app.fishing.spot-order`
-   takes `RANDOM` / `FIRST_FREE`), so the datapack change ships in the same restart. The next morning restart verifies
+   and peace zones where needed). Fishing is enabled (with its spot pool) only on the servers that get it. Every `app.*`
+   line of a server's file must pass the adapter's validation (for example the spot order takes `RANDOM` /
+   `FIRST_FREE`), so the datapack change ships in the same restart. The next morning restart verifies
    fisher restore.
 5. **[in progress] Platform opening.** Done: the platform dropped its `501` and its phase-1 legacy mapping (2026-10-24); testers
-   hold the permission by a manual grant. Open: the prod check on x7, the player role (nx-gameservers #104), the frontend.
+   hold the permission by a manual grant. Open: the prod check on the first fishing server, the player role (nx-gameservers #104), the frontend.
    Plan: the platform drops its `501`, the permission goes to a testers role, then, after a prod
    check, to the player role; frontend. The platform drops its legacy mapping of the old shapes once every game server of
    the tenant is on the phase-2 host; backlog by priority ([#40](https://github.com/l2nx/nx-gs-adapter/issues/40) first).
@@ -891,16 +1003,76 @@ Phases across repos, in delivery order:
    `APP_OVERWEIGHT` and `SOLD_OUT`, which `AppSessionEngine.HOST_END_REASONS` learns for `APP_OVERWEIGHT` only. Order (new
    vocabulary value): this release, then the platform's `SessionCloseReason` and the `close_reason` CHECKs of
    `gs.sessions` and `gs.session_pending_ends`, then the host.
+7. **[done] App settings canon and class change** ([nx-platform#84](https://github.com/l2nx/nx-platform/issues/84),
+   [nx-gameservers#229](https://github.com/l2nx/nx-gameservers/issues/229)). One breaking api + core release: the grouped
+   `AppSettings` and `AppRules` in, the flat shape out at once (no `@Deprecated` copy): `AppSessionTypeSettings`,
+   `sessionTypes`, every flat snapshot field and every prefixed `AppRules` getter are removed. The same release adds
+   `character.classChange` and the key `app.character.class-change.enabled`
+   ([`change-character-class`](009-commands/change-character-class.md)) and turns the default of
+   `app.character.revive.enabled` to `false` (a feature that acts on the world is off by default).
+
+   Key migration of a server's file (a file with an old key is rejected whole, so the host's file changes in the same
+   restart as its core):
+
+   | Old key                                                                                                                                            | New key                                          |
+   | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+   | `app.session.recent-logout-minutes`                                                                                                                | `app.session.recently-left-game-minutes`         |
+   | `app.fishing.*` (`enabled`, `start-cooldown-minutes`, `min-duration-minutes`, `max-duration-minutes`, `float-distance`, `spot-order`, `spot-pool`) | `app.session.fishing.*`                          |
+   | `app.private-store.*` (`enabled`, `start-cooldown-minutes`)                                                                                        | `app.session.private-store.*`                    |
+   | `app.phantom.title.*` (`text`, `color`)                                                                                                            | `app.session.phantom.title.*`                    |
+   | `app.restore.*` (`batch-size`, `batch-pause-millis`)                                                                                               | `app.session.restore.*`                          |
+   | `app.history.retention-days`                                                                                                                       | `app.session.history.retention-days`             |
+   | `app.shutdown.result-millis-per-session`                                                                                                           | `app.session.shutdown.result-millis-per-session` |
+   | `app.revive.*` (`enabled`, `town.mode`, `town.spot-pool`)                                                                                          | `app.character.revive.*`                         |
+
+   `app.session.restart-window-minutes`, `app.session.return-threshold-minutes` and `app.chat.*` keep their names. A
+   server that keeps revive writes `app.character.revive.enabled=true` explicitly.
+
+   Order and straddle:
+   1. Adapter: the api + core release above.
+   2. Platform: reads both snapshot shapes with its own private legacy mapping (never adapter classes), on the Kafka
+      ingest and from its stored rows; the shape is told by `appSession` at the root; an old-shape snapshot maps to
+      the grouped shape with `character.classChange = null`. Its API returns only the grouped shape from that release
+      on. No data migration of stored snapshots: every host republishes on start and every 5 minutes.
+   3. Host: switches in one release with its server files (core and datapack in the same restart), no straddle.
+   4. Removal gate: every game server of the tenant restarted on the new host AND no stored `APP` snapshot of the old
+      shape is left. Then the platform deletes its legacy mapping in a separate release; the piece is marked
+      `TODO: drop once every game server of the tenant restarted on the new core` with a platform backlog item.
 
 **Straddle rule (contract host <-> platform).** The host switches to the new shape in one release (it sends only the
 new form). The adapter removes the old member in the SAME api release; it keeps no `@Deprecated` copy. The straddle lives
 only on the platform (and nx-social for presence): until the gate "every game server of the tenant restarted on the new
 host" it reads the old form of a not-yet-restarted host with its own private legacy DTO / raw-JSON mapping inside the
 consumer slice, not with adapter classes, each piece marked `TODO: drop once ...` with a backlog item. Deploy order for a
-new activity, bucket or reason: adapter enum (api release), then the platform enum and CHECK, then the host. The R20
-removals need no platform straddle: the snapshot DTO and its topic do not change, only who builds it.
+new activity, bucket or reason: adapter enum (api release), then the platform enum and CHECK, then the host. The phase-3
+R20 removals needed no platform straddle (the snapshot DTO and its topic did not change, only who builds it); the
+phase-7 grouped snapshot does (phase 7).
 
 Each host phase goes to a test server first.
+
+## Decisions
+
+- **App settings canon: domain > feature group > field, the same path for the key, the snapshot and `AppRules`**
+  (owner, 2026-11-29). Every feature has one obvious place, a new feature adds a group instead of a root field, and a
+  reader finds a key from its snapshot field and back. Rejected: the flat shape that grew per feature
+  (`fishingStartCooldownMinutes` next to `privateStoreStartCooldownMinutes` at the root) and the flag list
+  `sessionTypes[{activity, enabled}]` (an `enabled` split from the rest of its feature, a second way to say the same
+  thing as a group).
+- **`null` group only for a feature added after the canon.** Existing groups are always present, so a consumer never
+  guards a group every host has; a later group (`character.classChange`) is `null` from a host that does not know it.
+  Rejected: every group nullable (null checks for facts that cannot be missing).
+- **One breaking release, the straddle on the platform** (root `CLAUDE.md`, breaking wire changes). Rejected: a
+  `@Deprecated` flat copy next to the groups for a second release (it invites new code to keep using it), and the host
+  sending both shapes.
+- **Old keys are not aliased.** A file with an old key is rejected as a whole, so a host that restarted with a stale
+  file runs with every feature off, never half-configured; the host ships its files in the same restart. Rejected:
+  reading old key names as aliases (two names for one value in the catalog for good, and a silent mix of old and new).
+- **Revive is off by default** like every feature that acts on the world; it was on by default because `NATIVE` needed
+  no other key. A server that offers it says so in its file.
+- **The session engine holds no game rules** (R8): who may start, cooldowns and limits are host rules; the adapter only
+  carries their parameters and the session facts. Rejected: rule evaluation in the adapter (every host build has its
+  own engine, and a rule in the api is a bug). Reconstructed from the layering section, unconfirmed as a dated owner
+  decision.
 
 ## Open questions
 
@@ -915,6 +1087,8 @@ Each host phase goes to a test server first.
 
 - Table migrations: [`037-schema-migrations`](037-schema-migrations.md)
 - Commands: [`009-commands/offline-fishing.md`](009-commands/offline-fishing.md),
+  [`009-commands/revive-character.md`](009-commands/revive-character.md),
+  [`009-commands/change-character-class.md`](009-commands/change-character-class.md),
   [`009-commands/catalog.md`](009-commands/catalog.md)
 - Events and buckets: [`013`](013-character-core-extension.md), [`011`](011-events-online-snapshot.md),
   [`017`](017-character-runtime-activity.md)

@@ -49,7 +49,7 @@ work lives in [`TODO.md`](TODO.md).
 | 035 | character-display                                                                                                                                                                       | 2026-10-06 | [spec](specs/035-character-display.md)                 |
 | 036 | character-effects                                                                                                                                                                       | 2026-10-08 | [spec](specs/036-character-effects.md)                 |
 | 037 | schema-migrations (Liquibase 5 wrapper; host-owned `l2nx_*` tables under the host changelog)                                                                                            | 2026-11-18 | [spec](specs/037-schema-migrations.md)                 |
-| 038 | app-offline-sessions (+ app settings file, session-history read, `ClientIdentifiers`; acknowledged end, open-sessions snapshot, check mode; session result, capacity ends)              | 2026-10-22 | [spec](specs/038-app-offline-sessions.md)              |
+| 038 | app-offline-sessions (+ app settings file and its canon, session-history read, `ClientIdentifiers`; acknowledged end, open-sessions snapshot, check mode; session result, capacity ends) | 2026-10-22 | [spec](specs/038-app-offline-sessions.md)              |
 | 039 | private-store-state-event (per-trader store state; replaces the book snapshot)                                                                                                          | 2026-10-16 | [spec](specs/039-private-store-state-event.md)         |
 | 040 | command-receipts (adapter-side store of `l2nx_command_receipts`; claim reopens before it inserts)                                                                                       | 2026-10-16 | [spec](specs/040-command-receipts.md)                  |
 | 041 | settings-sync (`appsettings` + `gamesettings`, 5-minute tick, `GameSettingsProvider`; `chat` and `fishing` groups)                                                                      | 2026-10-28 | [spec](specs/041-settings-sync.md)                     |
@@ -71,4 +71,4 @@ Companion docs of the folder-form specs:
 - `009-commands/guide.md` — handler author's guide (lifecycle, threading, registration).
 - `009-commands/<command>.md` — one per command family: `send-mail`, `send-player-mail`, `accept-mail`, `read-mail`,
   `ban`, `send-chat-message`, `character-admin`, `captcha`, `offline-fishing`, `item-modification` (also the app-phantom
-  session type and the enchant / attribute / augmentation-fee catalog), `revive-character`.
+  session type and the enchant / attribute / augmentation-fee catalog), `revive-character`, `change-character-class`.

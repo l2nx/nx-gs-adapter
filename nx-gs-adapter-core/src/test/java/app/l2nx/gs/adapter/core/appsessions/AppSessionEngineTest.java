@@ -69,8 +69,9 @@ class AppSessionEngineTest {
     private ManualScheduler time;
     private RecordingEvents events;
     private AppSessionEngine engine;
-    private volatile AppRules rules =
-            AppRules.builder().historyRetentionDays(30).build();
+    private volatile AppRules rules = AppRules.builder()
+            .appSession(s -> s.history(h -> h.retentionDays(30)))
+            .build();
     private volatile boolean rulesFromFile = true;
 
     @BeforeEach
@@ -587,9 +588,13 @@ class AppSessionEngineTest {
         @CsvSource({"30, 60, 45, false", "30, 10, 20, true"})
         void close_shouldCompareWithTheThresholdFixedAtTheStart_whenTheFileChangedMeanwhile(
                 int fixedMinutes, int changedMinutes, long activeMinutes, boolean expected) {
-            rules = rules.toBuilder().returnThresholdMinutes(fixedMinutes).build();
+            rules = rules.toBuilder()
+                    .appSession(s -> s.returnThresholdMinutes(fixedMinutes))
+                    .build();
             started(request().plannedMs(null).build());
-            rules = rules.toBuilder().returnThresholdMinutes(changedMinutes).build();
+            rules = rules.toBuilder()
+                    .appSession(s -> s.returnThresholdMinutes(changedMinutes))
+                    .build();
             time.advance(activeMinutes * MINUTE);
 
             engine.stop(CHAR_ID, ActivityType.OFFLINE_FISHING).join();
@@ -599,7 +604,9 @@ class AppSessionEngineTest {
 
         @Test
         void close_shouldUseTheCurrentThreshold_whenTheRowWasStoredWithoutOne() {
-            rules = rules.toBuilder().returnThresholdMinutes(60).build();
+            rules = rules.toBuilder()
+                    .appSession(s -> s.returnThresholdMinutes(60))
+                    .build();
             bootWith(openRow(CHAR_ID, 5, 40 * MINUTE));
             hostReady();
 
@@ -1354,7 +1361,7 @@ class AppSessionEngineTest {
             assertTrue(store.row(row.getId()).isOpen());
             assertTrue(events.events.isEmpty());
 
-            time.advance(rules.restoreBatchPauseMillis());
+            time.advance(rules.appSession().restore().batchPauseMillis());
 
             assertTrue(host.called("startAction:" + row.getId()));
             assertTrue(events.single().isResumed());
@@ -1362,7 +1369,9 @@ class AppSessionEngineTest {
 
         @Test
         void restore_shouldPutARefusedForNowSessionBehindTheOthers() {
-            rules = rules.toBuilder().restoreBatchSize(1).build();
+            rules = rules.toBuilder()
+                    .appSession(s -> s.restore(r -> r.batchSize(1)))
+                    .build();
             OfflineSession first = openRow(1, 1, 0L);
             OfflineSession second = openRow(2, 2, 0L).toBuilder()
                     .startedAt(first.getStartedAt().plusSeconds(1))
@@ -1379,11 +1388,11 @@ class AppSessionEngineTest {
 
             hostReady();
             assertTrue(events.events.isEmpty());
-            time.advance(rules.restoreBatchPauseMillis());
+            time.advance(rules.appSession().restore().batchPauseMillis());
             assertEquals(
                     Arrays.asList("place:" + first.getId(), "place:" + second.getId(), "startAction:" + second.getId()),
                     host.calls);
-            time.advance(rules.restoreBatchPauseMillis());
+            time.advance(rules.appSession().restore().batchPauseMillis());
 
             assertTrue(host.called("startAction:" + first.getId()));
             assertEquals(2, events.events.size());
@@ -1396,7 +1405,8 @@ class AppSessionEngineTest {
             bootWith(row);
 
             hostReady();
-            time.advance(AppSessionEngine.RESTORE_ATTEMPTS * rules.restoreBatchPauseMillis());
+            time.advance(AppSessionEngine.RESTORE_ATTEMPTS
+                    * rules.appSession().restore().batchPauseMillis());
 
             assertEquals(LogoutReason.APP_RESTORE_FAILED, store.row(row.getId()).getEndReason());
             int places = 0;
@@ -1449,15 +1459,14 @@ class AppSessionEngineTest {
             capped.hostReady();
             time.advance(0L);
             assertEquals(2, events.events.size());
-            time.advance(rules.restoreBatchPauseMillis());
+            time.advance(rules.appSession().restore().batchPauseMillis());
             assertEquals(3, events.events.size());
         }
 
         @Test
         void restore_shouldGoInBatchesAtTheHostsPace() {
             rules = rules.toBuilder()
-                    .restoreBatchSize(2)
-                    .restoreBatchPauseMillis(5_000)
+                    .appSession(s -> s.restore(r -> r.batchSize(2).batchPauseMillis(5_000)))
                     .build();
             bootWith(openRow(1, 1, 0L), openRow(2, 2, 0L), openRow(3, 3, 0L));
 
@@ -2371,7 +2380,7 @@ class AppSessionEngineTest {
             assertEquals(json(block), store.results.get(row.getId()));
             int readsAfterFirstAttempt = store.resultReads;
             host.placement = s -> OfflineSessionPlacement.placed(s.getSpotId());
-            time.advance(rules.restoreBatchPauseMillis());
+            time.advance(rules.appSession().restore().batchPauseMillis());
 
             assertEquals(readsAfterFirstAttempt, store.resultReads, "read once per restore");
             assertEquals(block, host.startedSessions.get(0).getCarriedResult());

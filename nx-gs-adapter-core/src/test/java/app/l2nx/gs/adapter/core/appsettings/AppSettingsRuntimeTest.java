@@ -5,11 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.l2nx.gs.adapter.api.domain.character.ActivityType;
 import app.l2nx.gs.adapter.api.kafka.events.chat.model.ChatChannel;
-import app.l2nx.gs.adapter.api.kafka.sync.settings.app.AppSessionTypeSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.AppSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.AppSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.CharacterSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ChatSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ClassChangeSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FishingSessionSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.PrivateStoreSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ReviveSettings;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
 import java.io.IOException;
@@ -78,8 +81,8 @@ class AppSettingsRuntimeTest {
             release.countDown();
 
             assertFalse(initializedDuringTheLoad);
-            assertEquals(45, first.get(5, TimeUnit.SECONDS).returnThresholdMinutes());
-            assertEquals(45, concurrent.get(5, TimeUnit.SECONDS).returnThresholdMinutes());
+            assertEquals(45, first.get(5, TimeUnit.SECONDS).appSession().returnThresholdMinutes());
+            assertEquals(45, concurrent.get(5, TimeUnit.SECONDS).appSession().returnThresholdMinutes());
         }
 
         @Test
@@ -94,7 +97,7 @@ class AppSettingsRuntimeTest {
         void loadForGameServer_shouldNotTakeTheDefaultsForTheFile_whenTheFileIsRejected() throws IOException {
             Files.write(
                     dir.resolve(AppSettingsFile.FILE_NAME),
-                    "app.history.retention-days=1\n".getBytes(StandardCharsets.UTF_8));
+                    "app.session.history.retention-days=1\n".getBytes(StandardCharsets.UTF_8));
 
             AppSettingsRuntime.loadForGameServer(config);
 
@@ -109,7 +112,7 @@ class AppSettingsRuntimeTest {
         @Test
         void defaultsForLoginServer_shouldStopTheWatcherAndResetTheRules_whenAGameServerLoadRan() {
             AppSettingsRuntime.loadForGameServer(config);
-            assertEquals(45, AppSettingsRuntime.rules().current().returnThresholdMinutes());
+            assertEquals(45, AppSettingsRuntime.rules().current().appSession().returnThresholdMinutes());
 
             AppSettingsRuntime.defaultsForLoginServer();
 
@@ -140,7 +143,7 @@ class AppSettingsRuntimeTest {
 
             AppSettings actual = AppSettingsRuntime.snapshot(builtAt);
 
-            assertEquals(45, actual.getReturnThresholdMinutes());
+            assertEquals(45, actual.getAppSession().getReturnThresholdMinutes());
             assertEquals(builtAt, actual.getUpdatedAt());
         }
     }
@@ -149,37 +152,34 @@ class AppSettingsRuntimeTest {
     class ToSettings {
 
         @Test
-        void toSettings_shouldCarryEverySessionTypeAndTheSnapshotKeys() {
+        void toSettings_shouldGroupTheSnapshotKeysByDomain() {
             AppRules rules = AppRules.builder()
-                    .sessionTypeEnabled(ActivityType.OFFLINE_FISHING, true)
-                    .fishingSpotPool("harbor")
-                    .recentLogoutMinutes(3)
-                    .fishingStartCooldownMinutes(20)
-                    .privateStoreStartCooldownMinutes(8)
-                    .returnThresholdMinutes(40)
-                    .restartWindowMinutes(25)
-                    .fishingMinDurationMinutes(10)
-                    .fishingMaxDurationMinutes(240)
-                    .reviveEnabled(false)
-                    .chatEnabled(true)
-                    .chatOnlineSendChannels(EnumSet.of(ChatChannel.WHISPER, ChatChannel.CLAN))
-                    .chatOfflineSendChannels(EnumSet.noneOf(ChatChannel.class))
+                    .appSession(s -> s.recentlyLeftGameMinutes(3)
+                            .returnThresholdMinutes(40)
+                            .restartWindowMinutes(25)
+                            .privateStore(p -> p.startCooldownMinutes(8))
+                            .fishing(f -> f.enabled(true)
+                                    .spotPool("harbor")
+                                    .startCooldownMinutes(20)
+                                    .minDurationMinutes(10)
+                                    .maxDurationMinutes(240)))
+                    .character(c -> c.revive(r -> r.enabled(true)).classChange(cc -> cc.enabled(true)))
+                    .chat(c -> c.enabled(true)
+                            .onlineSendChannels(EnumSet.of(ChatChannel.WHISPER, ChatChannel.CLAN))
+                            .offlineSendChannels(EnumSet.noneOf(ChatChannel.class)))
                     .build();
 
             AppSettings actual = AppSettingsRuntime.toSettings(rules, Instant.parse("2026-10-23T10:00:00Z"));
 
             AppSettings expected = AppSettings.builder()
-                    .sessionTypes(Arrays.asList(
-                            new AppSessionTypeSettings(ActivityType.OFFLINE_PRIVATE_STORE, false),
-                            new AppSessionTypeSettings(ActivityType.OFFLINE_FISHING, true)))
-                    .recentlyLeftGameMinutes(3)
-                    .fishingStartCooldownMinutes(20)
-                    .privateStoreStartCooldownMinutes(8)
-                    .returnThresholdMinutes(40)
-                    .restartWindowMinutes(25)
-                    .fishingMinDurationMs(600_000L)
-                    .fishingMaxDurationMs(14_400_000L)
-                    .revive(new ReviveSettings(false))
+                    .appSession(AppSessionSettings.builder()
+                            .recentlyLeftGameMinutes(3)
+                            .returnThresholdMinutes(40)
+                            .restartWindowMinutes(25)
+                            .fishing(new FishingSessionSettings(true, 20, 600_000L, 14_400_000L))
+                            .privateStore(new PrivateStoreSessionSettings(false, 8))
+                            .build())
+                    .character(new CharacterSettings(new ReviveSettings(true), new ClassChangeSettings(true)))
                     .chat(new ChatSettings(true, Arrays.asList("WHISPER", "CLAN"), Collections.<String>emptyList()))
                     .updatedAt(Instant.parse("2026-10-23T10:00:00Z"))
                     .build();
@@ -187,11 +187,14 @@ class AppSettingsRuntimeTest {
         }
 
         @Test
-        void toSettings_shouldCarryReviveAndChat_whenDefaults() {
+        void toSettings_shouldCarryEveryGroupOff_whenDefaults() {
             AppSettings actual =
                     AppSettingsRuntime.toSettings(AppRules.defaults(), Instant.parse("2026-10-23T10:00:00Z"));
 
-            assertEquals(new ReviveSettings(true), actual.getRevive());
+            assertFalse(actual.getAppSession().getFishing().isEnabled());
+            assertFalse(actual.getAppSession().getPrivateStore().isEnabled());
+            assertEquals(new ReviveSettings(false), actual.getCharacter().getRevive());
+            assertEquals(new ClassChangeSettings(false), actual.getCharacter().getClassChange());
             assertEquals(
                     new ChatSettings(
                             false,

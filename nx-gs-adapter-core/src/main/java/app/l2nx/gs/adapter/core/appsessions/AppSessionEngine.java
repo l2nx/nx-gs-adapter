@@ -6,7 +6,7 @@ import app.l2nx.gs.adapter.api.kafka.events.character.model.LogoutReason;
 import app.l2nx.gs.adapter.api.kafka.events.character.result.SessionResult;
 import app.l2nx.gs.adapter.api.spi.capability.NxAppRules;
 import app.l2nx.gs.adapter.api.spi.capability.NxEvents;
-import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.RestoreRules;
 import app.l2nx.gs.adapter.api.spi.model.session.AppSessionCheckOutcome;
 import app.l2nx.gs.adapter.api.spi.model.session.AppSessionStartOutcome;
 import app.l2nx.gs.adapter.api.spi.model.session.AppSessionStartRequest;
@@ -166,12 +166,12 @@ final class AppSessionEngine {
      */
     void boot() {
         if (rulesFromFile.getAsBoolean()) {
-            int retentionDays = rules.current().historyRetentionDays();
+            int retentionDays = rules.current().appSession().history().retentionDays();
             int deleted = store.deleteClosedBefore(clock.now().minus(retentionDays, ChronoUnit.DAYS));
             log.info("App sessions: deleted {} closed session(s) older than {} day(s)", deleted, retentionDays);
         } else {
             log.warn("App sessions: no closed session deleted at this start, the app settings file was not applied and"
-                    + " its app.history.retention-days is unknown");
+                    + " its app.session.history.retention-days is unknown");
         }
         List<OfflineSession> open = store.loadOpen();
         for (OfflineSession row : open) {
@@ -228,12 +228,12 @@ final class AppSessionEngine {
         }
         pending.sort(Comparator.comparing((Slot s) -> s.row.getStartedAt()).thenComparing(s -> s.id));
         restoreQueue.addAll(pending);
-        AppRules current = rules.current();
+        RestoreRules restore = rules.current().appSession().restore();
         log.info(
                 "App sessions: restoring {} session(s), {} every {} ms",
                 pending.size(),
-                Math.min(current.restoreBatchSize(), work.limit()),
-                current.restoreBatchPauseMillis());
+                Math.min(restore.batchSize(), work.limit()),
+                restore.batchPauseMillis());
         scheduleRestoreBatch(0L);
     }
 
@@ -268,7 +268,7 @@ final class AppSessionEngine {
             });
         }
         long budgetMs = SHUTDOWN_FLUSH_TIMEOUT_MS
-                + (long) taken.size() * rules.current().shutdownResultMillisPerSession();
+                + (long) taken.size() * rules.current().appSession().shutdown().resultMillisPerSession();
         await(CompletableFuture.allOf(taken.toArray(new CompletableFuture<?>[0])), budgetMs, "taking running results");
         collecting.set(false);
         writeRunningResults(blocks, budgetMs);
@@ -373,7 +373,8 @@ final class AppSessionEngine {
         }
         Instant now = nowSeconds();
         // fixed at the start, so a later change of the file never moves the return rule of a running session
-        long returnThresholdMs = TimeUnit.MINUTES.toMillis(rules.current().returnThresholdMinutes());
+        long returnThresholdMs =
+                TimeUnit.MINUTES.toMillis(rules.current().appSession().returnThresholdMinutes());
         OfflineSession row = OfflineSession.builder()
                 .id(UUIDv7.generate(now))
                 .idempotencyKey(request.getIdempotencyKey())
@@ -839,8 +840,8 @@ final class AppSessionEngine {
         if (!pendingWrites.isEmpty()) {
             work.execute(this::retryPendingWrites);
         }
-        AppRules current = rules.current();
-        int batchSize = Math.min(current.restoreBatchSize(), work.limit());
+        RestoreRules restore = rules.current().appSession().restore();
+        int batchSize = Math.min(restore.batchSize(), work.limit());
         int submitted = 0;
         // a restore refused for now queues itself again and must wait for the next batch, not run in this one
         int queued = restoreQueue.size();
@@ -854,7 +855,7 @@ final class AppSessionEngine {
             submitted++;
         }
         if (!restoreQueue.isEmpty()) {
-            scheduleRestoreBatch(current.restoreBatchPauseMillis());
+            scheduleRestoreBatch(restore.batchPauseMillis());
         }
     }
 
@@ -954,7 +955,7 @@ final class AppSessionEngine {
 
     private void restoreLater(Slot slot) {
         restoreQueue.add(slot);
-        scheduleRestoreBatch(rules.current().restoreBatchPauseMillis());
+        scheduleRestoreBatch(rules.current().appSession().restore().batchPauseMillis());
     }
 
     /**
@@ -1456,7 +1457,9 @@ final class AppSessionEngine {
     /** A row stored before the adapter kept the threshold uses the current one. */
     private long returnThresholdMs(OfflineSession row) {
         Long fixed = row.getReturnThresholdMs();
-        return fixed != null ? fixed : TimeUnit.MINUTES.toMillis(rules.current().returnThresholdMinutes());
+        return fixed != null
+                ? fixed
+                : TimeUnit.MINUTES.toMillis(rules.current().appSession().returnThresholdMinutes());
     }
 
     private void forget(Slot slot) {

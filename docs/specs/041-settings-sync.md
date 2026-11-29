@@ -3,7 +3,7 @@
 > Owner: @n1rmata
 > Status: implemented 2026-10-25, not released.
 > Counterparts: `nx-gameservers/docs/specs/090-settings.md` (storage and `GET /settings`),
-> `bohpts-core/docs/l2nx/011-game-settings.md` (a host's `GameSettingsProvider`).
+> and the reference host's own doc of its `GameSettingsProvider`.
 
 ## Problem
 
@@ -77,9 +77,11 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
   of failing; the host lists them in `ChatChannel` declaration order. An empty list means the app only reads chat in
   that character state; `enabled = false` refuses every send from a character, not the platform's own lines
   (announcements, staff personas). `ChatSettings` reads its lists null-safe and hands them out unmodifiable even when
-  Gson bypasses its constructor. The group is `null` only from a host on an adapter older than it; the platform reads that
-  as the behaviour of such a host (chat on, its built-in channels), not as "chat off". Additive: a platform older than
-  the group ignores it.
+  Gson bypasses its constructor. The group is always present: under the app settings canon of
+  [`038`](038-app-offline-sessions.md#app-settings-file) only a group added after the canon is nullable. A snapshot
+  without it comes from a host on the old flat shape, which the platform's own legacy mapping reads as that host's
+  built-in behaviour (chat on, its built-in channels), not as "chat off" ([`038`](038-app-offline-sessions.md#rollout)
+  phase 7).
 
 **Non-goals:**
 
@@ -121,8 +123,8 @@ Volume: two records per server every 5 minutes.
   `updatedAt = builtAt` (R5), `null` = not ready, no snapshot this time.
 - `domain.item.AttributeItemType` (`STONE` … `ENERGY`) and `domain.item.AttributeTarget` (`WEAPON`, `ARMOR`): the
   vocabularies of `attribute.chances` and `attribute.limits`.
-- `kafka.sync.settings.app.ChatSettings` (`enabled`, `onlineSendChannels`, `offlineSendChannels`) and the nullable
-  `AppSettings.chat` (R9); `AppSettings`' public constructor takes it as a new parameter.
+- `kafka.sync.settings.app.ChatSettings` (`enabled`, `onlineSendChannels`, `offlineSendChannels`) as the `chat` domain
+  of `AppSettings` (R9; the other domains are in [`038`](038-app-offline-sessions.md#settings-snapshot)).
 
 ### Edge cases
 
@@ -143,8 +145,8 @@ Volume: two records per server every 5 minutes.
   build moment; a throwing provider gives one WARN per streak and no snapshot; a missing map entry gives one ERROR per
   connect.
 - Unit: `GameSettings` builders reject a negative cap, count, power or release delay; `null` groups serialize as `null`.
-- Unit: the `chat` group carries the three `app.chat.*` values with their defaults; an absent group reads as `null`;
-  empty channel lists survive the wire.
+- Unit: the `chat` group carries the three `app.chat.*` values with their defaults; empty channel lists survive the
+  wire.
 
 ## Rollout
 

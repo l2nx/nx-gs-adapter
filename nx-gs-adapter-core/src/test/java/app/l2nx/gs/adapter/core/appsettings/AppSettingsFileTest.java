@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.l2nx.gs.adapter.api.domain.character.ActivityType;
 import app.l2nx.gs.adapter.api.kafka.events.chat.model.ChatChannel;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.ReviveTownMode;
@@ -27,6 +26,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AppSettingsFileTest {
 
@@ -52,73 +52,79 @@ class AppSettingsFileTest {
 
         @Test
         void parse_shouldTypeEveryKey_whenAllAreSet() throws IOException {
-            AppRules actual = valid("app.phantom.title.text = Gone fishing \n"
-                    + "app.phantom.title.color=00ff00\n"
-                    + "app.session.recent-logout-minutes=5\n"
+            AppRules actual = valid("app.session.phantom.title.text = Gone fishing \n"
+                    + "app.session.phantom.title.color=00ff00\n"
+                    + "app.session.recently-left-game-minutes=5\n"
                     + "app.session.restart-window-minutes=20\n"
                     + "app.session.return-threshold-minutes=45\n"
-                    + "app.private-store.enabled=true\n"
-                    + "app.private-store.start-cooldown-minutes=0\n"
-                    + "app.fishing.enabled=true\n"
-                    + "app.fishing.start-cooldown-minutes=10\n"
-                    + "app.fishing.min-duration-minutes=60\n"
-                    + "app.fishing.max-duration-minutes=600\n"
-                    + "app.fishing.float-distance=200\n"
-                    + "app.fishing.spot-order=FIRST_FREE\n"
-                    + "app.fishing.spot-pool=harbor_1\n"
-                    + "app.revive.enabled=false\n"
-                    + "app.revive.town.mode=SPOT_POOL\n"
-                    + "app.revive.town.spot-pool=harbor_1, giran\n"
+                    + "app.session.private-store.enabled=true\n"
+                    + "app.session.private-store.start-cooldown-minutes=0\n"
+                    + "app.session.fishing.enabled=true\n"
+                    + "app.session.fishing.start-cooldown-minutes=10\n"
+                    + "app.session.fishing.min-duration-minutes=60\n"
+                    + "app.session.fishing.max-duration-minutes=600\n"
+                    + "app.session.fishing.float-distance=200\n"
+                    + "app.session.fishing.spot-order=FIRST_FREE\n"
+                    + "app.session.fishing.spot-pool=harbor_1\n"
+                    + "app.character.revive.enabled=true\n"
+                    + "app.character.revive.town.mode=SPOT_POOL\n"
+                    + "app.character.revive.town.spot-pool=harbor_1, giran\n"
+                    + "app.character.class-change.enabled=true\n"
                     + "app.chat.enabled=true\n"
                     + "app.chat.online-send-channels=WHISPER, PARTY\n"
                     + "app.chat.offline-send-channels=CLAN\n"
-                    + "app.restore.batch-size=3\n"
-                    + "app.restore.batch-pause-millis=250\n"
-                    + "app.shutdown.result-millis-per-session=40\n"
-                    + "app.history.retention-days=30\n");
+                    + "app.session.restore.batch-size=3\n"
+                    + "app.session.restore.batch-pause-millis=250\n"
+                    + "app.session.shutdown.result-millis-per-session=40\n"
+                    + "app.session.history.retention-days=30\n");
 
             AppRules expected = AppRules.builder()
-                    .phantomTitleText("Gone fishing")
-                    .phantomTitleColorRgb(0x00FF00)
-                    .recentLogoutMinutes(5)
-                    .restartWindowMinutes(20)
-                    .returnThresholdMinutes(45)
-                    .sessionTypeEnabled(ActivityType.OFFLINE_PRIVATE_STORE, true)
-                    .sessionTypeEnabled(ActivityType.OFFLINE_FISHING, true)
-                    .privateStoreStartCooldownMinutes(0)
-                    .fishingStartCooldownMinutes(10)
-                    .fishingMinDurationMinutes(60)
-                    .fishingMaxDurationMinutes(600)
-                    .fishingFloatDistance(200)
-                    .fishingSpotOrder(SpotOrder.FIRST_FREE)
-                    .fishingSpotPool("harbor_1")
-                    .reviveEnabled(false)
-                    .reviveTownMode(ReviveTownMode.SPOT_POOL)
-                    .reviveTownSpotPools(Arrays.asList("harbor_1", "giran"))
-                    .chatEnabled(true)
-                    .chatOnlineSendChannels(EnumSet.of(ChatChannel.PARTY, ChatChannel.WHISPER))
-                    .chatOfflineSendChannels(EnumSet.of(ChatChannel.CLAN))
-                    .restoreBatchSize(3)
-                    .restoreBatchPauseMillis(250)
-                    .shutdownResultMillisPerSession(40)
-                    .historyRetentionDays(30)
+                    .appSession(s -> s.recentlyLeftGameMinutes(5)
+                            .restartWindowMinutes(20)
+                            .returnThresholdMinutes(45)
+                            .phantom(p -> p.titleText("Gone fishing").titleColorRgb(0x00FF00))
+                            .privateStore(p -> p.enabled(true).startCooldownMinutes(0))
+                            .fishing(f -> f.enabled(true)
+                                    .startCooldownMinutes(10)
+                                    .minDurationMinutes(60)
+                                    .maxDurationMinutes(600)
+                                    .floatDistance(200)
+                                    .spotOrder(SpotOrder.FIRST_FREE)
+                                    .spotPool("harbor_1"))
+                            .restore(r -> r.batchSize(3).batchPauseMillis(250))
+                            .shutdown(sh -> sh.resultMillisPerSession(40))
+                            .history(h -> h.retentionDays(30)))
+                    .character(c -> c.revive(r -> r.enabled(true)
+                                    .townMode(ReviveTownMode.SPOT_POOL)
+                                    .townSpotPools(Arrays.asList("harbor_1", "giran")))
+                            .classChange(cc -> cc.enabled(true)))
+                    .chat(c -> c.enabled(true)
+                            .onlineSendChannels(EnumSet.of(ChatChannel.PARTY, ChatChannel.WHISPER))
+                            .offlineSendChannels(EnumSet.of(ChatChannel.CLAN)))
                     .build();
             assertEquals(expected, actual);
         }
 
         @Test
         void parse_shouldKeepCommentsInAnyLanguage_whenReadAsUtf8() throws IOException {
-            AppRules actual = valid("# Рыбалка из приложения\napp.phantom.title.text=Рыбак\n");
+            AppRules actual = valid("# Рыбалка из приложения\napp.session.phantom.title.text=Рыбак\n");
 
-            assertEquals("Рыбак", actual.phantomTitleText());
+            assertEquals("Рыбак", actual.appSession().phantom().titleText());
         }
 
         @ParameterizedTest(name = "{0}=''{1}'' is unset")
-        @CsvSource({"app.phantom.title.text, ''", "app.phantom.title.text, '   '", "app.fishing.spot-pool, ''"})
+        @CsvSource({
+            "app.session.phantom.title.text, ''",
+            "app.session.phantom.title.text, '   '",
+            "app.session.fishing.spot-pool, ''"
+        })
         void parse_shouldTreatBlankAsUnset_whenTheKeyIsOptional(String key, String value) throws IOException {
             AppRules actual = valid(key + "=" + value + "\n");
 
-            assertNull(key.equals("app.phantom.title.text") ? actual.phantomTitleText() : actual.fishingSpotPool());
+            assertNull(
+                    key.equals("app.session.phantom.title.text")
+                            ? actual.appSession().phantom().titleText()
+                            : actual.appSession().fishing().spotPool());
         }
 
         @ParameterizedTest(name = "''{0}'' -> {1}")
@@ -129,9 +135,9 @@ class AppSettingsFileTest {
             List<String> expectedPools =
                     expected == null ? Collections.<String>emptyList() : Arrays.asList(expected.split(","));
 
-            AppRules actual = valid("app.revive.town.spot-pool=" + value + "\n");
+            AppRules actual = valid("app.character.revive.town.spot-pool=" + value + "\n");
 
-            assertEquals(expectedPools, actual.reviveTownSpotPools());
+            assertEquals(expectedPools, actual.character().revive().townSpotPools());
         }
 
         @ParameterizedTest(name = "{0}=''{1}'' is read-only")
@@ -145,15 +151,15 @@ class AppSettingsFileTest {
 
             assertTrue(
                     key.equals("app.chat.online-send-channels")
-                            ? actual.chatOnlineSendChannels().isEmpty()
-                            : actual.chatOfflineSendChannels().isEmpty());
+                            ? actual.chat().onlineSendChannels().isEmpty()
+                            : actual.chat().offlineSendChannels().isEmpty());
         }
 
         @Test
         void parse_shouldSkipALeadingByteOrderMark() throws IOException {
             AppRules actual = valid((char) 0xFEFF + "app.session.return-threshold-minutes=45\n");
 
-            assertEquals(45, actual.returnThresholdMinutes());
+            assertEquals(45, actual.appSession().returnThresholdMinutes());
         }
 
         @Test
@@ -162,7 +168,10 @@ class AppSettingsFileTest {
 
             assertEquals(
                     sixteenEmoji,
-                    valid("app.phantom.title.text=" + sixteenEmoji).phantomTitleText());
+                    valid("app.session.phantom.title.text=" + sixteenEmoji)
+                            .appSession()
+                            .phantom()
+                            .titleText());
         }
     }
 
@@ -174,33 +183,43 @@ class AppSettingsFileTest {
                 delimiter = '|',
                 quoteCharacter = '"',
                 value = {
-                    "app.phantom.title.text|12345678901234567|app.phantom.title.text: longer than 16 characters",
-                    "app.phantom.title.color|FFFF0|app.phantom.title.color: expected 6 hex digits RGB, got 'FFFF0'",
-                    "app.session.recent-logout-minutes|61|app.session.recent-logout-minutes: out of range 0..60: 61",
+                    "app.session.phantom.title.text|12345678901234567|app.session.phantom.title.text: longer than 16"
+                            + " characters",
+                    "app.session.phantom.title.color|FFFF0|app.session.phantom.title.color: expected 6 hex digits RGB,"
+                            + " got 'FFFF0'",
+                    "app.session.recently-left-game-minutes|61|app.session.recently-left-game-minutes: out of range"
+                            + " 0..60: 61",
                     "app.session.restart-window-minutes|-1|app.session.restart-window-minutes: out of range 0..120: -1",
                     "app.session.return-threshold-minutes|x|app.session.return-threshold-minutes: not an integer: 'x'",
-                    "app.private-store.enabled|TRUE|app.private-store.enabled: expected true or false, got 'TRUE'",
-                    "app.private-store.start-cooldown-minutes|1441|app.private-store.start-cooldown-minutes: out of"
-                            + " range 0..1440: 1441",
-                    "app.private-store.start-cooldown-minutes|-1|app.private-store.start-cooldown-minutes: out of"
-                            + " range 0..1440: -1",
-                    "app.fishing.enabled|yes|app.fishing.enabled: expected true or false, got 'yes'",
-                    "app.fishing.start-cooldown-minutes|1441|app.fishing.start-cooldown-minutes: out of range 0..1440:"
-                            + " 1441",
-                    "app.fishing.min-duration-minutes|0|app.fishing.min-duration-minutes: less than 1: 0",
-                    "app.fishing.float-distance|89|app.fishing.float-distance: out of range 90..250: 89",
-                    "app.fishing.spot-order|random|app.fishing.spot-order: expected RANDOM or FIRST_FREE, got 'random'",
-                    "app.fishing.spot-pool|Giran-Harbor|app.fishing.spot-pool: expected 1-32 characters of a-z, 0-9"
-                            + " and _, got 'Giran-Harbor'",
-                    "app.revive.enabled|on|app.revive.enabled: expected true or false, got 'on'",
-                    "app.revive.town.mode|native|app.revive.town.mode: expected NATIVE or SPOT_POOL, got 'native'",
-                    "app.revive.town.spot-pool|giran-town|app.revive.town.spot-pool: expected comma-separated names of"
-                            + " 1-32 characters of a-z, 0-9 and _, got 'giran-town'",
-                    "app.revive.town.spot-pool|a,,b|app.revive.town.spot-pool: expected comma-separated names of 1-32"
-                            + " characters of a-z, 0-9 and _, got ''",
-                    "app.revive.town.spot-pool|a,|app.revive.town.spot-pool: expected comma-separated names of 1-32"
-                            + " characters of a-z, 0-9 and _, got ''",
-                    "app.revive.town.spot-pool|a, a|app.revive.town.spot-pool: 'a' is listed twice",
+                    "app.session.private-store.enabled|TRUE|app.session.private-store.enabled: expected true or false,"
+                            + " got 'TRUE'",
+                    "app.session.private-store.start-cooldown-minutes|1441|app.session.private-store.start-cooldown-minutes:"
+                            + " out of range 0..1440: 1441",
+                    "app.session.private-store.start-cooldown-minutes|-1|app.session.private-store.start-cooldown-minutes:"
+                            + " out of range 0..1440: -1",
+                    "app.session.fishing.enabled|yes|app.session.fishing.enabled: expected true or false, got 'yes'",
+                    "app.session.fishing.start-cooldown-minutes|1441|app.session.fishing.start-cooldown-minutes: out"
+                            + " of range 0..1440: 1441",
+                    "app.session.fishing.min-duration-minutes|0|app.session.fishing.min-duration-minutes: less than 1:"
+                            + " 0",
+                    "app.session.fishing.float-distance|89|app.session.fishing.float-distance: out of range 90..250:"
+                            + " 89",
+                    "app.session.fishing.spot-order|random|app.session.fishing.spot-order: expected RANDOM or"
+                            + " FIRST_FREE, got 'random'",
+                    "app.session.fishing.spot-pool|Giran-Harbor|app.session.fishing.spot-pool: expected 1-32"
+                            + " characters of a-z, 0-9 and _, got 'Giran-Harbor'",
+                    "app.character.revive.enabled|on|app.character.revive.enabled: expected true or false, got 'on'",
+                    "app.character.revive.town.mode|native|app.character.revive.town.mode: expected NATIVE or"
+                            + " SPOT_POOL, got 'native'",
+                    "app.character.revive.town.spot-pool|giran-town|app.character.revive.town.spot-pool: expected"
+                            + " comma-separated names of 1-32 characters of a-z, 0-9 and _, got 'giran-town'",
+                    "app.character.revive.town.spot-pool|a,,b|app.character.revive.town.spot-pool: expected"
+                            + " comma-separated names of 1-32 characters of a-z, 0-9 and _, got ''",
+                    "app.character.revive.town.spot-pool|a,|app.character.revive.town.spot-pool: expected"
+                            + " comma-separated names of 1-32 characters of a-z, 0-9 and _, got ''",
+                    "app.character.revive.town.spot-pool|a, a|app.character.revive.town.spot-pool: 'a' is listed twice",
+                    "app.character.class-change.enabled|yes|app.character.class-change.enabled: expected true or"
+                            + " false, got 'yes'",
                     "app.chat.enabled|1|app.chat.enabled: expected true or false, got '1'",
                     "app.chat.online-send-channels|clan|app.chat.online-send-channels: expected WHISPER, PARTY, CLAN or"
                             + " ALLIANCE, got 'clan'",
@@ -215,9 +234,9 @@ class AppSettingsFileTest {
                             + " out of game",
                     "app.chat.offline-send-channels|WHISPER,WHISPER|app.chat.offline-send-channels: 'WHISPER' is listed"
                             + " twice",
-                    "app.restore.batch-size|0|app.restore.batch-size: less than 1: 0",
-                    "app.restore.batch-pause-millis|-5|app.restore.batch-pause-millis: less than 0: -5",
-                    "app.history.retention-days|6|app.history.retention-days: less than 7: 6"
+                    "app.session.restore.batch-size|0|app.session.restore.batch-size: less than 1: 0",
+                    "app.session.restore.batch-pause-millis|-5|app.session.restore.batch-pause-millis: less than 0: -5",
+                    "app.session.history.retention-days|6|app.session.history.retention-days: less than 7: 6"
                 })
         void parse_shouldRejectTheFile_whenAValueIsInvalid(String key, String value, String expected)
                 throws IOException {
@@ -229,7 +248,7 @@ class AppSettingsFileTest {
 
         @Test
         void parse_shouldRejectTheFile_whenAnEscapeIsMalformed() throws IOException {
-            AppSettingsFile.Result actual = parse("app.phantom.title.text=" + BACKSLASH + "u12\n");
+            AppSettingsFile.Result actual = parse("app.session.phantom.title.text=" + BACKSLASH + "u12\n");
 
             assertNull(actual.rules());
             assertEquals(1, actual.errors().size());
@@ -240,74 +259,92 @@ class AppSettingsFileTest {
 
         @Test
         void parse_shouldRejectTheFile_whenAKeyIsUnknown() throws IOException {
-            AppSettingsFile.Result actual = parse("app.fishing.enabeld=true\n");
+            AppSettingsFile.Result actual = parse("app.session.fishing.enabeld=true\n");
 
             assertNull(actual.rules());
-            assertEquals(Collections.singletonList("app.fishing.enabeld: unknown key"), actual.errors());
+            assertEquals(Collections.singletonList("app.session.fishing.enabeld: unknown key"), actual.errors());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(
+                strings = {
+                    "app.session.recent-logout-minutes=2",
+                    "app.fishing.enabled=false",
+                    "app.private-store.enabled=false",
+                    "app.phantom.title.text=l2nx.app",
+                    "app.restore.batch-size=10",
+                    "app.history.retention-days=90",
+                    "app.shutdown.result-millis-per-session=20",
+                    "app.revive.enabled=true"
+                })
+        void parse_shouldRejectTheFile_whenAKeyOfTheOldCatalogIsLeft(String line) throws IOException {
+            AppSettingsFile.Result actual = parse(line + "\n");
+
+            assertNull(actual.rules());
+            assertEquals(
+                    Collections.singletonList(line.substring(0, line.indexOf('=')) + ": unknown key"), actual.errors());
         }
 
         @Test
         void parse_shouldRejectTheFile_whenMaxDurationIsBelowMin() throws IOException {
             AppSettingsFile.Result actual =
-                    parse("app.fishing.min-duration-minutes=60\napp.fishing.max-duration-minutes=59\n");
+                    parse("app.session.fishing.min-duration-minutes=60\napp.session.fishing.max-duration-minutes=59\n");
 
             assertEquals(
-                    Collections.singletonList(
-                            "app.fishing.max-duration-minutes: less than app.fishing.min-duration-minutes (60)"),
+                    Collections.singletonList("app.session.fishing.max-duration-minutes: less than"
+                            + " app.session.fishing.min-duration-minutes (60)"),
                     actual.errors());
         }
 
         @Test
         void parse_shouldRejectTheFile_whenFishingIsEnabledWithoutASpotPool() throws IOException {
-            AppSettingsFile.Result actual = parse("app.fishing.enabled=true\n");
+            AppSettingsFile.Result actual = parse("app.session.fishing.enabled=true\n");
 
             assertEquals(
-                    Collections.singletonList("app.fishing.enabled: true requires app.fishing.spot-pool"),
+                    Collections.singletonList(
+                            "app.session.fishing.enabled: true requires app.session.fishing.spot-pool"),
                     actual.errors());
         }
 
         @Test
         void parse_shouldRejectTheFile_whenReviveSpotPoolModeHasNoPool() throws IOException {
-            AppSettingsFile.Result actual = parse("app.revive.town.mode=SPOT_POOL\napp.revive.town.spot-pool= \n");
+            AppSettingsFile.Result actual =
+                    parse("app.character.revive.town.mode=SPOT_POOL\napp.character.revive.town.spot-pool= \n");
 
             assertNull(actual.rules());
             assertEquals(
-                    Collections.singletonList("app.revive.town.mode: SPOT_POOL requires app.revive.town.spot-pool"),
+                    Collections.singletonList(
+                            "app.character.revive.town.mode: SPOT_POOL requires app.character.revive.town.spot-pool"),
                     actual.errors());
         }
 
         @Test
         void parse_shouldReportOnlyThePoolError_whenReviveSpotPoolModeHasAnInvalidPool() throws IOException {
-            AppSettingsFile.Result actual = parse("app.revive.town.mode=SPOT_POOL\napp.revive.town.spot-pool=A\n");
+            AppSettingsFile.Result actual =
+                    parse("app.character.revive.town.mode=SPOT_POOL\napp.character.revive.town.spot-pool=A\n");
 
             assertEquals(
-                    Collections.singletonList("app.revive.town.spot-pool: expected comma-separated names of 1-32"
-                            + " characters of a-z, 0-9 and _, got 'A'"),
+                    Collections.singletonList(
+                            "app.character.revive.town.spot-pool: expected comma-separated names of 1-32"
+                                    + " characters of a-z, 0-9 and _, got 'A'"),
                     actual.errors());
         }
 
         @Test
         void parse_shouldReportEveryProblemOnce_whenSeveralKeysAreBad() throws IOException {
-            AppSettingsFile.Result actual = parse("app.restore.batch-size=0\n"
-                    + "app.fishing.min-duration-minutes=x\n"
-                    + "app.fishing.max-duration-minutes=10\n"
+            AppSettingsFile.Result actual = parse("app.session.restore.batch-size=0\n"
+                    + "app.session.fishing.min-duration-minutes=x\n"
+                    + "app.session.fishing.max-duration-minutes=10\n"
                     + "zz.unknown=1\n"
                     + "aa.unknown=1\n");
 
             List<String> expected = Arrays.asList(
-                    "app.fishing.min-duration-minutes: not an integer: 'x'",
-                    "app.restore.batch-size: less than 1: 0",
+                    "app.session.fishing.min-duration-minutes: not an integer: 'x'",
+                    "app.session.restore.batch-size: less than 1: 0",
                     "aa.unknown: unknown key",
                     "zz.unknown: unknown key");
             assertEquals(expected, actual.errors());
         }
-    }
-
-    @Test
-    void catalog_shouldKeepTheEnabledKeyNamesInTheRulesOrder() {
-        assertEquals(
-                Arrays.asList("app.private-store.enabled", "app.fishing.enabled"),
-                new ArrayList<String>(AppSettingsCatalog.SESSION_TYPE_KEYS.keySet()));
     }
 
     @Nested
@@ -361,26 +398,26 @@ class AppSettingsFileTest {
         void diff_shouldListOnlyTheChangedKeysInTheFilesNotation() {
             AppRules before = AppRules.defaults();
             AppRules after = before.toBuilder()
-                    .returnThresholdMinutes(45)
-                    .sessionTypeEnabled(ActivityType.OFFLINE_FISHING, true)
-                    .fishingSpotPool("harbor")
-                    .phantomTitleColorRgb(0x00FF00)
-                    .reviveTownMode(ReviveTownMode.SPOT_POOL)
-                    .reviveTownSpotPools(Arrays.asList("harbor", "giran"))
-                    .chatEnabled(true)
-                    .chatOfflineSendChannels(EnumSet.noneOf(ChatChannel.class))
+                    .appSession(s -> s.returnThresholdMinutes(45)
+                            .phantom(p -> p.titleColorRgb(0x00FF00))
+                            .fishing(f -> f.enabled(true).spotPool("harbor")))
+                    .character(c -> c.revive(r -> r.townMode(ReviveTownMode.SPOT_POOL)
+                                    .townSpotPools(Arrays.asList("harbor", "giran")))
+                            .classChange(cc -> cc.enabled(true)))
+                    .chat(c -> c.enabled(true).offlineSendChannels(EnumSet.noneOf(ChatChannel.class)))
                     .build();
 
             List<String> actual = AppSettingsCatalog.diff(before, after);
 
             assertEquals(
                     Arrays.asList(
-                            "app.phantom.title.color: FFFF00 -> 00FF00",
                             "app.session.return-threshold-minutes: 30 -> 45",
-                            "app.fishing.enabled: false -> true",
-                            "app.fishing.spot-pool: <unset> -> harbor",
-                            "app.revive.town.mode: NATIVE -> SPOT_POOL",
-                            "app.revive.town.spot-pool: <unset> -> harbor,giran",
+                            "app.session.phantom.title.color: FFFF00 -> 00FF00",
+                            "app.session.fishing.enabled: false -> true",
+                            "app.session.fishing.spot-pool: <unset> -> harbor",
+                            "app.character.revive.town.mode: NATIVE -> SPOT_POOL",
+                            "app.character.revive.town.spot-pool: <unset> -> harbor,giran",
+                            "app.character.class-change.enabled: false -> true",
                             "app.chat.enabled: false -> true",
                             "app.chat.offline-send-channels: WHISPER,CLAN,ALLIANCE -> <none>"),
                     actual);

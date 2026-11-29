@@ -131,8 +131,8 @@ Shared enum in `nx-gs-adapter-api` (names are `UPPER_SNAKE_CASE`):
 
 | Reason code                   | Meaning                                                                                                                                                                                                                   | Extras                         |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `RECENTLY_LOGGED_OUT`         | The character left the game less than `app.session.recent-logout-minutes` ago (default 2); the leave time is recorded on every client disconnect                                                                          | `retryAt`                      |
-| `COOLDOWN`                    | The previous app fishing session of the same master account (any character) started too recently: less than `app.fishing.start-cooldown-minutes` (default 15) since its real start; `retryAt` = that start + the cooldown | `retryAt`                      |
+| `RECENTLY_LOGGED_OUT`         | The character left the game less than `app.session.recently-left-game-minutes` ago (default 2); the leave time is recorded on every client disconnect                                                                          | `retryAt`                      |
+| `COOLDOWN`                    | The previous app fishing session of the same master account (any character) started too recently: less than `app.session.fishing.start-cooldown-minutes` (default 15) since its real start; `retryAt` = that start + the cooldown | `retryAt`                      |
 | `CHARACTER_ONLINE`            | The character is in the game with a client                                                                                                                                                                                |                                |
 | `DEAD`                        | The character is dead                                                                                                                                                                                                     |                                |
 | `KARMA`                       | The character has karma                                                                                                                                                                                                   |                                |
@@ -153,8 +153,8 @@ Shared enum in `nx-gs-adapter-api` (names are `UPPER_SNAKE_CASE`):
 | `FISHING_SHOT_GRADE_MISMATCH` | The chosen fishing shot's grade does not fit the chosen rod                                                                                                                                                               |                                |
 | `DAILY_LIMIT`                 | The daily fishing allowance is used up; `retryAt` = the moment it resets, when the host knows it                                                                                                                          | `retryAt`                      |
 | `RESTART_SOON`                | A scheduled restart is closer than `app.session.restart-window-minutes` (default 15 minutes)                                                                                                                              |                                |
-| `INVALID_DURATION`            | `durationMs` is outside `app.fishing.min-duration-minutes`..`app.fishing.max-duration-minutes`                                                                                                                            |                                |
-| `FEATURE_DISABLED`            | The session type is turned off on this server (`app.fishing.enabled`)                                                                                                                                                     |                                |
+| `INVALID_DURATION`            | `durationMs` is outside `app.session.fishing.min-duration-minutes`..`app.session.fishing.max-duration-minutes`                                                                                                                            |                                |
+| `FEATURE_DISABLED`            | The session type is turned off on this server (`app.session.fishing.enabled`)                                                                                                                                                     |                                |
 | `NO_FREE_SPOT`                | Every spot of the pool is taken                                                                                                                                                                                           |                                |
 | `ALREADY_ACTIVE`              | The character already has an open app session, or a limit of one fishing is hit                                                                                                                                           | `scope`, see below             |
 
@@ -285,7 +285,7 @@ clients; the platform ships first, the permission is
 granted only after the host phase ([`038`](../038-app-offline-sessions.md) Rollout).
 
 Status: the commands, results and reason codes are released, and the reference host runs offline fishing: its start
-is gated only by the server's `app.fishing.enabled` (`FEATURE_DISABLED` when off). The adapter side it needs (`038`
+is gated only by the server's `app.session.fishing.enabled` (`FEATURE_DISABLED` when off). The adapter side it needs (`038`
 R20-R22: app settings file, session-history read, `ClientIdentifiers`) shipped in api 0.111.0 / core 0.45.0.
 
 R9 (fishing shot), R10 (check), R11 (session state in the activity usage) and R12 (`IP` scope), together with the

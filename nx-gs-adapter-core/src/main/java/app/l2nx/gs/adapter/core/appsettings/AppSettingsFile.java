@@ -1,7 +1,8 @@
 package app.l2nx.gs.adapter.core.appsettings;
 
-import app.l2nx.gs.adapter.api.domain.character.ActivityType;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.FishingSessionRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.ReviveRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.ReviveTownMode;
 import app.l2nx.gs.adapter.core.appsettings.AppSettingsCatalog.InvalidValueException;
 import app.l2nx.gs.adapter.core.appsettings.AppSettingsCatalog.Key;
@@ -13,7 +14,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
@@ -68,31 +68,35 @@ final class AppSettingsFile {
         if (!failed.contains(AppSettingsCatalog.FISHING_MIN_DURATION_MINUTES)
                 && !failed.contains(AppSettingsCatalog.FISHING_MAX_DURATION_MINUTES)) {
             int min = intOr(
-                    properties, AppSettingsCatalog.FISHING_MIN_DURATION_MINUTES, defaults.fishingMinDurationMinutes());
+                    properties,
+                    AppSettingsCatalog.FISHING_MIN_DURATION_MINUTES,
+                    defaults.appSession().fishing().minDurationMinutes());
             int max = intOr(
-                    properties, AppSettingsCatalog.FISHING_MAX_DURATION_MINUTES, defaults.fishingMaxDurationMinutes());
-            if (!AppRules.fishingDurationsOrdered(min, max)) {
+                    properties,
+                    AppSettingsCatalog.FISHING_MAX_DURATION_MINUTES,
+                    defaults.appSession().fishing().maxDurationMinutes());
+            if (!FishingSessionRules.durationsOrdered(min, max)) {
                 errors.add(AppSettingsCatalog.FISHING_MAX_DURATION_MINUTES + ": less than "
                         + AppSettingsCatalog.FISHING_MIN_DURATION_MINUTES + " (" + min + ")");
             }
         }
         if (!failed.contains(AppSettingsCatalog.FISHING_SPOT_POOL)
-                && blank(trimmed(properties, AppSettingsCatalog.FISHING_SPOT_POOL))) {
-            for (Map.Entry<String, ActivityType> type : AppSettingsCatalog.SESSION_TYPE_KEYS.entrySet()) {
-                if (AppRules.needsSpotPool(type.getValue())
-                        && !failed.contains(type.getKey())
-                        && "true".equals(trimmed(properties, type.getKey()))) {
-                    errors.add(type.getKey() + ": true requires " + AppSettingsCatalog.FISHING_SPOT_POOL);
-                }
-            }
+                && blank(trimmed(properties, AppSettingsCatalog.FISHING_SPOT_POOL))
+                && !failed.contains(AppSettingsCatalog.FISHING_ENABLED)
+                && "true".equals(trimmed(properties, AppSettingsCatalog.FISHING_ENABLED))) {
+            errors.add(AppSettingsCatalog.FISHING_ENABLED + ": true requires " + AppSettingsCatalog.FISHING_SPOT_POOL);
         }
         if (!failed.contains(AppSettingsCatalog.REVIVE_TOWN_MODE)
                 && !failed.contains(AppSettingsCatalog.REVIVE_TOWN_SPOT_POOL)) {
             String mode = trimmed(properties, AppSettingsCatalog.REVIVE_TOWN_MODE);
             String pools = trimmed(properties, AppSettingsCatalog.REVIVE_TOWN_SPOT_POOL);
-            if (!AppRules.reviveTownSpotPoolsSuffice(
-                    blank(mode) ? defaults.reviveTownMode() : AppSettingsCatalog.token(ReviveTownMode.class, mode),
-                    blank(pools) ? defaults.reviveTownSpotPools() : AppSettingsCatalog.spotPools(pools))) {
+            if (!ReviveRules.townSpotPoolsSuffice(
+                    blank(mode)
+                            ? defaults.character().revive().townMode()
+                            : AppSettingsCatalog.token(ReviveTownMode.class, mode),
+                    blank(pools)
+                            ? defaults.character().revive().townSpotPools()
+                            : AppSettingsCatalog.spotPools(pools))) {
                 errors.add(AppSettingsCatalog.REVIVE_TOWN_MODE + ": " + ReviveTownMode.SPOT_POOL + " requires "
                         + AppSettingsCatalog.REVIVE_TOWN_SPOT_POOL);
             }

@@ -51,7 +51,7 @@ assuming):
   `mail`, `olympiad`, `premiumpurchase`, `privatestore`, `privatetrade`, `raid`, `schedule`,
   `server.online` (family key `serveronline`), `sync`; `push` — facts published by platform services (not the host) to
   `<tenant>.push.events` for nx-social pushes
-- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `chat`, `gd`, `item`,
+- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `gd`, `item`,
   `mail`, `offline.fishing`, `privatestore`, `session` (shared app-session refusal vocabulary and `AppSessionCheckResult`),
   `sync`, `telegram`
 
@@ -86,8 +86,8 @@ in its root and splits effect / condition / learn / produced types into sub-pack
   `NxGameData`, `NxAppSessions` (+ `AppSessionStartRequest`, `AppSessionStartOutcome`, `AppSessionCheckOutcome`,
   `ClientLoginOutcome` in `spi.model.session`; also reachable as the static `NxAdapter.appSessions()` for host code
   outside a module),
-  `NxAppRules` (+ `AppRules`, `SpotOrder`, `ReviveTownMode` in `spi.model.appsettings`, the chat channel sets typed by the
-  event vocabulary `ChatChannel`; the live `l2nx-app.properties` values, also
+  `NxAppRules` (+ `AppRules` and its domain groups, `SpotOrder`, `ReviveTownMode` in `spi.model.appsettings`, the chat
+  channel sets typed by the event vocabulary `ChatChannel`; the live `l2nx-app.properties` values, also
   the static `NxAdapter.appRules()`, spec 038 R20),
   `NxCommandReceipts` (+ `spi.model.receipt`; via `CommandContext` and the static `NxAdapter.commandReceipts()`, spec
   040), `NxRuntimeSync` (the runtime-sync start gate; via `ConnectContext` and the static `NxAdapter.runtimeSync()`,
@@ -118,7 +118,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   spec 005 R12; runtime-sync-core 0.7.0+, spec 006 R5 SC1): consumers order the sync streams against command replies
   stamped with the host time of a change (`BanResult.observedAt`) by it, on one host clock.
 - **Closed vocabularies are enums, constant name on the wire.** `ActivityType` (`domain.character`),
-  `SessionSource`, `LogoutReason`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`,
+  `SessionSource`, `LogoutReason`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`,
   `SendChatMessageRefusalReason`, `ItemSource`, `ExperienceSource`, `ItemSkillType` (item-template and item-option
   skills: the pairing of `chancePercent` / `minEnchantLevel` with the type is checked by the builders only, spec 030
   §8.2). A new value is an api
@@ -180,9 +180,17 @@ They all live here so a host provider depends on the contracts artifact alone.
   where the reason defines them; `AppSessionCheckResult` requires each pair exactly with its reason, and carries the
   nullable `usage` (`ActivityUsage`) on an allowed and on a refused check once the host found the character. The `CommandStatus`
   per reason is on the enum.
+- **App settings follow one canon** (spec 038, App settings file): the `AppSettings` root holds only domains
+  (`appSession`, `character`, `chat`) and `updatedAt`; a domain holds shared fields and feature groups; a feature group
+  holds every field of the feature, `enabled` included; the key, the snapshot field and the `AppRules` getter share one
+  path. Never a root field, a flag list or a feature prefix in a field name; only a group added after the canon is
+  nullable (`character.classChange`).
 - **Revive refusals** carry `reason` (`ReviveRefusal.REASON`, a `ReviveRefusalReason` name), a separate vocabulary from
   the app-session one; `ReviveCharacterCommand.restartPoint` stays a `String` (open `RestartPoint`), so an older host
   refuses a newer token instead of failing to deserialize.
+- **Class-change refusals** carry `reason` (`ClassChangeRefusal.REASON`, a `ClassChangeRefusalReason` name), a vocabulary
+  of their own; `ChangeCharacterClassCommand.clazz` is the `CharacterClass` token, never a numeric id or a slot, so Gson
+  reads a token this api lacks as `null` and the host refuses it with `VALIDATION_FAILED`.
 - **`BanRecord.source` / `BanRef.source` are `String` tokens of the open `BanSource`**, required and non-blank, so a
   Jackson consumer does not fail a whole `BanResult` / `UnbanResult` on a newer token. The source names the id space
   (`STANDARD` = host ban row id, sync entity `ban`; `SHADOW` = char id, sync entity `shadowban`): a ban is source + id.

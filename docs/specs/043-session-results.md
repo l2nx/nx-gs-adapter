@@ -427,7 +427,7 @@ exists.
 - **Stored in the row.** R24 of `038` republishes an end from the row until Kafka acknowledges it, with a fixed
   `eventId`. A `result` held only in memory would make the republished end differ from the first send, or lose it.
 - **One batched write at the graceful stop, none while running.** Each of the take and the write waits 5 s plus
-  `app.shutdown.result-millis-per-session` per open session, then the `active_ms` flush waits 5 s more, in turn: the stop
+  `app.session.shutdown.result-millis-per-session` per open session, then the `active_ms` flush waits 5 s more, in turn: the stop
   takes at most 15 s plus twice that per-session time per open session. A slot stuck in the host costs only its own block. A periodic write of a hot structure would cost every session for
   the rare crash. The stop is the only moment the block must leave memory; a crash loses it, as it does for `CLIENT`, and
   `partial` says so.

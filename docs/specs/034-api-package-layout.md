@@ -122,7 +122,7 @@ the slice's contract from its supporting types. The same smell exists inside cor
   | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
   | `kafka.sync.runtime.character.activity.usage` | `CharacterActivityUsagesDto` (root); `ActivityUsage`, `UsageStep`, `UsageUnit` in `model/`        |
   | `kafka.sync.settings`                         | `SettingsSyncEvent` envelope (root)                                                               |
-  | `kafka.sync.settings.app`                     | `AppSettings`, `AppSessionTypeSettings` (one aggregate, flat)                                     |
+  | `kafka.sync.settings.app`                     | `AppSettings` and its domain groups (one aggregate, flat package)                                 |
   | `kafka.commands.offline.fishing`              | `Start/StopOfflineFishingCommand` and `Start/StopOfflineFishingResult`                            |
   | `kafka.commands.session`                      | `AppSessionRefusal` (extension keys); `AppSessionRefusalReason`, `AlreadyActiveScope` in `model/` |
 

@@ -5,6 +5,13 @@
 > Counterparts: `nx-gameservers/docs/specs/092-character-revive.md` (platform endpoint, permission, app settings),
 > and the reference host's own mapping doc.
 
+## Summary
+
+`ReviveCharacterCommand` gets a dead character up at a restart point (`TOWN` today) from the app, whether its client is
+still connected or already closed; the host revives it the way its own restart request does and answers the stand
+point (R1-R4). Refusals carry a closed reason code (R6); a retry with the same `idempotencyKey` answers the recorded
+result (R5). The feature is per server: `app.character.revive.enabled` (off by default, R7).
+
 ## Problem
 
 A player leaves the game client running (for example on auto-hunt) and goes away from the computer; the character
@@ -37,15 +44,15 @@ character getting up again). `spot-pool` is an app-session term of the adapter, 
   | Field              | Type      | Required | Notes                                                                                                                                                                                                                                             |
   | ------------------ | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
   | `characterId`      | `int`     | yes      | Character to revive                                                                                                                                                                                                                               |
-  | `masterAccountId`  | `UUID`    | yes      | Master account of the initiator, put in by the platform. [planned] Removed in favour of `initiator.userId` ([`spec.md`](spec.md) R30)                                                                                                             |
   | `restartPoint`     | `String`  | yes      | `RestartPoint` token (R3)                                                                                                                                                                                                                         |
   | `disconnectClient` | `boolean` | no       | Applies to a character in the world only. `false`: the character gets up at the restart point and the client keeps playing it. `true`: the client is closed and the character stays out of the game at the restart point. Absent reads as `false` |
   | `ownerVerified`    | `boolean` | no       | See R28 in [`spec.md`](spec.md); absent reads as `false`                                                                                                                                                                                          |
   | `deadline`         | `Instant` | yes      | Checked first; past it the host replies `COMMAND_EXPIRED` before touching anything                                                                                                                                                                |
   | `idempotencyKey`   | `UUID`    | yes      | Business identity of the revive, stable across retries                                                                                                                                                                                            |
 
-  The constructor rejects a `null` `masterAccountId`, `restartPoint`, `deadline` or `idempotencyKey` and a blank
-  `restartPoint`; Gson bypasses the constructor, so the host re-validates (`VALIDATION_FAILED`).
+  The master account of the player is `initiator.userId` (the command is owner-scoped, [`spec.md`](spec.md) R30); there
+  is no `masterAccountId` field. The constructor rejects a `null` `restartPoint`, `deadline` or `idempotencyKey` and a
+  blank `restartPoint`; Gson bypasses the constructor, so the host re-validates (`VALIDATION_FAILED`).
 
 - [done] R3. `RestartPoint` is an open vocabulary: an enum whose `name()` is the wire token, with a lenient
   `fromToken` (`null` for an unknown token). The field stays a `String` on the wire, so a token added in a later api
@@ -64,19 +71,22 @@ character getting up again). `spot-pool` is an app-session term of the adapter, 
 - [done] R7. App settings keys (catalog in [`038`](../038-app-offline-sessions.md), public table in
   `docs/public/{en,ru}/configuration.md`):
 
-  | Key                         | Type                   | Default  | Meaning                                                                                                                                |
-  | --------------------------- | ---------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-  | `app.revive.enabled`        | boolean                | `true`   | Revive from the app on this server; off: `FEATURE_DISABLED`. On by default: with `NATIVE` it needs no other key                        |
-  | `app.revive.town.mode`      | `NATIVE` / `SPOT_POOL` | `NATIVE` | How the host picks the location for `TOWN`: `NATIVE` as the game itself does for "to village", `SPOT_POOL` a spot from the pools below |
-  | `app.revive.town.spot-pool` | list of pool names     | empty    | Pools for `SPOT_POOL`; `SPOT_POOL` with an empty list is a file validation error. May be shared with `app.fishing.spot-pool`           |
+  | Key                                   | Type                   | Default  | Meaning                                                                                                                                |
+  | ------------------------------------- | ---------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+  | `app.character.revive.enabled`        | boolean                | `false`  | Revive from the app on this server; off: `FEATURE_DISABLED`. With `NATIVE` it needs no other key                                       |
+  | `app.character.revive.town.mode`      | `NATIVE` / `SPOT_POOL` | `NATIVE` | How the host picks the location for `TOWN`: `NATIVE` as the game itself does for "to village", `SPOT_POOL` a spot from the pools below |
+  | `app.character.revive.town.spot-pool` | list of pool names     | empty    | Pools for `SPOT_POOL`; `SPOT_POOL` with an empty list is a file validation error. May be shared with `app.session.fishing.spot-pool`   |
 
   Keys are grouped per restart point (`town.*`), so a later restart point adds its own group without renaming these.
+  The snapshot carries `character.revive.enabled`. Off by default like every feature that acts on the world: a server
+  that offers revive sets `enabled = true` in its file. The keys were `app.revive.*` with `enabled` on by default until
+  the app settings canon ([`038`](../038-app-offline-sessions.md#rollout) phase 7).
 
 ### Reason codes
 
 | Reason                      | When                                                                                            | Status                          |
 | --------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------- |
-| `FEATURE_DISABLED`          | `app.revive.enabled = false`                                                                    | `INVALID_STATE`                 |
+| `FEATURE_DISABLED`          | `app.character.revive.enabled = false`                                                          | `INVALID_STATE`                 |
 | `COMMAND_EXPIRED`           | `deadline` passed                                                                               | rail ([`spec.md`](spec.md) R23) |
 | `RESTART_POINT_UNSUPPORTED` | The host does not support `restartPoint`                                                        | `VALIDATION_FAILED`             |
 | `RESTART_POINT_UNAVAILABLE` | The restart point exists but not for this character (no clan hall, no castle); never for `TOWN` | `INVALID_STATE`                 |
@@ -85,6 +95,7 @@ character getting up again). `spot-pool` is an app-session term of the adapter, 
 | `NOT_DEAD`                  | The character is alive                                                                          | `INVALID_STATE`                 |
 | `UNSAFE_LOGOUT_LOCATION`    | Dead in an instance, olympiad, event, siege or on a vehicle                                     | `INVALID_STATE`                 |
 
+The `rail` row is a `CommandStatus` the command rail answers with (`spec.md` R23), not a constant of the reason enum.
 A missing character is `NOT_FOUND` without a reason code, as for every command. There is no `CHARACTER_ONLINE`: a
 connected client is handled by `disconnectClient`, not refused.
 
@@ -126,6 +137,14 @@ keys go through the existing app settings snapshot; the host reads them typed, t
 
 Additions only: an older host does not know the command and replies as for any unknown command; the platform hides
 the action until the server's app settings snapshot carries the `revive` group with `enabled = true`.
+
+## Decisions
+
+- **A separate refusal enum** (`ReviveRefusalReason`, R6): a revive is not an app session and shares only some codes
+  with `AppSessionRefusalReason`. Rejected: extending the app-session enum (codes that can never come from a revive).
+- **The restart point is a kind, the location is server configuration** (R3, R7): the command names the game concept,
+  `town.mode` decides the place. Rejected: coordinates or a spot in the command (the platform would learn host data).
+- **Off by default** (R7): every feature that acts on the world is off until the server turns it on.
 
 ## Open questions
 

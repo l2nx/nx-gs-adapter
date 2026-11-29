@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.l2nx.gs.adapter.api.domain.character.ActivityType;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -72,7 +71,9 @@ class AppSettingsWatcherTest {
     }
 
     private static AppRules threshold(int minutes) {
-        return AppRules.builder().returnThresholdMinutes(minutes).build();
+        return AppRules.builder()
+                .appSession(s -> s.returnThresholdMinutes(minutes))
+                .build();
     }
 
     @Nested
@@ -101,8 +102,8 @@ class AppSettingsWatcherTest {
         @ParameterizedTest(name = "[{index}] {0}")
         @ValueSource(
                 strings = {
-                    "app.session.return-threshold-minutes=45\napp.fishing.enabled=true\n",
-                    "app.phantom.title.text=" + BACKSLASH + "u12\n"
+                    "app.session.return-threshold-minutes=45\napp.session.fishing.enabled=true\n",
+                    "app.session.phantom.title.text=" + BACKSLASH + "u12\n"
                 })
         void loadAtStart_shouldKeepTheDefaults_whenTheFileIsInvalid(String content) throws IOException {
             save(content);
@@ -116,7 +117,7 @@ class AppSettingsWatcherTest {
 
         @Test
         void loadAtStart_shouldNotTakeTheDefaultsForTheFile_whenTheFileCannotBeRead() throws IOException {
-            save("app.history.retention-days=30\n");
+            save("app.session.history.retention-days=30\n");
 
             new AppSettingsWatcher(file, holder, published::add, f -> {
                         throw new IOException("permission denied");
@@ -140,7 +141,7 @@ class AppSettingsWatcherTest {
         @Test
         void loadAtStart_shouldReadAgainAndApplyTheFile_whenAMultibyteCharacterWasCutDuringTheFirstRead()
                 throws IOException {
-            save("app.phantom.title.text=Рыбак\n");
+            save("app.session.phantom.title.text=Рыбак\n");
             int[] reads = {0};
 
             new AppSettingsWatcher(file, holder, published::add, f -> {
@@ -149,13 +150,13 @@ class AppSettingsWatcherTest {
                     })
                     .loadAtStart();
 
-            assertEquals("Рыбак", holder.current().phantomTitleText());
+            assertEquals("Рыбак", holder.current().appSession().phantom().titleText());
             assertTrue(holder.fromFile());
         }
 
         @Test
         void loadAtStart_shouldReadAgainAndApplyTheFile_whenTheFileMovedDuringTheFirstRead() throws IOException {
-            save("app.history.retention-days=30\n");
+            save("app.session.history.retention-days=30\n");
             int[] reads = {0};
 
             new AppSettingsWatcher(file, holder, published::add, f -> {
@@ -164,14 +165,18 @@ class AppSettingsWatcherTest {
                     })
                     .loadAtStart();
 
-            assertEquals(AppRules.builder().historyRetentionDays(30).build(), holder.current());
+            assertEquals(
+                    AppRules.builder()
+                            .appSession(s -> s.history(h -> h.retentionDays(30)))
+                            .build(),
+                    holder.current());
             assertTrue(holder.fromFile());
             assertEquals(1, published.size());
         }
 
         @Test
         void loadAtStart_shouldNotTakeTheDefaultsForTheFile_whenTheFileKeepsMovingOnEveryAttempt() throws IOException {
-            save("app.history.retention-days=30\n");
+            save("app.session.history.retention-days=30\n");
             int[] reads = {0};
 
             new AppSettingsWatcher(file, holder, published::add, f -> {
@@ -195,12 +200,12 @@ class AppSettingsWatcherTest {
             save("app.session.return-threshold-minutes=45\n");
             AppSettingsWatcher watcher = watcher();
             watcher.loadAtStart();
-            save("app.session.return-threshold-minutes=50\napp.private-store.enabled=true\n");
+            save("app.session.return-threshold-minutes=50\napp.session.private-store.enabled=true\n");
 
             watcher.poll();
 
             AppRules expected = threshold(50).toBuilder()
-                    .sessionTypeEnabled(ActivityType.OFFLINE_PRIVATE_STORE, true)
+                    .appSession(s -> s.privateStore(p -> p.enabled(true)))
                     .build();
             assertEquals(expected, holder.current());
             assertEquals(2, published.size());
@@ -254,8 +259,8 @@ class AppSettingsWatcherTest {
         @ParameterizedTest(name = "[{index}] {0}")
         @ValueSource(
                 strings = {
-                    "app.session.return-threshold-minutes=50\napp.fishing.spot-order=random\n",
-                    "app.session.return-threshold-minutes=50\napp.phantom.title.text=" + BACKSLASH + "u12\n"
+                    "app.session.return-threshold-minutes=50\napp.session.fishing.spot-order=random\n",
+                    "app.session.return-threshold-minutes=50\napp.session.phantom.title.text=" + BACKSLASH + "u12\n"
                 })
         void poll_shouldKeepThePreviousValuesAndParseOnce_whenTheNewFileIsInvalid(String content) throws IOException {
             save("app.session.return-threshold-minutes=45\n");
@@ -321,10 +326,10 @@ class AppSettingsWatcherTest {
 
         @Test
         void poll_shouldTakeTheRulesForTheFiles_whenAValidFileFollowsARejectedOne() throws IOException {
-            save("app.history.retention-days=3\n");
+            save("app.session.history.retention-days=3\n");
             AppSettingsWatcher watcher = watcher();
             watcher.loadAtStart();
-            save("app.history.retention-days=90\n");
+            save("app.session.history.retention-days=90\n");
 
             watcher.poll();
 
@@ -390,7 +395,7 @@ class AppSettingsWatcherTest {
                     editorStillWriting[0] = false;
                     Files.write(
                             f,
-                            "\napp.private-store.enabled=true\n".getBytes(StandardCharsets.UTF_8),
+                            "\napp.session.private-store.enabled=true\n".getBytes(StandardCharsets.UTF_8),
                             StandardOpenOption.APPEND);
                     Files.setLastModifiedTime(f, FileTime.fromMillis(modified.addAndGet(1_000L)));
                 }
@@ -406,7 +411,7 @@ class AppSettingsWatcherTest {
 
             assertEquals(
                     threshold(50).toBuilder()
-                            .sessionTypeEnabled(ActivityType.OFFLINE_PRIVATE_STORE, true)
+                            .appSession(s -> s.privateStore(p -> p.enabled(true)))
                             .build(),
                     holder.current());
             assertEquals(2, published.size());

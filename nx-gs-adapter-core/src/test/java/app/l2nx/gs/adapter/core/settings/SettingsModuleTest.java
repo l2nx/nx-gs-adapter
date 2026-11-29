@@ -12,10 +12,15 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import app.l2nx.gs.adapter.api.domain.character.ActivityType;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.SettingsSyncEvent;
-import app.l2nx.gs.adapter.api.kafka.sync.settings.app.AppSessionTypeSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.AppSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.AppSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.CharacterSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ChatSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ClassChangeSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FishingSessionSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.PrivateStoreSessionSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ReviveSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.game.GameSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.game.MailSettings;
 import app.l2nx.gs.adapter.api.rest.SyncTopics;
@@ -103,14 +108,15 @@ class SettingsModuleTest {
     private AppSettings appSnapshot(Instant builtAt) {
         appBuilds++;
         return AppSettings.builder()
-                .sessionTypes(Collections.singletonList(new AppSessionTypeSettings(ActivityType.OFFLINE_FISHING, true)))
-                .recentlyLeftGameMinutes(2)
-                .fishingStartCooldownMinutes(15)
-                .privateStoreStartCooldownMinutes(5)
-                .returnThresholdMinutes(30)
-                .restartWindowMinutes(10)
-                .fishingMinDurationMs(600_000L)
-                .fishingMaxDurationMs(14_400_000L)
+                .appSession(AppSessionSettings.builder()
+                        .recentlyLeftGameMinutes(2)
+                        .returnThresholdMinutes(30)
+                        .restartWindowMinutes(10)
+                        .fishing(new FishingSessionSettings(true, 15, 600_000L, 14_400_000L))
+                        .privateStore(new PrivateStoreSessionSettings(false, 5))
+                        .build())
+                .character(new CharacterSettings(new ReviveSettings(false), new ClassChangeSettings(false)))
+                .chat(ChatSettings.builder().build())
                 .updatedAt(builtAt)
                 .build();
     }

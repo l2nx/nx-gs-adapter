@@ -1,18 +1,22 @@
 package app.l2nx.gs.adapter.core.appsettings;
 
-import app.l2nx.gs.adapter.api.domain.character.ActivityType;
-import app.l2nx.gs.adapter.api.kafka.sync.settings.app.AppSessionTypeSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.AppSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.AppSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.CharacterSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ChatSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ClassChangeSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FishingSessionSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.PrivateStoreSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ReviveSettings;
 import app.l2nx.gs.adapter.api.spi.capability.NxAppRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.AppSessionRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.FishingSessionRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.PrivateStoreSessionRules;
 import app.l2nx.gs.log.NxLog;
 import app.l2nx.gs.log.NxLogFactory;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 
@@ -140,24 +144,29 @@ public final class AppSettingsRuntime implements NxAppRules {
     }
 
     static AppSettings toSettings(AppRules rules, Instant updatedAt) {
-        List<AppSessionTypeSettings> types = new ArrayList<AppSessionTypeSettings>();
-        for (ActivityType activity : AppSettingsCatalog.SESSION_TYPE_KEYS.values()) {
-            types.add(new AppSessionTypeSettings(activity, rules.sessionTypeEnabled(activity)));
-        }
+        AppSessionRules appSession = rules.appSession();
+        FishingSessionRules fishing = appSession.fishing();
+        PrivateStoreSessionRules privateStore = appSession.privateStore();
         return AppSettings.builder()
-                .sessionTypes(types)
-                .recentlyLeftGameMinutes(rules.recentLogoutMinutes())
-                .fishingStartCooldownMinutes(rules.fishingStartCooldownMinutes())
-                .privateStoreStartCooldownMinutes(rules.privateStoreStartCooldownMinutes())
-                .returnThresholdMinutes(rules.returnThresholdMinutes())
-                .restartWindowMinutes(rules.restartWindowMinutes())
-                .fishingMinDurationMs(TimeUnit.MINUTES.toMillis(rules.fishingMinDurationMinutes()))
-                .fishingMaxDurationMs(TimeUnit.MINUTES.toMillis(rules.fishingMaxDurationMinutes()))
-                .revive(new ReviveSettings(rules.reviveEnabled()))
+                .appSession(AppSessionSettings.builder()
+                        .recentlyLeftGameMinutes(appSession.recentlyLeftGameMinutes())
+                        .returnThresholdMinutes(appSession.returnThresholdMinutes())
+                        .restartWindowMinutes(appSession.restartWindowMinutes())
+                        .fishing(new FishingSessionSettings(
+                                fishing.enabled(),
+                                fishing.startCooldownMinutes(),
+                                TimeUnit.MINUTES.toMillis(fishing.minDurationMinutes()),
+                                TimeUnit.MINUTES.toMillis(fishing.maxDurationMinutes())))
+                        .privateStore(new PrivateStoreSessionSettings(
+                                privateStore.enabled(), privateStore.startCooldownMinutes()))
+                        .build())
+                .character(new CharacterSettings(
+                        new ReviveSettings(rules.character().revive().enabled()),
+                        new ClassChangeSettings(rules.character().classChange().enabled())))
                 .chat(new ChatSettings(
-                        rules.chatEnabled(),
-                        AppSettingsCatalog.channelNames(rules.chatOnlineSendChannels()),
-                        AppSettingsCatalog.channelNames(rules.chatOfflineSendChannels())))
+                        rules.chat().enabled(),
+                        AppSettingsCatalog.channelNames(rules.chat().onlineSendChannels()),
+                        AppSettingsCatalog.channelNames(rules.chat().offlineSendChannels())))
                 .updatedAt(updatedAt)
                 .build();
     }

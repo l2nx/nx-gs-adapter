@@ -91,7 +91,8 @@ class ConnectContextTest {
 
     @Test
     void appRules_shouldKeepTheWiredInstance_whenCopiedThroughToBuilder() {
-        NxAppRules wired = () -> AppRules.builder().returnThresholdMinutes(5).build();
+        NxAppRules wired = () ->
+                AppRules.builder().appSession(s -> s.returnThresholdMinutes(5)).build();
 
         ConnectContext ctx =
                 ConnectContext.builder().appRules(wired).build().toBuilder().build();

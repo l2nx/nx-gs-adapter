@@ -57,7 +57,7 @@ class NxAdapterAppRulesTest {
     void appRules_shouldLoadTheFileNextToTheConfigFile_onTheFirstCall() throws IOException {
         configFile("l2nx.host-type=gs\n");
 
-        assertEquals(45, NxAdapter.appRules().current().returnThresholdMinutes());
+        assertEquals(45, NxAdapter.appRules().current().appSession().returnThresholdMinutes());
     }
 
     @Test
@@ -90,7 +90,7 @@ class NxAdapterAppRulesTest {
 
         NxAdapter.start();
 
-        assertEquals(45, NxAdapter.appRules().current().returnThresholdMinutes());
+        assertEquals(45, NxAdapter.appRules().current().appSession().returnThresholdMinutes());
     }
 
     @Test

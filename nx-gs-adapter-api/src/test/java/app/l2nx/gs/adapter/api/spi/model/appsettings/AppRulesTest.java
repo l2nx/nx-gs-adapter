@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.l2nx.gs.adapter.api.domain.character.ActivityType;
 import app.l2nx.gs.adapter.api.kafka.events.chat.model.ChatChannel;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -19,6 +18,8 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
+import nl.jqno.equalsverifier.EqualsVerifier;
+import nl.jqno.equalsverifier.Warning;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,56 +27,84 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AppRulesTest {
 
     static Stream<Arguments> invalidRules() {
         String seventeen = "12345678901234567";
         return Stream.of(
-                invalid("blank title", b -> b.phantomTitleText("  ")),
-                invalid("empty title", b -> b.phantomTitleText("")),
-                invalid("title of 17 code points", b -> b.phantomTitleText(seventeen)),
-                invalid("color above FFFFFF", b -> b.phantomTitleColorRgb(0x1000000)),
-                invalid("negative color", b -> b.phantomTitleColorRgb(-1)),
-                invalid("recent logout 61", b -> b.recentLogoutMinutes(61)),
-                invalid("recent logout -1", b -> b.recentLogoutMinutes(-1)),
-                invalid("restart window 121", b -> b.restartWindowMinutes(121)),
-                invalid("return threshold -1", b -> b.returnThresholdMinutes(-1)),
-                invalid("private-store start cooldown 1441", b -> b.privateStoreStartCooldownMinutes(1441)),
-                invalid("private-store start cooldown -1", b -> b.privateStoreStartCooldownMinutes(-1)),
-                invalid("start cooldown 1441", b -> b.fishingStartCooldownMinutes(1441)),
-                invalid("min duration 0", b -> b.fishingMinDurationMinutes(0)),
+                invalid("blank title", b -> b.appSession(s -> s.phantom(p -> p.titleText("  ")))),
+                invalid("empty title", b -> b.appSession(s -> s.phantom(p -> p.titleText("")))),
+                invalid("title of 17 code points", b -> b.appSession(s -> s.phantom(p -> p.titleText(seventeen)))),
+                invalid("color above FFFFFF", b -> b.appSession(s -> s.phantom(p -> p.titleColorRgb(0x1000000)))),
+                invalid("negative color", b -> b.appSession(s -> s.phantom(p -> p.titleColorRgb(-1)))),
+                invalid("recently left game 61", b -> b.appSession(s -> s.recentlyLeftGameMinutes(61))),
+                invalid("recently left game -1", b -> b.appSession(s -> s.recentlyLeftGameMinutes(-1))),
+                invalid("restart window 121", b -> b.appSession(s -> s.restartWindowMinutes(121))),
+                invalid("return threshold -1", b -> b.appSession(s -> s.returnThresholdMinutes(-1))),
                 invalid(
-                        "max duration below min",
-                        b -> b.fishingMinDurationMinutes(60).fishingMaxDurationMinutes(59)),
-                invalid("float distance 89", b -> b.fishingFloatDistance(89)),
-                invalid("float distance 251", b -> b.fishingFloatDistance(251)),
-                invalid("spot pool with a dash", b -> b.fishingSpotPool("giran-harbor")),
-                invalid("fishing without a spot pool", b -> b.sessionTypeEnabled(ActivityType.OFFLINE_FISHING, true)),
+                        "private-store start cooldown 1441",
+                        b -> b.appSession(s -> s.privateStore(p -> p.startCooldownMinutes(1441)))),
+                invalid(
+                        "private-store start cooldown -1",
+                        b -> b.appSession(s -> s.privateStore(p -> p.startCooldownMinutes(-1)))),
+                invalid(
+                        "fishing start cooldown 1441",
+                        b -> b.appSession(s -> s.fishing(f -> f.startCooldownMinutes(1441)))),
+                invalid("fishing min duration 0", b -> b.appSession(s -> s.fishing(f -> f.minDurationMinutes(0)))),
+                invalid(
+                        "fishing max duration below min",
+                        b -> b.appSession(
+                                s -> s.fishing(f -> f.minDurationMinutes(60).maxDurationMinutes(59)))),
+                invalid("float distance 89", b -> b.appSession(s -> s.fishing(f -> f.floatDistance(89)))),
+                invalid("float distance 251", b -> b.appSession(s -> s.fishing(f -> f.floatDistance(251)))),
+                invalid(
+                        "fishing spot pool with a dash",
+                        b -> b.appSession(s -> s.fishing(f -> f.spotPool("giran-harbor")))),
+                invalid("fishing without a spot pool", b -> b.appSession(s -> s.fishing(f -> f.enabled(true)))),
                 invalid(
                         "revive spot pool null name",
-                        b -> b.reviveTownSpotPools(Collections.<String>singletonList(null))),
-                invalid("revive spot pool with a dash", b -> b.reviveTownSpotPools(Arrays.asList("giran-town"))),
-                invalid("revive spot pool listed twice", b -> b.reviveTownSpotPools(Arrays.asList("giran", "giran"))),
-                invalid("revive SPOT_POOL without a pool", b -> b.reviveTownMode(ReviveTownMode.SPOT_POOL)),
+                        b -> b.character(c -> c.revive(r -> r.townSpotPools(Collections.<String>singletonList(null))))),
+                invalid(
+                        "revive spot pool with a dash",
+                        b -> b.character(c -> c.revive(r -> r.townSpotPools(Arrays.asList("giran-town"))))),
+                invalid(
+                        "revive spot pool listed twice",
+                        b -> b.character(c -> c.revive(r -> r.townSpotPools(Arrays.asList("giran", "giran"))))),
+                invalid(
+                        "revive SPOT_POOL without a pool",
+                        b -> b.character(c -> c.revive(r -> r.townMode(ReviveTownMode.SPOT_POOL)))),
                 invalid(
                         "chat online channels with null",
-                        b -> b.chatOnlineSendChannels(new HashSet<ChatChannel>(Arrays.asList(ChatChannel.CLAN, null)))),
-                invalid("chat offline PARTY", b -> b.chatOfflineSendChannels(EnumSet.of(ChatChannel.PARTY))),
-                invalid("restore batch 0", b -> b.restoreBatchSize(0)),
-                invalid("shutdown result budget 0", b -> b.shutdownResultMillisPerSession(0)),
-                invalid("restore pause -1", b -> b.restoreBatchPauseMillis(-1)),
-                invalid("retention 6 days", b -> b.historyRetentionDays(6)));
+                        b -> b.chat(c ->
+                                c.onlineSendChannels(new HashSet<ChatChannel>(Arrays.asList(ChatChannel.CLAN, null))))),
+                invalid("chat offline PARTY", b -> b.chat(c -> c.offlineSendChannels(EnumSet.of(ChatChannel.PARTY)))),
+                invalid("restore batch 0", b -> b.appSession(s -> s.restore(r -> r.batchSize(0)))),
+                invalid("restore pause -1", b -> b.appSession(s -> s.restore(r -> r.batchPauseMillis(-1)))),
+                invalid(
+                        "shutdown result budget 0",
+                        b -> b.appSession(s -> s.shutdown(sh -> sh.resultMillisPerSession(0)))),
+                invalid("retention 6 days", b -> b.appSession(s -> s.history(h -> h.retentionDays(6)))));
     }
 
     static Stream<Arguments> historyReadWindows() {
         return Stream.of(
-                Arguments.of("private-store start cooldown", AppRules.PRIVATE_STORE_START_COOLDOWN_MINUTES),
-                Arguments.of("fishing start cooldown", AppRules.FISHING_START_COOLDOWN_MINUTES));
+                Arguments.of("private-store start cooldown", PrivateStoreSessionRules.START_COOLDOWN_MINUTES),
+                Arguments.of("fishing start cooldown", FishingSessionRules.START_COOLDOWN_MINUTES));
     }
 
     private static Arguments invalid(String name, UnaryOperator<AppRules.Builder> change) {
         return Arguments.of(name, change);
+    }
+
+    private static boolean accepts(AppRules.Builder builder) {
+        try {
+            builder.build();
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     @Nested
@@ -85,92 +114,37 @@ class AppRulesTest {
         void defaults_shouldMatchTheKeyCatalog() {
             AppRules actual = AppRules.defaults();
 
-            assertEquals("l2nx.app", actual.phantomTitleText());
-            assertEquals(0xFFFF00, actual.phantomTitleColorRgb());
-            assertEquals(2, actual.recentLogoutMinutes());
-            assertEquals(15, actual.restartWindowMinutes());
-            assertEquals(30, actual.returnThresholdMinutes());
-            assertEquals(5, actual.privateStoreStartCooldownMinutes());
-            assertEquals(15, actual.fishingStartCooldownMinutes());
-            assertEquals(30, actual.fishingMinDurationMinutes());
-            assertEquals(1440, actual.fishingMaxDurationMinutes());
-            assertEquals(170, actual.fishingFloatDistance());
-            assertEquals(SpotOrder.RANDOM, actual.fishingSpotOrder());
-            assertNull(actual.fishingSpotPool());
-            assertEquals(10, actual.restoreBatchSize());
-            assertEquals(1000, actual.restoreBatchPauseMillis());
-            assertEquals(20, actual.shutdownResultMillisPerSession());
-            assertEquals(90, actual.historyRetentionDays());
-            assertTrue(actual.reviveEnabled());
-            assertEquals(ReviveTownMode.NATIVE, actual.reviveTownMode());
-            assertEquals(Collections.<String>emptyList(), actual.reviveTownSpotPools());
-            assertFalse(actual.chatEnabled());
+            AppSessionRules appSession = actual.appSession();
+            assertEquals(2, appSession.recentlyLeftGameMinutes());
+            assertEquals(15, appSession.restartWindowMinutes());
+            assertEquals(30, appSession.returnThresholdMinutes());
+            assertEquals("l2nx.app", appSession.phantom().titleText());
+            assertEquals(0xFFFF00, appSession.phantom().titleColorRgb());
+            assertFalse(appSession.privateStore().enabled());
+            assertEquals(5, appSession.privateStore().startCooldownMinutes());
+            assertFalse(appSession.fishing().enabled());
+            assertEquals(15, appSession.fishing().startCooldownMinutes());
+            assertEquals(30, appSession.fishing().minDurationMinutes());
+            assertEquals(1440, appSession.fishing().maxDurationMinutes());
+            assertEquals(170, appSession.fishing().floatDistance());
+            assertEquals(SpotOrder.RANDOM, appSession.fishing().spotOrder());
+            assertNull(appSession.fishing().spotPool());
+            assertEquals(10, appSession.restore().batchSize());
+            assertEquals(1000, appSession.restore().batchPauseMillis());
+            assertEquals(20, appSession.shutdown().resultMillisPerSession());
+            assertEquals(90, appSession.history().retentionDays());
+            assertFalse(actual.character().revive().enabled());
+            assertEquals(ReviveTownMode.NATIVE, actual.character().revive().townMode());
+            assertEquals(
+                    Collections.<String>emptyList(), actual.character().revive().townSpotPools());
+            assertFalse(actual.character().classChange().enabled());
+            assertFalse(actual.chat().enabled());
             assertEquals(
                     EnumSet.of(ChatChannel.CLAN, ChatChannel.ALLIANCE, ChatChannel.PARTY, ChatChannel.WHISPER),
-                    actual.chatOnlineSendChannels());
+                    actual.chat().onlineSendChannels());
             assertEquals(
                     EnumSet.of(ChatChannel.CLAN, ChatChannel.ALLIANCE, ChatChannel.WHISPER),
-                    actual.chatOfflineSendChannels());
-        }
-
-        @ParameterizedTest(name = "{0} is off by default")
-        @EnumSource(ActivityType.class)
-        void sessionTypeEnabled_shouldBeFalseForEveryActivity_whenDefaults(ActivityType activity) {
-            assertFalse(AppRules.defaults().sessionTypeEnabled(activity));
-        }
-    }
-
-    @Nested
-    class SessionTypes {
-
-        @Test
-        void sessionTypeEnabled_shouldReportOnlyTheEnabledType() {
-            AppRules actual = AppRules.builder()
-                    .sessionTypeEnabled(ActivityType.OFFLINE_FISHING, true)
-                    .fishingSpotPool("harbor")
-                    .build();
-
-            assertTrue(actual.sessionTypeEnabled(ActivityType.OFFLINE_FISHING));
-            assertFalse(actual.sessionTypeEnabled(ActivityType.OFFLINE_PRIVATE_STORE));
-        }
-
-        @Test
-        void sessionTypeEnabled_shouldTurnATypeOffAgain() {
-            AppRules actual =
-                    AppRules.builder().sessionTypeEnabled(ActivityType.OFFLINE_PRIVATE_STORE, true).build().toBuilder()
-                            .sessionTypeEnabled(ActivityType.OFFLINE_PRIVATE_STORE, false)
-                            .build();
-
-            assertEquals(AppRules.defaults(), actual);
-        }
-
-        @ParameterizedTest(name = "{0} has no settings key")
-        @EnumSource(
-                value = ActivityType.class,
-                mode = EnumSource.Mode.EXCLUDE,
-                names = {"OFFLINE_FISHING", "OFFLINE_PRIVATE_STORE"})
-        void sessionTypeEnabled_shouldReject_whenTheActivityHasNoSettingsKey(ActivityType activity) {
-            AppRules.Builder builder = AppRules.builder();
-
-            assertThrows(IllegalArgumentException.class, () -> builder.sessionTypeEnabled(activity, true));
-            assertThrows(IllegalArgumentException.class, () -> builder.sessionTypeEnabled(activity, false));
-        }
-
-        @ParameterizedTest(name = "{0}")
-        @EnumSource(
-                value = ActivityType.class,
-                names = {"OFFLINE_FISHING", "OFFLINE_PRIVATE_STORE"})
-        void needsSpotPool_shouldMatchWhatBuildEnforces(ActivityType activity) {
-            AppRules.Builder enabledWithoutPool = AppRules.builder().sessionTypeEnabled(activity, true);
-
-            boolean buildRejects = false;
-            try {
-                enabledWithoutPool.build();
-            } catch (IllegalArgumentException e) {
-                buildRejects = true;
-            }
-
-            assertEquals(buildRejects, AppRules.needsSpotPool(activity));
+                    actual.chat().offlineSendChannels());
         }
     }
 
@@ -185,130 +159,119 @@ class AppRulesTest {
             assertThrows(IllegalArgumentException.class, builder::build);
         }
 
+        @Test
+        void build_shouldAcceptFishing_whenItHasASpotPool() {
+            AppRules actual = AppRules.builder()
+                    .appSession(s -> s.fishing(f -> f.enabled(true).spotPool("harbor")))
+                    .build();
+
+            assertTrue(actual.appSession().fishing().enabled());
+            assertFalse(actual.appSession().privateStore().enabled());
+        }
+
         @ParameterizedTest(name = "min {0}, max {1}")
         @CsvSource({"60, 59", "60, 60", "60, 61"})
-        void fishingDurationsOrdered_shouldMatchWhatBuildEnforces(int min, int max) {
-            AppRules.Builder builder =
-                    AppRules.builder().fishingMinDurationMinutes(min).fishingMaxDurationMinutes(max);
+        void durationsOrdered_shouldMatchWhatBuildEnforces(int min, int max) {
+            AppRules.Builder builder = AppRules.builder()
+                    .appSession(s -> s.fishing(f -> f.minDurationMinutes(min).maxDurationMinutes(max)));
 
-            boolean buildAccepts = true;
-            try {
-                builder.build();
-            } catch (IllegalArgumentException e) {
-                buildAccepts = false;
-            }
-
-            assertEquals(buildAccepts, AppRules.fishingDurationsOrdered(min, max));
+            assertEquals(accepts(builder), FishingSessionRules.durationsOrdered(min, max));
         }
 
         @ParameterizedTest(name = "{0} with {1} pools")
         @CsvSource({"NATIVE, 0", "NATIVE, 1", "SPOT_POOL, 0", "SPOT_POOL, 1"})
-        void reviveTownSpotPoolsSuffice_shouldMatchWhatBuildEnforces(ReviveTownMode mode, int poolCount) {
+        void townSpotPoolsSuffice_shouldMatchWhatBuildEnforces(ReviveTownMode mode, int poolCount) {
             List<String> pools = poolCount == 0 ? Collections.<String>emptyList() : Arrays.asList("giran");
-            AppRules.Builder builder = AppRules.builder().reviveTownMode(mode).reviveTownSpotPools(pools);
+            AppRules.Builder builder = AppRules.builder()
+                    .character(c -> c.revive(r -> r.townMode(mode).townSpotPools(pools)));
 
-            boolean buildAccepts = true;
-            try {
-                builder.build();
-            } catch (IllegalArgumentException e) {
-                buildAccepts = false;
-            }
-
-            assertEquals(buildAccepts, AppRules.reviveTownSpotPoolsSuffice(mode, pools));
+            assertEquals(accepts(builder), ReviveRules.townSpotPoolsSuffice(mode, pools));
         }
 
         @Test
-        void reviveTownSpotPools_shouldBeACopyFrozenOnBuild() {
+        void townSpotPools_shouldBeACopyFrozenOnBuild() {
             List<String> pools = new ArrayList<String>(Arrays.asList("giran", "harbor"));
             AppRules actual = AppRules.builder()
-                    .reviveTownMode(ReviveTownMode.SPOT_POOL)
-                    .reviveTownSpotPools(pools)
+                    .character(c ->
+                            c.revive(r -> r.townMode(ReviveTownMode.SPOT_POOL).townSpotPools(pools)))
                     .build();
             pools.clear();
 
-            assertEquals(Arrays.asList("giran", "harbor"), actual.reviveTownSpotPools());
+            assertEquals(
+                    Arrays.asList("giran", "harbor"),
+                    actual.character().revive().townSpotPools());
             assertThrows(
                     UnsupportedOperationException.class,
-                    () -> actual.reviveTownSpotPools().add("dion"));
+                    () -> actual.character().revive().townSpotPools().add("dion"));
         }
 
         @ParameterizedTest(name = "{0}")
         @EnumSource(ChatChannel.class)
         void build_shouldAcceptAnOnlineChannel_whenSendableFromApp(ChatChannel channel) {
-            AppRules.Builder builder = AppRules.builder().chatOnlineSendChannels(EnumSet.of(channel));
+            AppRules.Builder builder = AppRules.builder().chat(c -> c.onlineSendChannels(EnumSet.of(channel)));
 
-            boolean buildAccepts = true;
-            try {
-                builder.build();
-            } catch (IllegalArgumentException e) {
-                buildAccepts = false;
-            }
-
-            assertEquals(channel.sendableFromApp(), buildAccepts);
+            assertEquals(channel.sendableFromApp(), accepts(builder));
         }
 
         @ParameterizedTest(name = "{0}")
         @EnumSource(ChatChannel.class)
         void build_shouldAcceptAnOfflineChannel_whenSendableOffline(ChatChannel channel) {
-            AppRules.Builder builder = AppRules.builder().chatOfflineSendChannels(EnumSet.of(channel));
+            AppRules.Builder builder = AppRules.builder().chat(c -> c.offlineSendChannels(EnumSet.of(channel)));
 
-            boolean buildAccepts = true;
-            try {
-                builder.build();
-            } catch (IllegalArgumentException e) {
-                buildAccepts = false;
-            }
-
-            assertEquals(channel.sendableOffline(), buildAccepts);
+            assertEquals(channel.sendableOffline(), accepts(builder));
         }
 
         @Test
         void build_shouldAcceptEmptyChatChannels() {
             AppRules actual = AppRules.builder()
-                    .chatOnlineSendChannels(EnumSet.noneOf(ChatChannel.class))
-                    .chatOfflineSendChannels(Collections.<ChatChannel>emptySet())
+                    .chat(c -> c.onlineSendChannels(EnumSet.noneOf(ChatChannel.class))
+                            .offlineSendChannels(Collections.<ChatChannel>emptySet()))
                     .build();
 
-            assertTrue(actual.chatOnlineSendChannels().isEmpty());
-            assertTrue(actual.chatOfflineSendChannels().isEmpty());
+            assertTrue(actual.chat().onlineSendChannels().isEmpty());
+            assertTrue(actual.chat().offlineSendChannels().isEmpty());
         }
 
         @Test
         void chatSendChannels_shouldBeACopyFrozenOnBuild() {
             Set<ChatChannel> channels = EnumSet.of(ChatChannel.CLAN, ChatChannel.WHISPER);
             AppRules actual =
-                    AppRules.builder().chatOnlineSendChannels(channels).build();
+                    AppRules.builder().chat(c -> c.onlineSendChannels(channels)).build();
             channels.clear();
 
-            assertEquals(EnumSet.of(ChatChannel.CLAN, ChatChannel.WHISPER), actual.chatOnlineSendChannels());
+            assertEquals(
+                    EnumSet.of(ChatChannel.CLAN, ChatChannel.WHISPER),
+                    actual.chat().onlineSendChannels());
             assertThrows(
                     UnsupportedOperationException.class,
-                    () -> actual.chatOnlineSendChannels().add(ChatChannel.PARTY));
+                    () -> actual.chat().onlineSendChannels().add(ChatChannel.PARTY));
         }
 
         @Test
         void build_shouldAcceptEveryRangeBound() {
             AppRules.builder()
-                    .phantomTitleText("1234567890123456")
-                    .phantomTitleColorRgb(AppRules.PHANTOM_TITLE_COLOR_RGB.max())
-                    .recentLogoutMinutes(AppRules.RECENT_LOGOUT_MINUTES.max())
-                    .restartWindowMinutes(AppRules.RESTART_WINDOW_MINUTES.max())
-                    .returnThresholdMinutes(AppRules.RETURN_THRESHOLD_MINUTES.min())
-                    .privateStoreStartCooldownMinutes(AppRules.PRIVATE_STORE_START_COOLDOWN_MINUTES.max())
-                    .fishingStartCooldownMinutes(AppRules.FISHING_START_COOLDOWN_MINUTES.max())
-                    .fishingMinDurationMinutes(AppRules.FISHING_DURATION_MINUTES.min())
-                    .fishingMaxDurationMinutes(AppRules.FISHING_DURATION_MINUTES.min())
-                    .fishingFloatDistance(AppRules.FISHING_FLOAT_DISTANCE.min())
-                    .restoreBatchSize(AppRules.RESTORE_BATCH_SIZE.min())
-                    .restoreBatchPauseMillis(AppRules.RESTORE_BATCH_PAUSE_MILLIS.min())
-                    .historyRetentionDays(AppRules.HISTORY_RETENTION_DAYS.min())
+                    .appSession(s -> s.recentlyLeftGameMinutes(AppSessionRules.RECENTLY_LEFT_GAME_MINUTES.max())
+                            .restartWindowMinutes(AppSessionRules.RESTART_WINDOW_MINUTES.max())
+                            .returnThresholdMinutes(AppSessionRules.RETURN_THRESHOLD_MINUTES.min())
+                            .phantom(p ->
+                                    p.titleText("1234567890123456").titleColorRgb(PhantomRules.TITLE_COLOR_RGB.max()))
+                            .privateStore(
+                                    p -> p.startCooldownMinutes(PrivateStoreSessionRules.START_COOLDOWN_MINUTES.max()))
+                            .fishing(f -> f.startCooldownMinutes(FishingSessionRules.START_COOLDOWN_MINUTES.max())
+                                    .minDurationMinutes(FishingSessionRules.DURATION_MINUTES.min())
+                                    .maxDurationMinutes(FishingSessionRules.DURATION_MINUTES.min())
+                                    .floatDistance(FishingSessionRules.FLOAT_DISTANCE.min()))
+                            .restore(r -> r.batchSize(RestoreRules.BATCH_SIZE.min())
+                                    .batchPauseMillis(RestoreRules.BATCH_PAUSE_MILLIS.min()))
+                            .shutdown(sh -> sh.resultMillisPerSession(ShutdownRules.RESULT_MILLIS_PER_SESSION.min()))
+                            .history(h -> h.retentionDays(HistoryRules.RETENTION_DAYS.min())))
                     .build();
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("app.l2nx.gs.adapter.api.spi.model.appsettings.AppRulesTest#historyReadWindows")
         void historyReadWindow_shouldStayBelowTheMinimumRetention(String name, AppRules.Range window) {
-            long minimumRetentionMinutes = TimeUnit.DAYS.toMinutes(AppRules.HISTORY_RETENTION_DAYS.min());
+            long minimumRetentionMinutes = TimeUnit.DAYS.toMinutes(HistoryRules.RETENTION_DAYS.min());
 
             assertTrue(window.bounded() && window.max() < minimumRetentionMinutes, name + " " + window);
         }
@@ -320,61 +283,94 @@ class AppRulesTest {
         @Test
         void toBuilder_shouldRoundtripEveryValue() {
             AppRules expected = AppRules.builder()
-                    .phantomTitleText("away")
-                    .phantomTitleColorRgb(0x00FF00)
-                    .recentLogoutMinutes(5)
-                    .restartWindowMinutes(20)
-                    .returnThresholdMinutes(45)
-                    .sessionTypeEnabled(ActivityType.OFFLINE_PRIVATE_STORE, true)
-                    .sessionTypeEnabled(ActivityType.OFFLINE_FISHING, true)
-                    .privateStoreStartCooldownMinutes(7)
-                    .fishingStartCooldownMinutes(10)
-                    .fishingMinDurationMinutes(60)
-                    .fishingMaxDurationMinutes(600)
-                    .fishingFloatDistance(200)
-                    .fishingSpotOrder(SpotOrder.FIRST_FREE)
-                    .fishingSpotPool("harbor")
-                    .reviveEnabled(false)
-                    .reviveTownMode(ReviveTownMode.SPOT_POOL)
-                    .reviveTownSpotPools(Arrays.asList("harbor", "giran"))
-                    .chatEnabled(true)
-                    .chatOnlineSendChannels(EnumSet.of(ChatChannel.PARTY))
-                    .chatOfflineSendChannels(EnumSet.of(ChatChannel.WHISPER))
-                    .restoreBatchSize(3)
-                    .restoreBatchPauseMillis(250)
-                    .shutdownResultMillisPerSession(40)
-                    .historyRetentionDays(30)
+                    .appSession(s -> s.recentlyLeftGameMinutes(5)
+                            .restartWindowMinutes(20)
+                            .returnThresholdMinutes(45)
+                            .phantom(p -> p.titleText("away").titleColorRgb(0x00FF00))
+                            .privateStore(p -> p.enabled(true).startCooldownMinutes(7))
+                            .fishing(f -> f.enabled(true)
+                                    .startCooldownMinutes(10)
+                                    .minDurationMinutes(60)
+                                    .maxDurationMinutes(600)
+                                    .floatDistance(200)
+                                    .spotOrder(SpotOrder.FIRST_FREE)
+                                    .spotPool("harbor"))
+                            .restore(r -> r.batchSize(3).batchPauseMillis(250))
+                            .shutdown(sh -> sh.resultMillisPerSession(40))
+                            .history(h -> h.retentionDays(30)))
+                    .character(c -> c.revive(r -> r.enabled(true)
+                                    .townMode(ReviveTownMode.SPOT_POOL)
+                                    .townSpotPools(Arrays.asList("harbor", "giran")))
+                            .classChange(cc -> cc.enabled(true)))
+                    .chat(c -> c.enabled(true)
+                            .onlineSendChannels(EnumSet.of(ChatChannel.PARTY))
+                            .offlineSendChannels(EnumSet.of(ChatChannel.WHISPER)))
                     .build();
 
             AppRules actual = expected.toBuilder().build();
 
             assertEquals(expected, actual);
             assertEquals(expected.hashCode(), actual.hashCode());
+            assertEquals(expected.toString(), actual.toString());
             assertNotEquals(AppRules.defaults(), actual);
-            assertEquals("away", actual.phantomTitleText());
-            assertEquals(0x00FF00, actual.phantomTitleColorRgb());
-            assertEquals(5, actual.recentLogoutMinutes());
-            assertEquals(20, actual.restartWindowMinutes());
-            assertEquals(45, actual.returnThresholdMinutes());
-            assertTrue(actual.sessionTypeEnabled(ActivityType.OFFLINE_PRIVATE_STORE));
-            assertTrue(actual.sessionTypeEnabled(ActivityType.OFFLINE_FISHING));
-            assertEquals(7, actual.privateStoreStartCooldownMinutes());
-            assertEquals(10, actual.fishingStartCooldownMinutes());
-            assertEquals(60, actual.fishingMinDurationMinutes());
-            assertEquals(600, actual.fishingMaxDurationMinutes());
-            assertEquals(200, actual.fishingFloatDistance());
-            assertEquals(SpotOrder.FIRST_FREE, actual.fishingSpotOrder());
-            assertEquals("harbor", actual.fishingSpotPool());
-            assertFalse(actual.reviveEnabled());
-            assertEquals(ReviveTownMode.SPOT_POOL, actual.reviveTownMode());
-            assertEquals(Arrays.asList("harbor", "giran"), actual.reviveTownSpotPools());
-            assertTrue(actual.chatEnabled());
-            assertEquals(EnumSet.of(ChatChannel.PARTY), actual.chatOnlineSendChannels());
-            assertEquals(EnumSet.of(ChatChannel.WHISPER), actual.chatOfflineSendChannels());
-            assertEquals(3, actual.restoreBatchSize());
-            assertEquals(250, actual.restoreBatchPauseMillis());
-            assertEquals(40, actual.shutdownResultMillisPerSession());
-            assertEquals(30, actual.historyRetentionDays());
+            AppSessionRules appSession = actual.appSession();
+            assertEquals(5, appSession.recentlyLeftGameMinutes());
+            assertEquals(20, appSession.restartWindowMinutes());
+            assertEquals(45, appSession.returnThresholdMinutes());
+            assertEquals("away", appSession.phantom().titleText());
+            assertEquals(0x00FF00, appSession.phantom().titleColorRgb());
+            assertTrue(appSession.privateStore().enabled());
+            assertEquals(7, appSession.privateStore().startCooldownMinutes());
+            assertTrue(appSession.fishing().enabled());
+            assertEquals(10, appSession.fishing().startCooldownMinutes());
+            assertEquals(60, appSession.fishing().minDurationMinutes());
+            assertEquals(600, appSession.fishing().maxDurationMinutes());
+            assertEquals(200, appSession.fishing().floatDistance());
+            assertEquals(SpotOrder.FIRST_FREE, appSession.fishing().spotOrder());
+            assertEquals("harbor", appSession.fishing().spotPool());
+            assertEquals(3, appSession.restore().batchSize());
+            assertEquals(250, appSession.restore().batchPauseMillis());
+            assertEquals(40, appSession.shutdown().resultMillisPerSession());
+            assertEquals(30, appSession.history().retentionDays());
+            assertTrue(actual.character().revive().enabled());
+            assertEquals(ReviveTownMode.SPOT_POOL, actual.character().revive().townMode());
+            assertEquals(
+                    Arrays.asList("harbor", "giran"),
+                    actual.character().revive().townSpotPools());
+            assertTrue(actual.character().classChange().enabled());
+            assertTrue(actual.chat().enabled());
+            assertEquals(EnumSet.of(ChatChannel.PARTY), actual.chat().onlineSendChannels());
+            assertEquals(EnumSet.of(ChatChannel.WHISPER), actual.chat().offlineSendChannels());
         }
+
+        @Test
+        void toBuilder_shouldTurnAFeatureOffAgain() {
+            AppRules actual =
+                    AppRules.builder().appSession(s -> s.privateStore(p -> p.enabled(true))).build().toBuilder()
+                            .appSession(s -> s.privateStore(p -> p.enabled(false)))
+                            .build();
+
+            assertEquals(AppRules.defaults(), actual);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+            classes = {
+                AppRules.class,
+                AppSessionRules.class,
+                FishingSessionRules.class,
+                PrivateStoreSessionRules.class,
+                PhantomRules.class,
+                RestoreRules.class,
+                ShutdownRules.class,
+                HistoryRules.class,
+                CharacterRules.class,
+                ReviveRules.class,
+                ClassChangeRules.class,
+                ChatRules.class
+            })
+    void equals_shouldFollowTheContract(Class<?> type) {
+        EqualsVerifier.forClass(type).suppress(Warning.NULL_FIELDS).verify();
     }
 }

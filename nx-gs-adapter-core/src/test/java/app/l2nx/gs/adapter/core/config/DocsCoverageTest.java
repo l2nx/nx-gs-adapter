@@ -1,8 +1,8 @@
 package app.l2nx.gs.adapter.core.config;
 
-import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.l2nx.gs.adapter.api.spi.model.appsettings.PhantomRules;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
@@ -71,7 +71,7 @@ class DocsCoverageTest {
         }
         keys.remove(PROPERTIES_FILE_NAME);
         // A setting value, not a key: the default title over a placed character.
-        keys.remove(AppRules.DEFAULT_PHANTOM_TITLE_TEXT);
+        keys.remove(PhantomRules.DEFAULT_TITLE_TEXT);
         return keys;
     }
 
