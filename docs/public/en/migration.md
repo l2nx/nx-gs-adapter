@@ -14,6 +14,14 @@ here are drop-in: bump the version and restart.
   what changed, and what to do.
 - The documentation always describes the current version.
 
+## nx-gs-adapter-api 0.141.0: `Stat` attack-family constants renamed
+
+- **Breaking (source, binary and wire).** In the `Stat` enum `ATK_SPD`, `ATK_RANGE` and `ATK_ANGLE` are renamed to
+  `P_ATK_SPD`, `P_ATK_RANGE` and `P_ATK_ANGLE`. Replace the old names in host code, and in stored or consumed data
+  that carries the constant name (stat maps keyed by `Stat`); a consumer that still sends or expects the old names
+  fails to resolve them.
+- New: `P_ATK_RADIUS` and `P_ATK_DIRECTION`.
+
 ## nx-gs-adapter-api 0.140.0, nx-gs-adapter-core 0.58.0: grouped app settings, `app.session.*` and `app.character.*` keys, `ChangeCharacterClassCommand`
 
 - **Breaking (source, binary, wire and file).** The keys of the [app settings file](/adapter/configuration/#app-settings-file)
