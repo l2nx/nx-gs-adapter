@@ -528,7 +528,7 @@ They travel as keys of the item template's `ItemStats.stats` map, beside the oth
 (`SOULSHOT_COUNT`, `MP_CONSUME`, ...): no new field and no new value shape on `ItemTemplate`. The host splits the
 engine pair into the `_CHANCE` and `_COUNT` keys; both keys of a pair are present together or absent together, and a
 weapon without the property carries neither (absent, never `0`). The item stat vocabulary and its source mapping are in
-[`020-item-stats-unification.md`](../020-item-stats-unification.md).
+[`020-stats/spec.md`](../020-stats/spec.md).
 
 ### 8.5 Host guidance
 
@@ -621,7 +621,7 @@ An old host simply sends no such keys.
 - **Reduced consumption as `Stat` tokens** (§8.4; owner, 2026-11-26): four plain numbers in the existing item `stats`
   map, a count and a chance per pair, so the platform builds a weapon's effect from one map. Rejected: a typed weapon
   properties block on `ItemTemplate` (a second home for weapon numbers, against
-  [`020-item-stats-unification.md`](../020-item-stats-unification.md)); one composite `"chance,count"` value (the map
+  [`020-stats/spec.md`](../020-stats/spec.md)); one composite `"chance,count"` value (the map
   holds one number per key).
 - **No weapon special ability entity in the adapter now**: the special ability's name and link come from the client
   patch, and its soul crystal from datapack recipes an engine may not load, so a host provider would repeat a tenant

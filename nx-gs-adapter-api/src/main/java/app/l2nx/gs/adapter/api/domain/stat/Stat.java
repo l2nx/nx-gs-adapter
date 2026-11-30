@@ -11,13 +11,15 @@ package app.l2nx.gs.adapter.api.domain.stat;
 public enum Stat {
     P_ATK,
     M_ATK,
-    ATK_SPD,
+    P_ATK_SPD,
     CAST_SPD,
     CRIT_RATE,
     M_CRIT_RATE,
     ACCURACY,
-    ATK_RANGE,
-    ATK_ANGLE,
+    P_ATK_RANGE,
+    P_ATK_RADIUS,
+    P_ATK_ANGLE,
+    P_ATK_DIRECTION,
 
     P_DEF,
     M_DEF,

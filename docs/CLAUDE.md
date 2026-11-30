@@ -34,7 +34,7 @@ work lives in [`TODO.md`](TODO.md).
 | 017 | character-runtime-activity (activity usage, closed `ActivityType`; `ActivityMetadataKey`, store `lots`)                                                                                 | 2026-10-15 | [spec](specs/017-character-runtime-activity.md)        |
 | 018 | castle-siege-sync                                                                                                                                                                       | 2026-05-30 | [spec](specs/018-castle-siege-sync.md)                 |
 | 019 | death-status-ratings-events                                                                                                                                                             | 2026-10-22 | [spec](specs/019-death-status-ratings-events.md)       |
-| 020 | item-stats-unification (one `Stat`-keyed map; reduced soulshot / MP consumption tokens)                                                                                                 | 2026-06-08 | [spec](specs/020-item-stats-unification.md)            |
+| 020 | stats: the `Stat` vocabulary (naming by the nx-l2 stat canon, `P_ATK_*` attack family, `_RES` orientation, every token in `tokens.md`) | 2026-06-08 | [spec](specs/020-stats/spec.md) |
 | 021 | force-resync                                                                                                                                                                            | 2026-06-12 | [spec](specs/021-force-resync.md)                      |
 | 022 | class-canonicalization                                                                                                                                                                  | 2026-06-13 | [spec](specs/022-class-canonicalization.md)            |
 | 023 | platform-sync-fixes-2026-06                                                                                                                                                             | 2026-06-29 | [spec](specs/023-platform-sync-fixes-2026-06.md)       |
@@ -62,9 +62,10 @@ Companion docs of the folder-form specs:
   service descriptors, common authoring mistakes).
 - `003-db-sync/module-discovery.md` — Tier-2 `DbSchemaProvider` discovery for schema authors.
 - `005-cdc-engine/flow.md` — block diagrams of the two-phase cycle.
+- `020-stats/tokens.md` — every `Stat` token by meaning, shared stats first.
 - `030-gamedata-sync/skill-contract.md`, `030-gamedata-sync/augmentation-contract.md` — living wire contracts of the
   `skill` entity and of the augmentation catalog (`itemoption`, `lifestone`, `augmentationtargetgroup`); the item-skill
-  type, the `soulcrystal` entity and the reduced consumption `Stat` tokens are in `030-gamedata-sync/spec.md` §8;
+  type and the `soulcrystal` entity are in `030-gamedata-sync/spec.md` §8;
   `030-gamedata-sync/fishing-gear-contract.md` — contract of the fishing gear catalog (`fishingbait`,
   `fishingrod`, `fishingshot`).
 - `009-commands/catalog.md` — per-command wire contract (inputs, results, error statuses).

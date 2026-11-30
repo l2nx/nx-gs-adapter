@@ -28,7 +28,8 @@ own, fill this".
 - **Proactively look for parts that would not fit another build.** When working in any area, check its existing
   contracts for single-build assumptions and propose a refactor; record each finding as an issue with a
   `docs/TODO.md` line.
-- **The gd contracts are living docs.** Any change to the `gd.skill` DTOs or the skill/stat vocabulary enums updates
+- **The gd contracts are living docs.** Any change to the `Stat` enum updates `docs/specs/020-stats/` (`tokens.md` for
+  a constant); any change to the `gd.skill` DTOs or the skill vocabulary enums updates
   `docs/specs/030-gamedata-sync/skill-contract.md`, and any change to the `gd.itemoption` / `gd.augmentation` DTOs or
   their enums updates `docs/specs/030-gamedata-sync/augmentation-contract.md`, and any change to the `gd.fishing*` DTOs
   updates `docs/specs/030-gamedata-sync/fishing-gear-contract.md`, in the same commit.
