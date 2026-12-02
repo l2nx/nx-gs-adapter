@@ -52,26 +52,26 @@ flowchart TB
 
 ## 1. What changes and which living spec owns it
 
-| Contract                                                                                   | Living spec                                                                                                                                   |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CharacterClass` (188), `CharacterClassTier` (`FOURTH`), `CharacterRace` (9)               | [`022`](022-class-canonicalization.md), [`035`](035-character-display.md)                                                                     |
-| `CharacterClassRef` (`clazz` + `tier`) on every class carrier                              | [`022`](022-class-canonicalization.md) §2.4                                                                                                   |
-| roster, active and base class, runtime class as refs                                       | [`029`](029-character-class-state-sync.md)                                                                                                    |
-| `ClassTemplate` identity ref + race, parent ref; `pk` follows the identity; `SkillLearn`   | [`022`](022-class-canonicalization.md) §4, [`030`](030-gamedata-sync/spec.md), [`skill-contract.md`](030-gamedata-sync/skill-contract.md)     |
-| olympiad `clazz` / `opponentClazz`, `HeroGrantedEvent.clazz` as refs                       | [`015`](015-olympiad-events.md), [`016`](016-character-online-hero.md)                                                                        |
-| `ChangeCharacterClassCommand.clazz` and its result as refs                                 | [`009-commands/change-character-class.md`](009-commands/change-character-class.md)                                                            |
-| `SessionSource.HEADLESS`, flat `LogoutReason` (19), presence `activity` per source         | [`013`](013-character-core-extension.md) R15, R17                                                                                             |
-| `ActivityType` (trade canon, auto hunt), `Intention` replaces `aiStatus`                   | [`017`](017-character-runtime-activity.md) R1, R2, R11                                                                                        |
-| `ServerOnlineBucket.OFFLINE_TRADE`                                                         | [`011`](011-events-online-snapshot.md) R3                                                                                                     |
-| `AppSessionRefusalReason`: `IN_TRADE`, `NEGATIVE_REPUTATION`                               | [`009-commands/offline-fishing.md`](009-commands/offline-fishing.md)                                                                          |
-| `SkillEffectType.MODIFY_REPUTATION`                                                        | [`skill-contract.md`](030-gamedata-sync/skill-contract.md) §3.10                                                                              |
-| `CharacterDeathEvent`: `character`, `killer`, `killerNpcId`, `killerType`, `pvpKillType`, `pvpKillContext`, `activity`, every death                | [`019`](019-death-status-ratings-events.md) Milestone A                                                                                       |
-| `reputation` replaces `karma`, `CharacterLockType` (also on `UpsertCharacterLockCommand`)  | [`013`](013-character-core-extension.md) «Shipped», [`009-commands/catalog.md`](009-commands/catalog.md)                                      |
-| vitality = Sayha's Grace                                                                   | [`006`](006-runtime-sync.md) R10                                                                                                              |
-| `HeartbeatEvent.adapterType` (`AdapterType`), optional `enabledModules`                    | [`001`](001-adapter-bootstrap.md) R7a, [`002`](002-adapter-modules/spec.md) R6                                                                |
-| `ReviveCharacterCommand.characterId`, `ChangeCharacterClassCommand.characterId` are `long` | [`009-commands/revive-character.md`](009-commands/revive-character.md), [`change-character-class.md`](009-commands/change-character-class.md) |
-| `ItemSource.TRADE` → `EXCHANGE`; later `PRIVATE_STORE` → `TRADE`                           | [`043`](043-session-results.md)                                                                                                               |
-| packages of the new types                                                                  | [`034`](034-api-package-layout.md)                                                                                                            |
+| Contract                                                                                                                            | Living spec                                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CharacterClass` (188), `CharacterClassTier` (`FOURTH`), `CharacterRace` (9)                                                        | [`022`](022-class-canonicalization.md), [`035`](035-character-display.md)                                                                     |
+| `CharacterClassRef` (`clazz` + `tier`) on every class carrier                                                                       | [`022`](022-class-canonicalization.md) §2.4                                                                                                   |
+| roster, active and base class, runtime class as refs                                                                                | [`029`](029-character-class-state-sync.md)                                                                                                    |
+| `ClassTemplate` identity ref + race, parent ref; `pk` follows the identity; `SkillLearn`                                            | [`022`](022-class-canonicalization.md) §4, [`030`](030-gamedata-sync/spec.md), [`skill-contract.md`](030-gamedata-sync/skill-contract.md)     |
+| olympiad `clazz` / `opponentClazz`, `HeroGrantedEvent.clazz` as refs                                                                | [`015`](015-olympiad-events.md), [`016`](016-character-online-hero.md)                                                                        |
+| `ChangeCharacterClassCommand.clazz` and its result as refs                                                                          | [`009-commands/change-character-class.md`](009-commands/change-character-class.md)                                                            |
+| `SessionSource.HEADLESS`, flat `LogoutReason` (19), presence `activity` per source                                                  | [`013`](013-character-core-extension.md) R15, R17                                                                                             |
+| `ActivityType` (trade canon, auto hunt), `Intention` replaces `aiStatus`                                                            | [`017`](017-character-runtime-activity.md) R1, R2, R11                                                                                        |
+| `ServerOnlineBucket.OFFLINE_TRADE`                                                                                                  | [`011`](011-events-online-snapshot.md) R3                                                                                                     |
+| `AppSessionRefusalReason`: `IN_TRADE`, `NEGATIVE_REPUTATION`                                                                        | [`009-commands/offline-fishing.md`](009-commands/offline-fishing.md)                                                                          |
+| `SkillEffectType.MODIFY_REPUTATION`                                                                                                 | [`skill-contract.md`](030-gamedata-sync/skill-contract.md) §3.10                                                                              |
+| `CharacterDeathEvent`: `character`, `killer`, `killerNpcId`, `killerType`, `pvpKillType`, `pvpKillContext`, `activity`, every death | [`019`](019-death-status-ratings-events.md) Milestone A                                                                                       |
+| `reputation` replaces `karma`, `CharacterLockType` (also on `UpsertCharacterLockCommand`)                                           | [`013`](013-character-core-extension.md) «Shipped», [`009-commands/catalog.md`](009-commands/catalog.md)                                      |
+| vitality = Sayha's Grace                                                                                                            | [`006`](006-runtime-sync.md) R10                                                                                                              |
+| `HeartbeatEvent.adapterType` (`AdapterType`), optional `enabledModules`                                                             | [`001`](001-adapter-bootstrap.md) R7a, [`002`](002-adapter-modules/spec.md) R6                                                                |
+| `ReviveCharacterCommand.characterId`, `ChangeCharacterClassCommand.characterId` are `long`                                          | [`009-commands/revive-character.md`](009-commands/revive-character.md), [`change-character-class.md`](009-commands/change-character-class.md) |
+| `ItemSource.TRADE` → `EXCHANGE`; later `PRIVATE_STORE` → `TRADE`                                                                    | [`043`](043-session-results.md)                                                                                                               |
+| packages of the new types                                                                                                           | [`034`](034-api-package-layout.md)                                                                                                            |
 
 Adapter modules that use a changed type are released with the api: core (presence, heartbeat), runtime-sync, db-sync
 and gd-sync (the `classtemplate` `pk`) where their code names a changed member.
@@ -161,19 +161,42 @@ flowchart TB
     A1 --> A2
 ```
 
-| #   | What                                                                                                    | Repos                                                                                                              | After      |
-| --- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------- |
-| D1  | the api of §1 and §3, released with the adapter modules that use the changed types                      | nx-gs-adapter                                                                                                      | —          |
-| D2  | §2 step 2: consumers read both forms, duplicates of api vocabularies removed, stored values migrated   | nx-libs first, then nx-gamedata, nx-gameservers, nx-social, nx-tenants, nx-ai, nx-cube; nx-admin-web compatibility | D1         |
-| D3  | §2 step 3                                                                                               | the host                                                                                                           | D2 on prod |
-| D4  | legacy mappings dropped (l2nx/nx-gameservers#239, l2nx/nx-gamedata#71, l2nx/nx-social#72); api release of §4 with the platform reading both `ItemSource` forms | platform, nx-gs-adapter                                                                     | gate 1     |
-| D5  | the host sends `ItemSource.TRADE`                                                                       | the host                                                                                                           | D4         |
-| D6  | the `ItemSource` legacy mapping dropped                                                                 | nx-gameservers                                                                                                     | gate 2     |
-| P1  | [l2nx/nx-l2#222](https://github.com/l2nx/nx-l2/issues/222)                                              | nx-l2                                                                                                              | —          |
-| A1  | headless entry on `ProtocolAdapter` `p557`, AAC layer, registry by client protocol, login and crypt from nx-l2 | nx-pulse                                                                                                    | P1         |
-| A2  | mapping of the headless packets to the adapter DTOs of §3 (`nx-pulse/docs/specs/001-headless-sessions/protocol-essence-557.md` §9) | nx-pulse                                                                               | D1, A1     |
+| #   | What                                                                                                                                                           | Repos                                                                                                              | After      |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------- |
+| D1  | the api of §1 and §3, released with the adapter modules that use the changed types                                                                             | nx-gs-adapter                                                                                                      | —          |
+| D2  | §2 step 2: consumers read both forms, duplicates of api vocabularies removed, stored values migrated                                                           | nx-libs first, then nx-gamedata, nx-gameservers, nx-social, nx-tenants, nx-ai, nx-cube; nx-admin-web compatibility | D1         |
+| D3  | §2 step 3                                                                                                                                                      | the host                                                                                                           | D2 on prod |
+| D4  | legacy mappings dropped (l2nx/nx-gameservers#239, l2nx/nx-gamedata#71, l2nx/nx-social#72); api release of §4 with the platform reading both `ItemSource` forms | platform, nx-gs-adapter                                                                                            | gate 1     |
+| D5  | the host sends `ItemSource.TRADE`                                                                                                                              | the host                                                                                                           | D4         |
+| D6  | the `ItemSource` legacy mapping dropped                                                                                                                        | nx-gameservers                                                                                                     | gate 2     |
+| P1  | [l2nx/nx-l2#222](https://github.com/l2nx/nx-l2/issues/222)                                                                                                     | nx-l2                                                                                                              | —          |
+| A1  | headless entry on `ProtocolAdapter` `p557`, AAC layer, registry by client protocol, login and crypt from nx-l2                                                 | nx-pulse                                                                                                           | P1         |
+| A2  | mapping of the headless packets to the adapter DTOs of §3 (`nx-pulse/docs/specs/001-headless-sessions/protocol-essence-557.md` §9)                             | nx-pulse                                                                                                           | D1, A1     |
 
 D1 and P1 are independent and start in parallel; A1 does not wait for the api.
+
+### 2.2 D2 progress: decisions taken during delivery
+
+D2 is implemented in the working trees of the platform repos and not released. Owner decisions taken while building it
+(2026-12-02), each refining a step 2 item above:
+
+- **nx-libs `common` depends on the api** (`nx-gs-adapter-api` 0.142.0): no copies of api vocabularies in the shared
+  library. `CharacterClassShortDto` carries the api `CharacterClassTier`, and its own six-value `CharacterRace` copy is
+  dropped for the api enum.
+- **REST `AppSessionSettingsResponse.privateStore` → `trade`**, following the settings key `app.session.trade.*`; the
+  platform reads both settings fields until the gate (Kafka snapshot and stored `gs.settings` APP rows). Frontend:
+  nx-miniapp-web schema compatibility plus an api changelog block.
+- **nx-social treats `HEADLESS` presence like `APP`**: no login or disconnect push for a headless session.
+- **Player labels by the server's chronicle** come from `ServerEntry.chronicle` of `tenants-client`
+  (`game_servers.chronicle`), not from a platform setting.
+- **nx-tenants stores `adapterType` as nullable** (`game_server_adapters.adapter_type`, `NULL` for an adapter on an api
+  without #76) and needs no straddle: it is not exposed in any API or `tenants-client` snapshot, and a missing or
+  unknown token is `NULL`.
+- **Class-change command form per server**: the platform reads the adapter version a server reports in its heartbeat
+  (threshold: core `0.59.0`) and sends the old or the new `ChangeCharacterClassCommand.clazz` form accordingly; old
+  class-change receipts are not converted (a retry across the restart answers with an error, accepted).
+- **Tier of a class on an old core** is `NULL` in the roster until the host restarts (re-synced after D3); olympiad
+  events derive the tier from the server's class tree.
 
 ## 3. Value tables (old → new)
 
@@ -288,20 +311,20 @@ The HighFive Kamael tokens with sex in the name (`MALE_SOULBREAKER` / `FEMALE_SO
 
 Wire form: a token string becomes an object, `"WARG"` → `{"clazz": "WARG", "tier": "SECOND"}`. Field names stay.
 
-| Record                                                         | Old                                                      | New                                                                     |
-| -------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `CharacterDbDto`                                               | `classId`, `baseClassId` (`CharacterClass`)              | `classId`, `baseClassId` (`CharacterClassRef`)                          |
-| `CharacterClassDbDto`                                          | `classId` (`CharacterClass`)                             | `classId` (`CharacterClassRef`)                                         |
-| `CharacterRuntimeDto`                                          | `classId` (`CharacterClass`)                             | `classId` (`CharacterClassRef`)                                         |
-| `ChangeCharacterClassCommand`                                  | `clazz` (`CharacterClass`)                               | `clazz` (`CharacterClassRef`)                                           |
-| `ChangeCharacterClassResult`                                   | `previousClass`, `clazz` (`CharacterClass`)              | `previousClass`, `clazz` (`CharacterClassRef`)                          |
-| gd `SkillLearn`                                                | `clazz` (`CharacterClass`)                               | `clazz` (`CharacterClassRef`)                                           |
-| gd `GearScoreContribution` (in `Skill`)                        | `classIds` (`List<Integer>`, host class ids)             | `classIds` (`List<CharacterClassRef>`)                                  |
+| Record                                                         | Old                                                                               | New                                                                        |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `CharacterDbDto`                                               | `classId`, `baseClassId` (`CharacterClass`)                                       | `classId`, `baseClassId` (`CharacterClassRef`)                             |
+| `CharacterClassDbDto`                                          | `classId` (`CharacterClass`)                                                      | `classId` (`CharacterClassRef`)                                            |
+| `CharacterRuntimeDto`                                          | `classId` (`CharacterClass`)                                                      | `classId` (`CharacterClassRef`)                                            |
+| `ChangeCharacterClassCommand`                                  | `clazz` (`CharacterClass`)                                                        | `clazz` (`CharacterClassRef`)                                              |
+| `ChangeCharacterClassResult`                                   | `previousClass`, `clazz` (`CharacterClass`)                                       | `previousClass`, `clazz` (`CharacterClassRef`)                             |
+| gd `SkillLearn`                                                | `clazz` (`CharacterClass`)                                                        | `clazz` (`CharacterClassRef`)                                              |
+| gd `GearScoreContribution` (in `Skill`)                        | `classIds` (`List<Integer>`, host class ids)                                      | `classIds` (`List<CharacterClassRef>`)                                     |
 | `OlympiadMatchResultEvent`                                     | `clazz`, `opponentClazz` (`CharacterClass`), `classId`, `opponentClassId` (`int`) | `clazz`, `opponentClazz` (`CharacterClassRef`); the host class ids removed |
-| `HeroGrantedEvent`                                             | `clazz` (`CharacterClass`), `classId` (`int`)            | `clazz` (`CharacterClassRef`); the host class id removed                |
-| gd `ClassTemplate`                                             | `clazz`, `tier`, `parentClazz` (token), identity `clazz` | `clazz`, `parentClazz` (`CharacterClassRef`), identity `clazz` + `race` |
-| `classtemplate` envelope `pk`                                  | `clazz.ordinal()`                                        | packed token, tier and race ([`030`](030-gamedata-sync/spec.md) §1.1)   |
-| platform: `CharacterClassShortDto`, roster, `gd_skill_classes` | token                                                    | token + tier                                                            |
+| `HeroGrantedEvent`                                             | `clazz` (`CharacterClass`), `classId` (`int`)                                     | `clazz` (`CharacterClassRef`); the host class id removed                   |
+| gd `ClassTemplate`                                             | `clazz`, `tier`, `parentClazz` (token), identity `clazz`                          | `clazz`, `parentClazz` (`CharacterClassRef`), identity `clazz` + `race`    |
+| `classtemplate` envelope `pk`                                  | `clazz.ordinal()`                                                                 | packed token, tier and race ([`030`](030-gamedata-sync/spec.md) §1.1)      |
+| platform: `CharacterClassShortDto`, roster, `gd_skill_classes` | token                                                                             | token + tier                                                               |
 
 ### 3.4 `SessionSource`, `HeartbeatEvent.adapterType`
 
@@ -360,13 +383,13 @@ producer runs auto hunt ([l2nx/nx-pulse#6](https://github.com/l2nx/nx-pulse/issu
 
 ### 3.7 Other vocabularies that repeat a renamed term
 
-| Enum                      | Old                     | New                   | Issue |
-| ------------------------- | ----------------------- | --------------------- | ----- |
-| `ServerOnlineBucket`      | `OFFLINE_PRIVATE_STORE` | `OFFLINE_TRADE`       | #77   |
-| `AppSessionRefusalReason` | `IN_PRIVATE_STORE`      | `IN_TRADE`            | #77   |
-| `AppSessionRefusalReason` | `KARMA`                 | `NEGATIVE_REPUTATION` | #76   |
+| Enum                                                     | Old                               | New                                         | Issue |
+| -------------------------------------------------------- | --------------------------------- | ------------------------------------------- | ----- |
+| `ServerOnlineBucket`                                     | `OFFLINE_PRIVATE_STORE`           | `OFFLINE_TRADE`                             | #77   |
+| `AppSessionRefusalReason`                                | `IN_PRIVATE_STORE`                | `IN_TRADE`                                  | #77   |
+| `AppSessionRefusalReason`                                | `KARMA`                           | `NEGATIVE_REPUTATION`                       | #76   |
 | `PremiumService` (was the `WellKnownServices` constants) | `KARMA_RECOVER` (`karma_recover`) | `REPUTATION_RECOVER` (`reputation_recover`) | #76   |
-| `SkillEffectType`         | `MODIFY_KARMA`          | `MODIFY_REPUTATION`   | #76   |
+| `SkillEffectType`                                        | `MODIFY_KARMA`                    | `MODIFY_REPUTATION`                         | #76   |
 
 No `OFFLINE_AUTO_HUNT` online bucket is added until a producer of that activity exists. `MODIFY_REPUTATION` carries a reputation delta
 with the reputation sign, as `CharacterDbDto.reputation` (one meaning per term): a HighFive effect that adds N karma is
@@ -389,34 +412,34 @@ sent as −N.
 
 ### 3.9 `CharacterDeathEvent`
 
-| Old (`metadata` map)         | New (typed field)                                    |
-| ---------------------------- | ---------------------------------------------------- |
-| `killer_type` = `player`     | `killerType` = `CHARACTER`                           |
-| `killer_type` = `monster`    | `killerType` = `NPC`                                 |
-| `killer_type` = `boss`       | `killerType` = `NPC` (boss resolved from `killerNpcId`) |
-| `killer_type` = `self`       | `killerType` = `SELF`                                |
-| `killer_id` (decimal string) | `killer` (`CharacterSnapshot`) for a character, `killerNpcId` (`Long`) for an NPC |
-| `characterId`                | `character` (`CharacterSnapshot`, [`045`](045-character-snapshot.md)); partition key `character.characterId` |
+| Old (`metadata` map)         | New (typed field)                                                                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `killer_type` = `player`     | `killerType` = `CHARACTER`                                                                                                         |
+| `killer_type` = `monster`    | `killerType` = `NPC`                                                                                                               |
+| `killer_type` = `boss`       | `killerType` = `NPC` (boss resolved from `killerNpcId`)                                                                            |
+| `killer_type` = `self`       | `killerType` = `SELF`                                                                                                              |
+| `killer_id` (decimal string) | `killer` (`CharacterSnapshot`) for a character, `killerNpcId` (`Long`) for an NPC                                                  |
+| `characterId`                | `character` (`CharacterSnapshot`, [`045`](045-character-snapshot.md)); partition key `character.characterId`                       |
 | (absent)                     | `pvpKillType` (`PVP`, `PK`), `pvpKillContext` (`OPEN_WORLD`, `SIEGE`, `OLYMPIAD`, `DUEL`, `PVP_ZONE`, `EVENT`), only with `killer` |
-| `farm_mode` = `autofarm`     | `activity` = `AUTO_HUNT`                             |
-| `farm_mode` = `auto_macro`   | `activity` = `AUTO_MACRO`                            |
-| only unattended deaths       | every death                                          |
+| `farm_mode` = `autofarm`     | `activity` = `AUTO_HUNT`                                                                                                           |
+| `farm_mode` = `auto_macro`   | `activity` = `AUTO_MACRO`                                                                                                          |
+| only unattended deaths       | every death                                                                                                                        |
 
 `killerType`, `killer` and `killerNpcId` are nullable: a death the producer cannot attribute carries none of them; `killer` comes only with `CHARACTER`, `killerNpcId` only with `NPC` (spec [`019`](019-death-status-ratings-events.md), [`045`](045-character-snapshot.md)). Removed: `metadata`,
 `WellKnownDeathMetadata`, `WellKnownKillerTypes`, `WellKnownFarmModes`.
 
 ### 3.10 Character fields
 
-| Old                                                                      | New                                                                                      |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `CharacterDbDto.karma` (`Integer`)                                       | `CharacterDbDto.reputation` (`Integer`, signed; HighFive sends `-karma`)                 |
-| `CharacterLockDbDto.lockType` (`WellKnownCharacterLockTypes` string)     | `CharacterLockType`: `IP`, `HWID`, `ITEM`                                                |
-| `UpsertCharacterLockCommand.lockType` (`String`)                         | `CharacterLockType`                                                                      |
-| `CharacterLockState.lockType` (`String`, in `UpsertCharacterLockResult`) | `CharacterLockType`                                                                      |
-| every character id of the api (`int`): commands (revive, class change, offline fishing, app private store, store buy / sell), `AppSessionCheckResult.blockedByCharacterId`, `CharacterActivityUsagesDto.characterId`, the app-session SPI | `long` (a JSON number either way; the old host reads it) |
-| `CharacterDbDto.gearScore`                                               | unchanged; Javadoc: Essence Combat Power, custom on HighFive builds, `null` where absent |
-| `CharacterRuntimeDto.curVit` / `maxVit`                                  | unchanged; Javadoc: vitality = Essence Sayha's Grace                                     |
-| `expBlocked`, `accessLevel`                                              | unchanged                                                                                |
+| Old                                                                                                                                                                                                                                       | New                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `CharacterDbDto.karma` (`Integer`)                                                                                                                                                                                                        | `CharacterDbDto.reputation` (`Integer`, signed; HighFive sends `-karma`)                 |
+| `CharacterLockDbDto.lockType` (`WellKnownCharacterLockTypes` string)                                                                                                                                                                      | `CharacterLockType`: `IP`, `HWID`, `ITEM`                                                |
+| `UpsertCharacterLockCommand.lockType` (`String`)                                                                                                                                                                                          | `CharacterLockType`                                                                      |
+| `CharacterLockState.lockType` (`String`, in `UpsertCharacterLockResult`)                                                                                                                                                                  | `CharacterLockType`                                                                      |
+| every character id of the api (`int`): commands (revive, class change, offline fishing, app private store, store buy / sell), `AppSessionCheckResult.blockedByCharacterId`, `CharacterActivityUsagesDto.characterId`, the app-session SPI | `long` (a JSON number either way; the old host reads it)                                 |
+| `CharacterDbDto.gearScore`                                                                                                                                                                                                                | unchanged; Javadoc: Essence Combat Power, custom on HighFive builds, `null` where absent |
+| `CharacterRuntimeDto.curVit` / `maxVit`                                                                                                                                                                                                   | unchanged; Javadoc: vitality = Essence Sayha's Grace                                     |
+| `expBlocked`, `accessLevel`                                                                                                                                                                                                               | unchanged                                                                                |
 
 ### 3.11 `ItemSource` (trade canon, two api releases)
 
@@ -427,12 +450,12 @@ sent as −N.
 
 ### 3.12 Host settings and stored host values
 
-| What                                                        | Old                                               | New                                       |
-| ----------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------- |
-| app settings keys (`l2nx-app.properties`, `appsettings`)    | `app.session.private-store.enabled`, `.start-cooldown-minutes` | `app.session.trade.enabled`, `.start-cooldown-minutes` |
-| app settings snapshot (`appsettings` sync, api types)       | field `privateStore`, `PrivateStoreSessionSettings`, `PrivateStoreSessionRules` | field `trade`, `TradeSessionSettings`, `TradeSessionRules`; the platform reads both fields until the gate |
-| host table `l2nx_offline_sessions.activity`, `end_reason`   | old `ActivityType` / `LogoutReason` names         | new names, migrated by a changeset of `nx-gs-db-migrations` with a CHECK |
-| host table `l2nx_offline_sessions.result` (session result JSON) | item `source` `TRADE`                          | `EXCHANGE`, rewritten by the same changeset; class-change receipts are not converted (below) |
+| What                                                            | Old                                                                             | New                                                                                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| app settings keys (`l2nx-app.properties`, `appsettings`)        | `app.session.private-store.enabled`, `.start-cooldown-minutes`                  | `app.session.trade.enabled`, `.start-cooldown-minutes`                                                    |
+| app settings snapshot (`appsettings` sync, api types)           | field `privateStore`, `PrivateStoreSessionSettings`, `PrivateStoreSessionRules` | field `trade`, `TradeSessionSettings`, `TradeSessionRules`; the platform reads both fields until the gate |
+| host table `l2nx_offline_sessions.activity`, `end_reason`       | old `ActivityType` / `LogoutReason` names                                       | new names, migrated by a changeset of `nx-gs-db-migrations` with a CHECK                                  |
+| host table `l2nx_offline_sessions.result` (session result JSON) | item `source` `TRADE`                                                           | `EXCHANGE`, rewritten by the same changeset; class-change receipts are not converted (below)              |
 
 The host's settings file changes in the host release of D3, next to the host code that reads the new keys
 (the file ships with the tenant's game data). A host that kept an old key gets its whole app settings file rejected (one unknown key rejects the file):
@@ -483,6 +506,14 @@ legacy mapping dropped. Deferred: [l2nx/nx-gs-adapter#77](https://github.com/l2n
   as with vitality / Sayha's Grace. Labels by the server's chronicle are a platform display item of delivery 2, not a wire
   concern. Rejected: renaming only the signed field (two words for one mechanic in one api); `karma` as the canon (the
   name is wrong on Essence, where the positive part is earned reputation).
+- **The server chronicle is the closed api enum `Chronicle`, identity only** (owner, 2026-12-02, values approved;
+  `domain.server`, api 0.143.0, additive): `C1`, `C2`, `C3`, `C4`, `C5`, `INTERLUDE`, `KAMAEL`, `HELLBOUND`, `GRACIA`,
+  `GRACIA_FINAL`, `GRACIA_EPILOGUE`, `FREYA`, `HIGH_FIVE`, `GODDESS_OF_DESTRUCTION`, `CLASSIC`, `ESSENCE`; no `OTHER`
+  (an unknown chronicle is `null`). The names are the stored values of `game_servers.chronicle`. The enum carries no
+  behaviour: player wording that differs by chronicle (karma / reputation, vitality / Sayha's Grace) is platform data,
+  a concept → text variant → chronicles mapping, so a new divergence needs no api change. Rejected: a free-text
+  chronicle with a label table on each consumer; a `pkTerm()`-style property per wording (every new divergence would
+  be an api release).
 - **`MODIFY_REPUTATION` is a delta with the reputation sign** (owner, 2026-12-02): one meaning per term, as
   `CharacterDbDto.reputation`. Rejected: keeping the karma sign under the reputation name.
 - **Names and shapes** (owner, 2026-12-02): the enum type of `adapterType` is `AdapterType`; `killerNpcId` is `Long`;
