@@ -14,11 +14,9 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Wire DTO for static item data, payload of {@code GameDataSyncEvent} on the {@code itemtemplate} topic. Only
- * {@link #getId()} and {@link #getType()} are non-null; elsewhere {@code null} means "not supplied", so flags are tri-state.
- * Enum-typed fields are {@code null} when the source value has no canonical counterpart; open-string
- * fields use platform {@code UPPER_SNAKE_CASE} vocabulary.
- * TODO: client-patch fields (description, colour, panel icon) are not sourced from host templates yet.
+ * Only {@link #getId()} and {@link #getType()} are non-null; elsewhere {@code null} means "not supplied", so flags are
+ * tri-state. Enum fields are {@code null} when the source value has no canonical counterpart.
+ * TODO: add client-patch fields (description, colour, panel icon) when host templates supply them.
  */
 public final class ItemTemplate {
 
@@ -28,6 +26,7 @@ public final class ItemTemplate {
     private final @Nullable LocalizedText name;
     private final @Nullable Integer weight;
     private final @Nullable Long referencePrice;
+    private final @Nullable Long npcSellPrice;
     private final @Nullable String material;
     private final @Nullable String grade;
     private final @Nullable ItemEquipSlot equipSlot;
@@ -56,6 +55,7 @@ public final class ItemTemplate {
             @Nullable LocalizedText name,
             @Nullable Integer weight,
             @Nullable Long referencePrice,
+            @Nullable Long npcSellPrice,
             @Nullable String material,
             @Nullable String grade,
             @Nullable ItemEquipSlot equipSlot,
@@ -82,6 +82,7 @@ public final class ItemTemplate {
         this.name = name;
         this.weight = weight;
         this.referencePrice = referencePrice;
+        this.npcSellPrice = npcSellPrice;
         this.material = material;
         this.grade = grade;
         this.equipSlot = equipSlot;
@@ -126,6 +127,14 @@ public final class ItemTemplate {
 
     public @Nullable Long getReferencePrice() {
         return referencePrice;
+    }
+
+    /**
+     * Adena a merchant pays per unit, with the host's sell price modifier applied; {@code null} when merchants do not
+     * buy the item. Unlike {@link #getReferencePrice()}, the base template price.
+     */
+    public @Nullable Long getNpcSellPrice() {
+        return npcSellPrice;
     }
 
     public @Nullable String getMaterial() {
@@ -226,6 +235,7 @@ public final class ItemTemplate {
                 .name(name)
                 .weight(weight)
                 .referencePrice(referencePrice)
+                .npcSellPrice(npcSellPrice)
                 .material(material)
                 .grade(grade)
                 .equipSlot(equipSlot)
@@ -263,6 +273,7 @@ public final class ItemTemplate {
                 && Objects.equals(name, that.name)
                 && Objects.equals(weight, that.weight)
                 && Objects.equals(referencePrice, that.referencePrice)
+                && Objects.equals(npcSellPrice, that.npcSellPrice)
                 && Objects.equals(material, that.material)
                 && Objects.equals(grade, that.grade)
                 && Objects.equals(equipSlot, that.equipSlot)
@@ -294,6 +305,7 @@ public final class ItemTemplate {
                 name,
                 weight,
                 referencePrice,
+                npcSellPrice,
                 material,
                 grade,
                 equipSlot,
@@ -328,6 +340,7 @@ public final class ItemTemplate {
         private @Nullable LocalizedText name;
         private @Nullable Integer weight;
         private @Nullable Long referencePrice;
+        private @Nullable Long npcSellPrice;
         private @Nullable String material;
         private @Nullable String grade;
         private @Nullable ItemEquipSlot equipSlot;
@@ -376,6 +389,11 @@ public final class ItemTemplate {
 
         public Builder referencePrice(@Nullable Long referencePrice) {
             this.referencePrice = referencePrice;
+            return this;
+        }
+
+        public Builder npcSellPrice(@Nullable Long npcSellPrice) {
+            this.npcSellPrice = npcSellPrice;
             return this;
         }
 
@@ -487,6 +505,7 @@ public final class ItemTemplate {
                     name,
                     weight,
                     referencePrice,
+                    npcSellPrice,
                     material,
                     grade,
                     equipSlot,
