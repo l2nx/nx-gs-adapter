@@ -141,6 +141,38 @@ Canon: root `CLAUDE.md` «Breaking wire changes» — one api release, the old m
 Until the gate a consumer meets both forms for hours to days (the restart schedule), so step 2 must be on production
 before step 3 is merged.
 
+### 2.1 Delivery map
+
+Every track of the work in one place; each delivery runs through `/spec-delivery` on the owner's command.
+
+```mermaid
+flowchart TB
+    P1["P1 nx-l2#222: published protocol modules, codec split, p557 records"] --> A1["A1 nx-pulse: entry on the p557 adapter"]
+    D1["D1 api of the adapter: #76 #77"] --> D2["D2 platform reading both forms"]
+    D2 --> D3["D3 host switches to the new form"]
+    D3 --> G1{"gate 1: every game server on the new host"}
+    G1 --> D4["D4 legacy mappings dropped + api ItemSource TRADE"]
+    D4 --> D5["D5 host sends ItemSource TRADE"]
+    D5 --> G2{"gate 2"}
+    G2 --> D6["D6 second legacy mapping dropped"]
+    D1 --> A2["A2 nx-pulse: mapping to adapter DTOs"]
+    A1 --> A2
+```
+
+| #   | What                                                                                                    | Repos                                                                                                              | After      |
+| --- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------- |
+| D1  | the api of §1 and §3, released with the adapter modules that use the changed types                      | nx-gs-adapter                                                                                                      | —          |
+| D2  | §2 step 2: consumers read both forms, duplicates of api vocabularies removed, stored values migrated   | nx-libs first, then nx-gamedata, nx-gameservers, nx-social, nx-tenants, nx-ai, nx-cube; nx-admin-web compatibility | D1         |
+| D3  | §2 step 3                                                                                               | the host                                                                                                           | D2 on prod |
+| D4  | legacy mappings dropped (l2nx/nx-gameservers#239, l2nx/nx-gamedata#71, l2nx/nx-social#72); api release of §4 with the platform reading both `ItemSource` forms | platform, nx-gs-adapter                                                                     | gate 1     |
+| D5  | the host sends `ItemSource.TRADE`                                                                       | the host                                                                                                           | D4         |
+| D6  | the `ItemSource` legacy mapping dropped                                                                 | nx-gameservers                                                                                                     | gate 2     |
+| P1  | [l2nx/nx-l2#222](https://github.com/l2nx/nx-l2/issues/222)                                              | nx-l2                                                                                                              | —          |
+| A1  | headless entry on `ProtocolAdapter` `p557`, AAC layer, registry by client protocol, login and crypt from nx-l2 | nx-pulse                                                                                                    | P1         |
+| A2  | mapping of the headless packets to the adapter DTOs of §3 (`nx-pulse/docs/specs/001-headless-sessions/protocol-essence-557.md` §9) | nx-pulse                                                                               | D1, A1     |
+
+D1 and P1 are independent and start in parallel; A1 does not wait for the api.
+
 ## 3. Value tables (old → new)
 
 ### 3.1 `CharacterClass`
