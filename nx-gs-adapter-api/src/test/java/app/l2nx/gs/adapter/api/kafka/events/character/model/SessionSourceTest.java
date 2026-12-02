@@ -14,7 +14,7 @@ class SessionSourceTest {
     @Test
     void values_shouldExposeExactWireNames() {
         assertArrayEquals(
-                new String[] {"CLIENT", "APP"},
+                new String[] {"CLIENT", "APP", "HEADLESS"},
                 Arrays.stream(SessionSource.values()).map(Enum::name).toArray(String[]::new));
     }
 

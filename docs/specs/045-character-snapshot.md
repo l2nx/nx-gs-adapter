@@ -1,8 +1,9 @@
 # Character snapshot and PvP kill classification
 
 > Owner: @n1rmata
-> Status: designed 2026-12-02, not implemented; ships in the breaking api release of
-> [l2nx/nx-gs-adapter#76](https://github.com/l2nx/nx-gs-adapter/issues/76) ([`044`](044-chronicle-agnostic-contract-delivery.md)).
+> Status: the api side (R1-R7) is implemented in the breaking api release of
+> [l2nx/nx-gs-adapter#76](https://github.com/l2nx/nx-gs-adapter/issues/76) ([`044`](044-chronicle-agnostic-contract-delivery.md)); the host emission (R8) and the headless source (R9) are
+> open.
 > Issue: [l2nx/nx-gameservers#236](https://github.com/l2nx/nx-gameservers/issues/236).
 > Counterparts: `nx-gameservers/docs/specs/096-pvp-kills.md` (storage `gs.pvp_kills`),
 > `nx-pulse/docs/specs/001-headless-sessions/protocol-essence-557.md` §9.4 (headless mapping),
@@ -40,32 +41,32 @@ alone resolves to today's clan, and a disbanded clan or a deleted character leav
 
 **Must:**
 
-- [todo] R1. The api MUST ship `domain.character.CharacterSnapshot`: immutable, Java 8, with a builder, Gson
+- [done] R1. The api MUST ship `domain.character.CharacterSnapshot`: immutable, Java 8, with a builder, Gson
   `-parameters` names: `long characterId` (required), `@Nullable String name`, `@Nullable Integer level`,
   `@Nullable CharacterClassRef clazz`, `@Nullable Integer reputation` (signed), `@Nullable Boolean pvpFlag`,
   `@Nullable Integer x`, `@Nullable Integer y`, `@Nullable Integer z`, `@Nullable Long reflectionId` (`null` = open
   world), `@Nullable UUID partyId`, `@Nullable UUID commandChannelId`, `@Nullable ClanSnapshot clan` (`null` = no
   clan or unknown to the source).
-- [todo] R2. The api MUST ship `domain.clan.ClanSnapshot` (`long clanId`, `@Nullable String name`,
+- [done] R2. The api MUST ship `domain.clan.ClanSnapshot` (`long clanId`, `@Nullable String name`,
   `@Nullable AllianceSnapshot alliance`; `null` = no alliance) and `domain.alliance.AllianceSnapshot`
   (`long allianceId`, `@Nullable String name`).
-- [todo] R3. `null` in a snapshot field means "the source does not know", never "erase": the snapshot is a fact, not a
+- [done] R3. `null` in a snapshot field means "the source does not know", never "erase": the snapshot is a fact, not a
   sync row. A blank name becomes `null` in the constructor (null over blank); an id (`characterId`, `clanId`,
   `allianceId`) of zero or below is rejected, as in `ItemSnapshot`.
-- [todo] R4. `CharacterDeathEvent` MUST carry `CharacterSnapshot character` (the victim, replaces `characterId`),
+- [done] R4. `CharacterDeathEvent` MUST carry `CharacterSnapshot character` (the victim, replaces `characterId`),
   `@Nullable CharacterSnapshot killer` (only with `killerType = CHARACTER`; a kill by a pet or summon carries the
   owner), `@Nullable Long killerNpcId` (only with `killerType = NPC`; replaces `killerId`), `@Nullable PvpKillType
 pvpKillType` and `@Nullable PvpKillContext pvpKillContext` ([`019`](019-death-status-ratings-events.md) R1).
-- [todo] R5. Closed enums next to the event (`kafka.events.character.model`), constant name on the wire:
+- [done] R5. Closed enums next to the event (`kafka.events.character.model`), constant name on the wire:
   - `PvpKillType`: `PVP` (flagged victim, clan war, victim with negative reputation), `PK` (victim without a flag and
     with non-negative reputation). `null`: the server did not count the kill (olympiad, duel, siege, PvP zone, cursed
     weapon, other server rules) or the source does not know.
   - `PvpKillContext`: `OPEN_WORLD`, `SIEGE`, `OLYMPIAD`, `DUEL`, `PVP_ZONE` (arena and other PvP zones), `EVENT`
     (TvT, CTF and other events). `null`: the source does not know.
-- [todo] R6. Invariants a consumer checks: `killer != null` ⇔ `killerType = CHARACTER`; `killerNpcId != null` ⇔
+- [done] R6. Invariants a consumer checks: `killer != null` ⇔ `killerType = CHARACTER`; `killerNpcId != null` ⇔
   `killerType = NPC`; `pvpKillType` and `pvpKillContext` only with `killer`; `killer.characterId !=
 character.characterId`.
-- [todo] R7. The partition key of `CharacterDeathEvent` is `character.characterId` (8-byte big-endian), the same as
+- [done] R7. The partition key of `CharacterDeathEvent` is `character.characterId` (8-byte big-endian), the same as
   for `CharacterPresenceEvent`.
 - [todo] R8. A host MUST take the type and the context from its own PvP / PK decision for the same death (the rule
   that grows its pvp and pk counters), and build both snapshots on the game thread at the moment of death; party and

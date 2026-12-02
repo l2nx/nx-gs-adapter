@@ -10,20 +10,17 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The activity usage of one character as one sync row: {@code characterId} is the row key and
- * {@link #getUsages() usages} is the COMPLETE set of that character's rows, which a consumer replaces wholesale.
- *
- * <p>Rides the existing character topics of the db and runtime channels, routed by the entity name
- * {@value #ENTITY_NAME}.</p>
+ * One character's activity usage as one sync row: {@link #getUsages() usages} is the COMPLETE set, which a consumer
+ * replaces wholesale. Rides the character topics of the db and runtime channels, routed by {@value #ENTITY_NAME}.
  */
 public final class CharacterActivityUsagesDto {
 
     public static final String ENTITY_NAME = "characteractivityusage";
 
-    private final int characterId;
+    private final long characterId;
     private final List<ActivityUsage> usages;
 
-    public CharacterActivityUsagesDto(int characterId, @Nullable List<ActivityUsage> usages) {
+    public CharacterActivityUsagesDto(long characterId, @Nullable List<ActivityUsage> usages) {
         List<ActivityUsage> frozen = usages == null
                 ? Collections.<ActivityUsage>emptyList()
                 : Collections.unmodifiableList(new ArrayList<ActivityUsage>(usages));
@@ -47,7 +44,7 @@ public final class CharacterActivityUsagesDto {
         }
     }
 
-    public int getCharacterId() {
+    public long getCharacterId() {
         return characterId;
     }
 
@@ -83,10 +80,10 @@ public final class CharacterActivityUsagesDto {
     }
 
     public static final class Builder {
-        private int characterId;
+        private long characterId;
         private @Nullable List<ActivityUsage> usages;
 
-        public Builder characterId(int characterId) {
+        public Builder characterId(long characterId) {
             this.characterId = characterId;
             return this;
         }

@@ -1,6 +1,7 @@
 package app.l2nx.gs.adapter.core.heartbeat;
 
 import app.l2nx.gs.adapter.api.kafka.ops.HeartbeatEvent;
+import app.l2nx.gs.adapter.api.kafka.ops.model.AdapterType;
 import app.l2nx.gs.adapter.api.kafka.ops.model.ModuleStatus;
 import app.l2nx.gs.commons.concurrent.SafeRunnable;
 import app.l2nx.gs.log.NxLog;
@@ -15,7 +16,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
-/** {@code start()} captures {@code connectInstant} fresh so {@code uptime} is session-scoped. */
 public final class HeartbeatService {
 
     private static final NxLog log = NxLogFactory.getLogger(HeartbeatService.class);
@@ -108,6 +108,7 @@ public final class HeartbeatService {
                     .serverId(serverId)
                     .serverSlug(serverSlug)
                     .serverName(serverName)
+                    .adapterType(AdapterType.GAME_SERVER)
                     .adapterVersion(adapterVersion)
                     .uptime(uptime)
                     .enabledModules(modules)

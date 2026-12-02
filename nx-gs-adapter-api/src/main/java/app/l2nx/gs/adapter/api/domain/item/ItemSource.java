@@ -4,13 +4,12 @@ import app.l2nx.gs.adapter.api.Vocabularies;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Why an item count of a character changed during a session; the wire value is the constant name. A host never
- * invents a token: what no value explains travels as an untracked row. Read leniently through {@link #fromToken}.
- * A row's delta sign is as the character sees it: {@code +} gained, {@code -} lost.
+ * Why a character's item count changed; the wire value is the constant name. A host never invents a token: what
+ * no value explains travels as an untracked row. Delta sign is the character's view: {@code +} gained, {@code -} lost.
  */
 public enum ItemSource {
 
-    /** Picked up from the ground or looted from a kill ({@code +}, NPC on loot); thrown on the ground ({@code -}). */
+    /** Picked up or looted ({@code +}); thrown on the ground ({@code -}). */
     DROP,
 
     SWEEP,
@@ -25,7 +24,7 @@ public enum ItemSource {
 
     CONSUME,
 
-    /** Scrolls and stones spent, an item lost to a failed enchant ({@code -}); what the attempt returned ({@code +}). */
+    /** Scrolls, stones and items lost to a failed enchant ({@code -}); what the attempt returned ({@code +}). */
     ENCHANT,
 
     CRYSTALLIZE,
@@ -42,13 +41,13 @@ public enum ItemSource {
 
     MULTISELL,
 
-    TRADE,
+    EXCHANGE,
 
     PRIVATE_STORE,
 
     MAIL,
 
-    /** Loot handed out by the party rule; names the member when another member's kill or pickup gave it. */
+    /** Loot handed out by the party rule; names the member whose kill or pickup gave it, when another's. */
     PARTY_DISTRIBUTE,
 
     WAREHOUSE,

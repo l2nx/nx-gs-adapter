@@ -9,13 +9,13 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Dry run of {@link StartOfflineFishingCommand}: the host runs the start's checks in the start's order and stops before
- * the first side effect. An absent choice skips the checks that need it (the shot grade check needs the rod too).
- * Gson bypasses the constructor, so the handler re-validates.
+ * Dry run of {@link StartOfflineFishingCommand}: runs the start's checks in order and stops before the first side
+ * effect. An absent choice skips the checks that need it (the shot grade check needs the rod too). Gson bypasses
+ * the constructor, so the handler re-validates.
  */
 public final class CheckOfflineFishingCommand implements OwnerVerified, NxCommand<AppSessionCheckResult> {
 
-    private final int characterId;
+    private final long characterId;
     private final @Nullable Long durationMs;
     private final @Nullable Integer rodItemId;
     private final @Nullable Integer baitItemId;
@@ -25,7 +25,7 @@ public final class CheckOfflineFishingCommand implements OwnerVerified, NxComman
     private final CommandInitiator initiator;
 
     public CheckOfflineFishingCommand(
-            int characterId,
+            long characterId,
             @Nullable Long durationMs,
             @Nullable Integer rodItemId,
             @Nullable Integer baitItemId,
@@ -46,7 +46,7 @@ public final class CheckOfflineFishingCommand implements OwnerVerified, NxComman
         this.initiator = Objects.requireNonNull(initiator, "initiator");
     }
 
-    public int getCharacterId() {
+    public long getCharacterId() {
         return characterId;
     }
 
@@ -131,7 +131,7 @@ public final class CheckOfflineFishingCommand implements OwnerVerified, NxComman
     }
 
     public static final class Builder {
-        private int characterId;
+        private long characterId;
         private @Nullable Long durationMs;
         private @Nullable Integer rodItemId;
         private @Nullable Integer baitItemId;
@@ -140,7 +140,7 @@ public final class CheckOfflineFishingCommand implements OwnerVerified, NxComman
         private @Nullable Instant deadline;
         private @Nullable CommandInitiator initiator;
 
-        public Builder characterId(int characterId) {
+        public Builder characterId(long characterId) {
             this.characterId = characterId;
             return this;
         }

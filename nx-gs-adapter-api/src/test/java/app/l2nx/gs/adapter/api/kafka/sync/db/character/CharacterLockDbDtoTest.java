@@ -1,9 +1,12 @@
 package app.l2nx.gs.adapter.api.kafka.sync.db.character;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import app.l2nx.gs.adapter.api.domain.character.CharacterLockType;
+import java.util.Arrays;
 import nl.jqno.equalsverifier.EqualsVerifier;
 import org.junit.jupiter.api.Test;
 
@@ -12,20 +15,19 @@ class CharacterLockDbDtoTest {
     @Test
     void builder_shouldMapEachFieldToConstructorPosition() {
         CharacterLockDbDto lock = CharacterLockDbDto.builder()
-                .lockType(WellKnownCharacterLockTypes.IP)
+                .lockType(CharacterLockType.IP)
                 .lockValue("127.0.0.1")
                 .build();
 
-        assertEquals(WellKnownCharacterLockTypes.IP, lock.getLockType());
+        assertEquals(CharacterLockType.IP, lock.getLockType());
         assertEquals("127.0.0.1", lock.getLockValue());
         assertEquals(lock, lock.toBuilder().build());
     }
 
     @Test
     void lockValue_shouldBeNullable() {
-        CharacterLockDbDto lock = CharacterLockDbDto.builder()
-                .lockType(WellKnownCharacterLockTypes.HWID)
-                .build();
+        CharacterLockDbDto lock =
+                CharacterLockDbDto.builder().lockType(CharacterLockType.HWID).build();
 
         assertNull(lock.getLockValue());
     }
@@ -42,5 +44,12 @@ class CharacterLockDbDtoTest {
         EqualsVerifier.forClass(CharacterLockDbDto.class)
                 .withNonnullFields("lockType")
                 .verify();
+    }
+
+    @Test
+    void lockType_shouldBeTheClosedSet() {
+        assertArrayEquals(
+                new String[] {"IP", "HWID", "ITEM"},
+                Arrays.stream(CharacterLockType.values()).map(Enum::name).toArray(String[]::new));
     }
 }

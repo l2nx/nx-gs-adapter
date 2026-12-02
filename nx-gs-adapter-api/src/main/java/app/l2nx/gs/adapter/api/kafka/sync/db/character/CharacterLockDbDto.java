@@ -1,28 +1,27 @@
 package app.l2nx.gs.adapter.api.kafka.sync.db.character;
 
+import app.l2nx.gs.adapter.api.domain.character.CharacterLockType;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Wire DTO for one active character lock, carried in {@link CharacterDbDto#getLocks()}.
- * Only in-effect locks are emitted (value present, non-blank, not {@code "0"}).
+ * One element of {@link CharacterDbDto#getLocks()}. Only in-effect locks are emitted.
  */
 public final class CharacterLockDbDto {
 
-    private final String lockType;
+    private final CharacterLockType lockType;
     private final @Nullable String lockValue;
 
-    public CharacterLockDbDto(String lockType, @Nullable String lockValue) {
+    public CharacterLockDbDto(CharacterLockType lockType, @Nullable String lockValue) {
         this.lockType = Objects.requireNonNull(lockType, "lockType");
         this.lockValue = lockValue;
     }
 
-    /** A {@link WellKnownCharacterLockTypes} value (open string). */
-    public String getLockType() {
+    public CharacterLockType getLockType() {
         return lockType;
     }
 
-    /** Plaintext IP for {@code IP}, 64-hex HWID hash for {@code HWID}/{@code ITEM}; null when the host gives none. */
+    /** The bound datum of {@link #getLockType()}; null when the host gives none. */
     public @Nullable String getLockValue() {
         return lockValue;
     }
@@ -40,7 +39,7 @@ public final class CharacterLockDbDto {
         if (this == o) return true;
         if (!(o instanceof CharacterLockDbDto)) return false;
         CharacterLockDbDto that = (CharacterLockDbDto) o;
-        return lockType.equals(that.lockType) && Objects.equals(lockValue, that.lockValue);
+        return lockType == that.lockType && Objects.equals(lockValue, that.lockValue);
     }
 
     @Override
@@ -54,10 +53,10 @@ public final class CharacterLockDbDto {
     }
 
     public static final class Builder {
-        private @Nullable String lockType;
+        private @Nullable CharacterLockType lockType;
         private @Nullable String lockValue;
 
-        public Builder lockType(String lockType) {
+        public Builder lockType(CharacterLockType lockType) {
             this.lockType = lockType;
             return this;
         }

@@ -9,15 +9,15 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Answer of every {@code Check<Type>Command}: would the matching start, with the same inputs, start now. A refusal is
- * a successful check ({@code CommandResult.ok} with {@code allowed = false}), carrying what the refused start would carry
- * under the keys of {@link AppSessionRefusal}. Gson bypasses the constructor, so a consumer re-validates.
+ * a successful check ({@code allowed = false}) carrying the {@link AppSessionRefusal} keys the start would carry.
+ * Gson bypasses the constructor, so a consumer re-validates.
  */
 public final class AppSessionCheckResult {
 
     private final boolean allowed;
     private final @Nullable AppSessionRefusalReason reason;
     private final @Nullable AlreadyActiveScope scope;
-    private final @Nullable Integer blockedByCharacterId;
+    private final @Nullable Long blockedByCharacterId;
     private final @Nullable Instant retryAt;
     private final @Nullable Long effectiveDurationMs;
     private final @Nullable Integer requiredSlots;
@@ -30,7 +30,7 @@ public final class AppSessionCheckResult {
             boolean allowed,
             @Nullable AppSessionRefusalReason reason,
             @Nullable AlreadyActiveScope scope,
-            @Nullable Integer blockedByCharacterId,
+            @Nullable Long blockedByCharacterId,
             @Nullable Instant retryAt,
             @Nullable Long effectiveDurationMs,
             @Nullable Integer requiredSlots,
@@ -92,7 +92,7 @@ public final class AppSessionCheckResult {
 
     // A wrong diagnostic value must not turn a refusal into a failed check.
     private static boolean namesBlockingCharacter(
-            @Nullable AlreadyActiveScope scope, @Nullable Integer blockedByCharacterId) {
+            @Nullable AlreadyActiveScope scope, @Nullable Long blockedByCharacterId) {
         return scope != null
                 && scope != AlreadyActiveScope.CHARACTER
                 && blockedByCharacterId != null
@@ -124,16 +124,16 @@ public final class AppSessionCheckResult {
     }
 
     /**
-     * The character that holds the slot, as the start carries it under {@link AppSessionRefusal#BLOCKED_BY_CHARACTER_ID};
-     * {@code null} when the host does not know it. Staff diagnostics: a platform never shows it to players.
+     * The character that holds the slot, as in {@link AppSessionRefusal#BLOCKED_BY_CHARACTER_ID}; {@code null} when
+     * unknown. Staff diagnostics: a platform never shows it to players.
      */
-    public @Nullable Integer getBlockedByCharacterId() {
+    public @Nullable Long getBlockedByCharacterId() {
         return blockedByCharacterId;
     }
 
     /**
-     * Set for {@code RECENTLY_LOGGED_OUT} and {@code COOLDOWN}, and for {@code DAILY_LIMIT} when the host knows when the
-     * daily allowance resets: the instant the start would carry.
+     * Set for {@code RECENTLY_LOGGED_OUT} and {@code COOLDOWN}, and for {@code DAILY_LIMIT} when the host knows the
+     * reset time: the instant the start would carry.
      */
     public @Nullable Instant getRetryAt() {
         return retryAt;
@@ -163,8 +163,8 @@ public final class AppSessionCheckResult {
     }
 
     /**
-     * The usage row of the activity as of the answer, with everything that shifts its limit or steps for this character.
-     * Set on an allowed and on a refused check once the host has found the character.
+     * The activity's usage row as of the answer, with everything that shifts its limit or steps for this character.
+     * Set, allowed or refused, once the host has found the character.
      */
     public @Nullable ActivityUsage getUsage() {
         return usage;
@@ -242,7 +242,7 @@ public final class AppSessionCheckResult {
         private boolean allowed;
         private @Nullable AppSessionRefusalReason reason;
         private @Nullable AlreadyActiveScope scope;
-        private @Nullable Integer blockedByCharacterId;
+        private @Nullable Long blockedByCharacterId;
         private @Nullable Instant retryAt;
         private @Nullable Long effectiveDurationMs;
         private @Nullable Integer requiredSlots;
@@ -266,7 +266,7 @@ public final class AppSessionCheckResult {
             return this;
         }
 
-        public Builder blockedByCharacterId(@Nullable Integer blockedByCharacterId) {
+        public Builder blockedByCharacterId(@Nullable Long blockedByCharacterId) {
             this.blockedByCharacterId = blockedByCharacterId;
             return this;
         }

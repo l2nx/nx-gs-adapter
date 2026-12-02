@@ -22,7 +22,7 @@ class AppSessionStartRequestTest {
     private static AppSessionStartRequest.Builder valid() {
         return AppSessionStartRequest.builder()
                 .idempotencyKey(UUID.randomUUID())
-                .characterId(1)
+                .characterId(5_000_000_000L)
                 .activity(ActivityType.OFFLINE_FISHING)
                 .accountName("acc")
                 .spotPool("harbor")
@@ -86,7 +86,7 @@ class AppSessionStartRequestTest {
         @ParameterizedTest
         @EnumSource(
                 value = ActivityType.class,
-                names = {"OFFLINE_FISHING", "OFFLINE_PRIVATE_STORE"},
+                names = {"OFFLINE_FISHING", "OFFLINE_TRADE"},
                 mode = EnumSource.Mode.EXCLUDE)
         void build_shouldRejectAnActivityThatIsNoSessionType(ActivityType activity) {
             assertThrows(

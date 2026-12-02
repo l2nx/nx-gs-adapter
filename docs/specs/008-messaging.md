@@ -70,7 +70,7 @@ command-handler authors across `char` / `clan` / `mail` / `account` domains.
     - `final class PurchaseItem` — fields per R3.2.
     - `final class PurchaseService` — fields per R3.3.
     - `final class Payment` — fields per R3.4.
-    - `final class WellKnownServices` — string constants per R3.5.
+    - `enum PremiumService` — the canonical codes per R3.5, wire string `key()`, lenient `fromToken`.
 
   - **R3.1** `PremiumPurchaseEvent` field set:
     - `UUID eventId` — REQUIRED. **MUST be UUIDv7.** Wire timestamp is encoded
@@ -96,7 +96,7 @@ command-handler authors across `char` / `clan` / `mail` / `account` domains.
       Giant Codex Mastery: 20 Coin-of-Luck + 10M Adena) are first-class.
 
   - **R3.3** `PurchaseService` field set:
-    - `String code` — REQUIRED. Canonical service code; see `WellKnownServices`.
+    - `String code` — REQUIRED. Canonical service code; see `PremiumService`.
     - `@Nullable Map<String,String> params` — optional structured args
       (e.g. `rename`: `{"old": "X", "new": "Y"}`; `name_color_change`:
       `{"rgb": "0xFFCC00"}`).
@@ -107,13 +107,13 @@ command-handler authors across `char` / `clan` / `mail` / `account` domains.
       `57` for Adena). Platform maps id → human name via its own catalog.
     - `long qty` — REQUIRED.
 
-  - **R3.5** `WellKnownServices` constants (string-typed, open enum — hosts MAY use
+  - **R3.5** `PremiumService` codes (an open vocabulary enum, the wire string is `key()` — hosts MAY use
     additional non-standard codes, platform treats unknown codes as opaque):
     `noblesse`, `subclass`, `sex_change`, `name_change`, `name_color_change`,
     `title_color_change`, `hero_temporary`, `clan_lvl_up`, `clan_skill_buy`,
     `clan_rep_buy`, `clan_fame_buy`, `clan_create_penalty_remove`,
     `clan_join_penalty_remove`, `clan_invite_penalty_remove`, `ally_penalty_remove`,
-    `level_up`, `level_down`, `karma_recover`, `pk_recover`, `vitality_recover`,
+    `level_up`, `level_down`, `reputation_recover`, `pk_recover`, `vitality_recover`,
     `augmentation`, `olympiad_pts_buy`, `soul_cloak_transfer`. Catalog is curated
     from community-board listeners + multisell custom shop XMLs and is
     L2-canonical — covers L2J / Lucera / Essence forks without per-fork divergence.
@@ -483,7 +483,7 @@ health check — created once at init, reused.
 - `nx-gs-adapter-api/src/main/java/app/l2nx/gs/adapter/api/kafka/events/premium/`
   [planned] — Phase-1 family; `PremiumPurchaseEvent` (abstract base),
   `PremiumPurchaseEvent`, `PurchaseItem`, `PurchaseService`, `Payment`,
-  `WellKnownServices`
+  `PremiumService`
 - `nx-gs-adapter-api/src/main/java/app/l2nx/gs/adapter/api/kafka/commands/`
   [planned] — package placeholder; `NxCommand` marker interface + Javadoc-stub
 - `nx-gs-adapter-api/src/main/java/app/l2nx/gs/adapter/api/kafka/NxHeaders.java`
@@ -548,7 +548,7 @@ EventTypeBinding>` populated at adapter-core startup. Each binding carries
 extends PremiumPurchaseEvent` so Future subtypes (`PremiumRefundEvent`,
   `PremiumGiftReceivedEvent`) plug in without changing `NxEvents`.
 
-- **WellKnownServices** [planned] (implements R3.5) — string constants class,
+- **PremiumService** (implements R3.5) — open vocabulary enum (`key()`, `fromToken`),
   curated from the reference host's community-board listener catalog + multisell custom shops.
   Hosts MAY use additional non-canonical codes; platform treats unknown codes
   as opaque.
@@ -573,7 +573,7 @@ End-to-end publish (premium purchase from a community-board buy-noblesse click):
  .accountName(player.getAccountName())
  .services(Collections.singletonList(
   PurchaseService.builder()
-.code(WellKnownServices.NOBLESSE)
+.code(PremiumService.NOBLESSE.key())
 .payments(Collections.singletonList(
     Payment.builder().currencyItemId(4037).qty(50).build()))
 .build()))
@@ -808,8 +808,8 @@ Object payload)` would allow). Adding a family is a binary-compatible API
   `Message-Type` header. Examples: `PremiumRefundEvent`,
   `PremiumGiftReceivedEvent`, `PremiumSubscriptionExpiredEvent`.
 
-- **Add a new well-known service code** — append to `WellKnownServices`
-  constants. Non-breaking; platform treats unknown codes as opaque (passes
+- **Add a new well-known service code** — append a constant to the
+  `PremiumService` enum. Non-breaking; platform treats unknown codes as opaque (passes
   through to the platform's catalog mapper). Hosts using non-standard
   codes don't need a constant — code is an open string.
 

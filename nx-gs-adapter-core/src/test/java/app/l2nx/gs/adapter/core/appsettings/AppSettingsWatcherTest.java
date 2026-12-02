@@ -200,12 +200,12 @@ class AppSettingsWatcherTest {
             save("app.session.return-threshold-minutes=45\n");
             AppSettingsWatcher watcher = watcher();
             watcher.loadAtStart();
-            save("app.session.return-threshold-minutes=50\napp.session.private-store.enabled=true\n");
+            save("app.session.return-threshold-minutes=50\napp.session.trade.enabled=true\n");
 
             watcher.poll();
 
             AppRules expected = threshold(50).toBuilder()
-                    .appSession(s -> s.privateStore(p -> p.enabled(true)))
+                    .appSession(s -> s.trade(p -> p.enabled(true)))
                     .build();
             assertEquals(expected, holder.current());
             assertEquals(2, published.size());
@@ -395,7 +395,7 @@ class AppSettingsWatcherTest {
                     editorStillWriting[0] = false;
                     Files.write(
                             f,
-                            "\napp.session.private-store.enabled=true\n".getBytes(StandardCharsets.UTF_8),
+                            "\napp.session.trade.enabled=true\n".getBytes(StandardCharsets.UTF_8),
                             StandardOpenOption.APPEND);
                     Files.setLastModifiedTime(f, FileTime.fromMillis(modified.addAndGet(1_000L)));
                 }
@@ -411,7 +411,7 @@ class AppSettingsWatcherTest {
 
             assertEquals(
                     threshold(50).toBuilder()
-                            .appSession(s -> s.privateStore(p -> p.enabled(true)))
+                            .appSession(s -> s.trade(p -> p.enabled(true)))
                             .build(),
                     holder.current());
             assertEquals(2, published.size());

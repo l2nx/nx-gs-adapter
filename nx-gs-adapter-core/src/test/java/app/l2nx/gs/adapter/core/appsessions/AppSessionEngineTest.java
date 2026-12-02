@@ -150,14 +150,14 @@ class AppSessionEngineTest {
 
     static Set<LogoutReason> hostReasons() {
         return EnumSet.of(
-                LogoutReason.APP_OUT_OF_BAIT,
-                LogoutReason.APP_BAIT_LEVEL_MISMATCH,
-                LogoutReason.APP_NO_ROD,
-                LogoutReason.APP_DAILY_LIMIT,
-                LogoutReason.APP_INVENTORY_FULL,
-                LogoutReason.APP_OVERWEIGHT,
-                LogoutReason.APP_SOLD_OUT,
-                LogoutReason.APP_INTERRUPTED,
+                LogoutReason.OUT_OF_BAIT,
+                LogoutReason.BAIT_LEVEL_MISMATCH,
+                LogoutReason.NO_ROD,
+                LogoutReason.DAILY_LIMIT,
+                LogoutReason.INVENTORY_FULL,
+                LogoutReason.OVERWEIGHT,
+                LogoutReason.SOLD_OUT,
+                LogoutReason.INTERRUPTED,
                 LogoutReason.BANNED,
                 LogoutReason.KICKED);
     }
@@ -166,13 +166,12 @@ class AppSessionEngineTest {
         return EnumSet.of(
                 LogoutReason.LOGOUT,
                 LogoutReason.DISCONNECT,
-                LogoutReason.OFFLINE_PRIVATE_STORE,
-                LogoutReason.SOLD_OUT,
+                LogoutReason.OFFLINE,
                 LogoutReason.SERVER_STOP,
-                LogoutReason.APP_STOPPED,
-                LogoutReason.APP_STOPPED_BEFORE_RESTORE,
-                LogoutReason.APP_LOGIN,
-                LogoutReason.APP_RESTORE_FAILED);
+                LogoutReason.STOPPED,
+                LogoutReason.STOPPED_BEFORE_RESTORE,
+                LogoutReason.CLIENT_LOGIN,
+                LogoutReason.RESTORE_FAILED);
     }
 
     static Stream<Arguments> refusedPlacements() {
@@ -209,7 +208,7 @@ class AppSessionEngineTest {
                 return engine.findLastStartedByMasterAccount(MASTER, activity);
             }
         },
-        BY_CHARACTER(ActivityType.OFFLINE_PRIVATE_STORE, null, CHAR_ID, null) {
+        BY_CHARACTER(ActivityType.OFFLINE_TRADE, null, CHAR_ID, null) {
             @Override
             CompletableFuture<Optional<OfflineSession>> from(AppSessionEngine engine) {
                 return engine.findLastStartedByCharacter(CHAR_ID, activity);
@@ -287,7 +286,7 @@ class AppSessionEngineTest {
 
             assertEquals(Status.EXISTING, actual.getStatus());
             assertEquals(first.getId(), actual.getSession().getId());
-            assertEquals(LogoutReason.APP_STOPPED, actual.getSession().getEndReason());
+            assertEquals(LogoutReason.STOPPED, actual.getSession().getEndReason());
             assertEquals(1, store.rows.size());
         }
 
@@ -533,11 +532,11 @@ class AppSessionEngineTest {
             time.advance(1);
 
             OfflineSession stored = store.row(session.getId());
-            assertEquals(LogoutReason.APP_TIME_UP, stored.getEndReason());
+            assertEquals(LogoutReason.TIME_UP, stored.getEndReason());
             assertEquals(30 * MINUTE, stored.getActiveMs());
             CharacterPresenceEvent end = events.last();
             assertFalse(end.isOnline());
-            assertEquals(LogoutReason.APP_TIME_UP, end.getLogoutReason());
+            assertEquals(LogoutReason.TIME_UP, end.getLogoutReason());
             assertAppFields(session, end);
         }
 
@@ -557,7 +556,7 @@ class AppSessionEngineTest {
 
             hostReady();
 
-            assertEquals(LogoutReason.APP_TIME_UP, store.row(row.getId()).getEndReason());
+            assertEquals(LogoutReason.TIME_UP, store.row(row.getId()).getEndReason());
             assertFalse(host.called("place:"));
         }
     }
@@ -647,7 +646,7 @@ class AppSessionEngineTest {
             OfflineSession noMaster = openRow(4, 4, 0L);
             OfflineSession otherActivity = openRow(5, 6, 0L).toBuilder()
                     .masterAccountId(MASTER)
-                    .activity(ActivityType.OFFLINE_PRIVATE_STORE)
+                    .activity(ActivityType.OFFLINE_TRADE)
                     .build();
             bootWith(pending, otherMaster, noMaster, otherActivity);
             OfflineSession running = started(request().build());
@@ -707,7 +706,7 @@ class AppSessionEngineTest {
 
             assertEquals(1, actual.size());
             assertEquals(session.getId(), actual.get(0).getId());
-            assertEquals(LogoutReason.APP_STOPPED, actual.get(0).getEndReason());
+            assertEquals(LogoutReason.STOPPED, actual.get(0).getEndReason());
         }
 
         @ParameterizedTest(name = "{0}")
@@ -733,7 +732,7 @@ class AppSessionEngineTest {
                     .startedAt(time.now().minus(3, ChronoUnit.HOURS))
                     .build();
             OfflineSession otherActivity = openRow(4, 9, 0L).toBuilder()
-                    .activity(ActivityType.OFFLINE_PRIVATE_STORE)
+                    .activity(ActivityType.OFFLINE_TRADE)
                     .build();
             bootWith(later, earlier, otherActivity);
             OfflineSession running = started(request().build());
@@ -756,7 +755,7 @@ class AppSessionEngineTest {
     @Nested
     class FindLastStartedByCharacter {
 
-        private final ActivityType privateStore = ActivityType.OFFLINE_PRIVATE_STORE;
+        private final ActivityType trade = ActivityType.OFFLINE_TRADE;
 
         private OfflineSession row(int characterId, ActivityType activity, Instant startedAt) {
             return openRow(characterId, characterId, 0L).toBuilder()
@@ -765,21 +764,21 @@ class AppSessionEngineTest {
                     .plannedMs(null)
                     .startedAt(startedAt)
                     .endedAt(startedAt.plus(1, ChronoUnit.MINUTES))
-                    .endReason(LogoutReason.APP_STOPPED)
+                    .endReason(LogoutReason.STOPPED)
                     .build();
         }
 
         @Test
         void findLastStarted_shouldReturnTheCharactersLatestRealStart_skippingOtherCharactersAndActivities() {
             Instant now = time.now();
-            OfflineSession expected = row(CHAR_ID, privateStore, now.minus(10, ChronoUnit.MINUTES));
-            store.seed(row(CHAR_ID, privateStore, now.minus(2, ChronoUnit.HOURS)));
+            OfflineSession expected = row(CHAR_ID, trade, now.minus(10, ChronoUnit.MINUTES));
+            store.seed(row(CHAR_ID, trade, now.minus(2, ChronoUnit.HOURS)));
             store.seed(expected);
             store.seed(row(CHAR_ID, ActivityType.OFFLINE_FISHING, now));
-            store.seed(row(CHAR_ID + 1, privateStore, now));
+            store.seed(row(CHAR_ID + 1, trade, now));
 
             Optional<OfflineSession> actual =
-                    engine.findLastStartedByCharacter(CHAR_ID, privateStore).join();
+                    engine.findLastStartedByCharacter(CHAR_ID, trade).join();
 
             assertEquals(expected.getId(), actual.get().getId());
         }
@@ -794,7 +793,7 @@ class AppSessionEngineTest {
                     .masterAccountId(MASTER)
                     .startedAt(startedAt);
             if (endedAt != null) {
-                b.endedAt(endedAt).endReason(LogoutReason.APP_STOPPED);
+                b.endedAt(endedAt).endReason(LogoutReason.STOPPED);
             }
             return b.build();
         }
@@ -807,7 +806,7 @@ class AppSessionEngineTest {
             store.seed(older);
             store.seed(latestClosed);
             store.seed(row(3, now, null).toBuilder()
-                    .activity(ActivityType.OFFLINE_PRIVATE_STORE)
+                    .activity(ActivityType.OFFLINE_TRADE)
                     .build());
 
             Optional<OfflineSession> actual = engine.findLastStartedByMasterAccount(
@@ -828,7 +827,7 @@ class AppSessionEngineTest {
                     .plannedMs(read.plannedMs)
                     .startedAt(startedAt)
                     .endedAt(startedAt.plus(1, ChronoUnit.MINUTES))
-                    .endReason(LogoutReason.APP_STOPPED)
+                    .endReason(LogoutReason.STOPPED)
                     .build();
             store.seed(earlier);
             List<Optional<OfflineSession>> seenDuringPlacement = new ArrayList<Optional<OfflineSession>>();
@@ -1020,7 +1019,7 @@ class AppSessionEngineTest {
                     engine.stop(CHAR_ID, ActivityType.OFFLINE_FISHING).join();
 
             assertTrue(actual.isPresent());
-            assertEquals(LogoutReason.APP_STOPPED, actual.get().getEndReason());
+            assertEquals(LogoutReason.STOPPED, actual.get().getEndReason());
             assertEquals(5 * MINUTE, actual.get().getActiveMs());
             assertEquals(
                     Arrays.asList(
@@ -1031,19 +1030,19 @@ class AppSessionEngineTest {
                             "takeResult:" + session.getId()),
                     host.calls);
             OfflineSession stored = store.row(session.getId());
-            assertEquals(LogoutReason.APP_STOPPED, stored.getEndReason());
+            assertEquals(LogoutReason.STOPPED, stored.getEndReason());
             assertEquals(time.now().truncatedTo(ChronoUnit.SECONDS), stored.getEndedAt());
             assertFalse(engine.findActive(CHAR_ID).isPresent());
             CharacterPresenceEvent end = events.last();
             assertFalse(end.isOnline());
-            assertEquals(LogoutReason.APP_STOPPED, end.getLogoutReason());
+            assertEquals(LogoutReason.STOPPED, end.getLogoutReason());
             assertAppFields(session, end);
         }
 
         @Test
         void stop_shouldFindNothing_whenSessionIsOfAnotherActivity() {
             started(request()
-                    .activity(ActivityType.OFFLINE_PRIVATE_STORE)
+                    .activity(ActivityType.OFFLINE_TRADE)
                     .plannedMs(null)
                     .build());
 
@@ -1069,14 +1068,13 @@ class AppSessionEngineTest {
                     engine.stop(CHAR_ID, ActivityType.OFFLINE_FISHING).join();
             hostReady();
 
-            assertEquals(LogoutReason.APP_STOPPED_BEFORE_RESTORE, actual.get().getEndReason());
+            assertEquals(LogoutReason.STOPPED_BEFORE_RESTORE, actual.get().getEndReason());
             assertEquals(Arrays.asList("remove:" + row.getId() + ":false", "takeResult:" + row.getId()), host.calls);
             assertEquals(
-                    LogoutReason.APP_STOPPED_BEFORE_RESTORE,
-                    store.row(row.getId()).getEndReason());
+                    LogoutReason.STOPPED_BEFORE_RESTORE, store.row(row.getId()).getEndReason());
             CharacterPresenceEvent end = events.single();
             assertFalse(end.isOnline());
-            assertEquals(LogoutReason.APP_STOPPED_BEFORE_RESTORE, end.getLogoutReason());
+            assertEquals(LogoutReason.STOPPED_BEFORE_RESTORE, end.getLogoutReason());
             assertAppFields(row, end);
         }
     }
@@ -1091,11 +1089,11 @@ class AppSessionEngineTest {
             ClientLoginOutcome actual = engine.onClientLogin(CHAR_ID);
 
             assertEquals(ClientLoginOutcome.Status.CLOSED, actual.getStatus());
-            assertEquals(LogoutReason.APP_LOGIN, actual.getSession().getEndReason());
+            assertEquals(LogoutReason.CLIENT_LOGIN, actual.getSession().getEndReason());
             assertTrue(host.called("stopAction:" + session.getId()));
             assertTrue(host.called("remove:" + session.getId()));
-            assertEquals(LogoutReason.APP_LOGIN, store.row(session.getId()).getEndReason());
-            assertEquals(LogoutReason.APP_LOGIN, events.last().getLogoutReason());
+            assertEquals(LogoutReason.CLIENT_LOGIN, store.row(session.getId()).getEndReason());
+            assertEquals(LogoutReason.CLIENT_LOGIN, events.last().getLogoutReason());
         }
 
         @Test
@@ -1106,7 +1104,7 @@ class AppSessionEngineTest {
             ClientLoginOutcome actual = engine.onClientLogin(CHAR_ID);
             hostReady();
 
-            assertEquals(LogoutReason.APP_LOGIN, actual.getSession().getEndReason());
+            assertEquals(LogoutReason.CLIENT_LOGIN, actual.getSession().getEndReason());
             assertFalse(host.called("place:"));
             assertFalse(host.called("stopAction:"));
             assertEquals(Arrays.asList("remove:" + row.getId() + ":true", "takeResult:" + row.getId()), host.calls);
@@ -1138,7 +1136,8 @@ class AppSessionEngineTest {
                 io.submit(() -> {}).get();
 
                 assertEquals(ClientLoginOutcome.Status.PENDING, actual.getStatus());
-                assertEquals(LogoutReason.APP_LOGIN, store.row(session.getId()).getEndReason());
+                assertEquals(
+                        LogoutReason.CLIENT_LOGIN, store.row(session.getId()).getEndReason());
             } finally {
                 host.removeGate = null;
                 io.shutdownNow();
@@ -1152,7 +1151,7 @@ class AppSessionEngineTest {
 
             engine.closeAfterLateLogin(CHAR_ID);
 
-            assertEquals(LogoutReason.APP_LOGIN, store.row(row.getId()).getEndReason());
+            assertEquals(LogoutReason.CLIENT_LOGIN, store.row(row.getId()).getEndReason());
         }
     }
 
@@ -1175,18 +1174,18 @@ class AppSessionEngineTest {
         void onActionEnded_shouldCloseWithAppTimeUp_whenRowHasNoPlan() {
             OfflineSession session = started(request().plannedMs(null).build());
 
-            engine.onActionEnded(session.getId(), LogoutReason.APP_TIME_UP);
+            engine.onActionEnded(session.getId(), LogoutReason.TIME_UP);
 
-            assertEquals(LogoutReason.APP_TIME_UP, store.row(session.getId()).getEndReason());
+            assertEquals(LogoutReason.TIME_UP, store.row(session.getId()).getEndReason());
             assertTrue(host.called("stopAction:" + session.getId()));
-            assertEquals(LogoutReason.APP_TIME_UP, events.last().getLogoutReason());
+            assertEquals(LogoutReason.TIME_UP, events.last().getLogoutReason());
         }
 
         @Test
         void onActionEnded_shouldBeIgnored_whenHostSendsAppTimeUpForPlannedRow() {
             OfflineSession session = started(request().build());
 
-            engine.onActionEnded(session.getId(), LogoutReason.APP_TIME_UP);
+            engine.onActionEnded(session.getId(), LogoutReason.TIME_UP);
 
             assertTrue(store.row(session.getId()).isOpen());
         }
@@ -1205,7 +1204,7 @@ class AppSessionEngineTest {
         void onActionEnded_shouldBeTestedForEveryLogoutReason() {
             List<LogoutReason> actual = new ArrayList<LogoutReason>(hostReasons());
             actual.addAll(engineReasons());
-            actual.add(LogoutReason.APP_TIME_UP);
+            actual.add(LogoutReason.TIME_UP);
 
             assertEquals(LogoutReason.values().length, actual.size());
             assertEquals(EnumSet.allOf(LogoutReason.class), EnumSet.copyOf(actual));
@@ -1408,7 +1407,7 @@ class AppSessionEngineTest {
             time.advance(AppSessionEngine.RESTORE_ATTEMPTS
                     * rules.appSession().restore().batchPauseMillis());
 
-            assertEquals(LogoutReason.APP_RESTORE_FAILED, store.row(row.getId()).getEndReason());
+            assertEquals(LogoutReason.RESTORE_FAILED, store.row(row.getId()).getEndReason());
             int places = 0;
             for (String call : host.calls) {
                 places += call.startsWith("place:") ? 1 : 0;
@@ -1424,13 +1423,13 @@ class AppSessionEngineTest {
 
             hostReady();
 
-            assertEquals(LogoutReason.APP_RESTORE_FAILED, store.row(row.getId()).getEndReason());
+            assertEquals(LogoutReason.RESTORE_FAILED, store.row(row.getId()).getEndReason());
             assertFalse(host.called("startAction:"));
             assertFalse(host.called("stopAction:"));
             assertEquals(Arrays.asList(Boolean.FALSE), host.returnFlags);
             CharacterPresenceEvent end = events.single();
             assertFalse(end.isOnline());
-            assertEquals(LogoutReason.APP_RESTORE_FAILED, end.getLogoutReason());
+            assertEquals(LogoutReason.RESTORE_FAILED, end.getLogoutReason());
         }
 
         @Test
@@ -1441,7 +1440,7 @@ class AppSessionEngineTest {
 
             hostReady();
 
-            assertEquals(LogoutReason.APP_RESTORE_FAILED, store.row(row.getId()).getEndReason());
+            assertEquals(LogoutReason.RESTORE_FAILED, store.row(row.getId()).getEndReason());
             assertTrue(host.called("remove:" + row.getId() + ":true"));
         }
 
@@ -1508,7 +1507,7 @@ class AppSessionEngineTest {
         private OfflineSession closed(OfflineSession row, Instant endedAt) {
             return row.toBuilder()
                     .endedAt(endedAt)
-                    .endReason(LogoutReason.APP_STOPPED)
+                    .endReason(LogoutReason.STOPPED)
                     .build();
         }
     }
@@ -1528,7 +1527,7 @@ class AppSessionEngineTest {
             assertTrue(events.events.isEmpty());
             unbound.bindEvents(events);
 
-            assertEquals(LogoutReason.APP_LOGIN, events.single().getLogoutReason());
+            assertEquals(LogoutReason.CLIENT_LOGIN, events.single().getLogoutReason());
         }
     }
 
@@ -1546,9 +1545,8 @@ class AppSessionEngineTest {
 
             assertEquals(Status.CHARACTER_BUSY, actual.getStatus());
             assertEquals(first.getId(), actual.getSession().getId());
-            assertEquals(LogoutReason.APP_STOPPED, actual.getSession().getEndReason());
-            assertEquals(
-                    LogoutReason.APP_STOPPED, engine.findActive(CHAR_ID).get().getEndReason());
+            assertEquals(LogoutReason.STOPPED, actual.getSession().getEndReason());
+            assertEquals(LogoutReason.STOPPED, engine.findActive(CHAR_ID).get().getEndReason());
             assertEquals(1, store.rows.size());
         }
 
@@ -1576,7 +1574,7 @@ class AppSessionEngineTest {
             assertTrue(store.row(first.getId()).isOpen(), "the first retry fails as well");
             time.advance(AppSessionEngine.FLUSH_INTERVAL_MS);
 
-            assertEquals(LogoutReason.APP_STOPPED, store.row(first.getId()).getEndReason());
+            assertEquals(LogoutReason.STOPPED, store.row(first.getId()).getEndReason());
             assertEquals(0, engine.pendingWriteCount());
             assertFalse(engine.findActive(CHAR_ID).isPresent());
             assertEquals(
@@ -1610,7 +1608,7 @@ class AppSessionEngineTest {
 
             hostReady();
 
-            assertEquals(LogoutReason.APP_LOGIN, store.row(first.getId()).getEndReason());
+            assertEquals(LogoutReason.CLIENT_LOGIN, store.row(first.getId()).getEndReason());
             assertFalse(host.called("place:" + first.getId()));
         }
 
@@ -1622,7 +1620,7 @@ class AppSessionEngineTest {
 
             engine.shutdown();
 
-            assertEquals(LogoutReason.APP_STOPPED, store.row(first.getId()).getEndReason());
+            assertEquals(LogoutReason.STOPPED, store.row(first.getId()).getEndReason());
         }
     }
 
@@ -1679,7 +1677,7 @@ class AppSessionEngineTest {
             Instant endedAt = store.row(session.getId()).getEndedAt();
             for (CharacterPresenceEvent end : actual) {
                 assertEquals(actual.get(0), end);
-                assertEquals(LogoutReason.APP_STOPPED, end.getLogoutReason());
+                assertEquals(LogoutReason.STOPPED, end.getLogoutReason());
                 assertEquals(endedAt, UUIDv7.extractCreatedAt(end.getEventId()));
                 assertAppFields(session, end);
             }
@@ -1717,7 +1715,7 @@ class AppSessionEngineTest {
             Instant endedAt = time.now().minus(5, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS);
             OfflineSession closed = openRow(CHAR_ID, 5, 0L).toBuilder()
                     .endedAt(endedAt)
-                    .endReason(LogoutReason.APP_TIME_UP)
+                    .endReason(LogoutReason.TIME_UP)
                     .build();
             bootWith(closed);
 
@@ -1725,7 +1723,7 @@ class AppSessionEngineTest {
 
             CharacterPresenceEvent actual = events.single();
             assertFalse(actual.isOnline());
-            assertEquals(LogoutReason.APP_TIME_UP, actual.getLogoutReason());
+            assertEquals(LogoutReason.TIME_UP, actual.getLogoutReason());
             assertEquals(endedAt, UUIDv7.extractCreatedAt(actual.getEventId()));
             assertAppFields(closed, actual);
             assertNotNull(store.endPublishedAt(closed.getId()));
@@ -1737,7 +1735,7 @@ class AppSessionEngineTest {
             OfflineSession session = started(request().build());
             store.failCloses = 1;
             engine.stop(CHAR_ID, ActivityType.OFFLINE_FISHING).join();
-            assertSame(LogoutReason.APP_STOPPED, events.last().getLogoutReason());
+            assertSame(LogoutReason.STOPPED, events.last().getLogoutReason());
             assertTrue(store.row(session.getId()).isOpen());
             assertNull(store.endPublishedAt(session.getId()), "an acknowledgement does not mark an open row");
 
@@ -1887,7 +1885,7 @@ class AppSessionEngineTest {
         private OfflineSession closedRow(int characterId, int spotId, Instant endedAt) {
             return openRow(characterId, spotId, 0L).toBuilder()
                     .endedAt(endedAt)
-                    .endReason(LogoutReason.APP_TIME_UP)
+                    .endReason(LogoutReason.TIME_UP)
                     .build();
         }
 
@@ -2077,11 +2075,11 @@ class AppSessionEngineTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(
                 value = LogoutReason.class,
-                names = {"APP_STOPPED_BEFORE_RESTORE", "APP_TIME_UP"})
+                names = {"STOPPED_BEFORE_RESTORE", "TIME_UP"})
         void close_shouldCarryTheStoredBlock_whenTheSessionEndedBeforeThePlacement(LogoutReason reason) {
             SessionResult dropped = SessionResult.builder().overflow(9L).build();
             host.sessionResult = s -> dropped;
-            boolean timeUp = reason == LogoutReason.APP_TIME_UP;
+            boolean timeUp = reason == LogoutReason.TIME_UP;
             OfflineSession row = openRow(CHAR_ID, 5, timeUp ? 60L * MINUTE : MINUTE);
             store.results.put(row.getId(), json(block));
 
@@ -2105,7 +2103,7 @@ class AppSessionEngineTest {
 
             restartWith(row);
 
-            assertEquals(LogoutReason.APP_TIME_UP, store.row(row.getId()).getEndReason());
+            assertEquals(LogoutReason.TIME_UP, store.row(row.getId()).getEndReason());
             assertTrue(host.called("takeResult:"));
             assertNull(events.last().getResult());
         }
@@ -2129,7 +2127,7 @@ class AppSessionEngineTest {
 
             restartWith(row);
 
-            assertEquals(LogoutReason.APP_RESTORE_FAILED, store.row(row.getId()).getEndReason());
+            assertEquals(LogoutReason.RESTORE_FAILED, store.row(row.getId()).getEndReason());
             assertTrue(host.called("takeResult:"));
             assertNull(events.last().getResult());
         }
@@ -2142,7 +2140,7 @@ class AppSessionEngineTest {
 
             restartWith(row);
 
-            assertEquals(LogoutReason.APP_RESTORE_FAILED, store.row(row.getId()).getEndReason());
+            assertEquals(LogoutReason.RESTORE_FAILED, store.row(row.getId()).getEndReason());
             assertEquals(block, events.last().getResult());
             assertEquals(json(block), store.results.get(row.getId()));
         }
@@ -2170,7 +2168,7 @@ class AppSessionEngineTest {
 
             restartWith(row);
 
-            assertEquals(LogoutReason.APP_RESTORE_FAILED, store.row(row.getId()).getEndReason());
+            assertEquals(LogoutReason.RESTORE_FAILED, store.row(row.getId()).getEndReason());
             assertEquals(answered, events.last().getResult());
             assertEquals(json(answered), store.results.get(row.getId()));
         }

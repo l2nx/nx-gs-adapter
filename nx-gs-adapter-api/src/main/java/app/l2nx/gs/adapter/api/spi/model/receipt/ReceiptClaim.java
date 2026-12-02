@@ -9,8 +9,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ReceiptClaim {
 
-    private final @Nullable Integer buyerCharacterId;
-    private final @Nullable Integer sellerCharacterId;
+    private final @Nullable Long buyerCharacterId;
+    private final @Nullable Long sellerCharacterId;
     private final @Nullable Integer mailId;
     private final @Nullable String claimJson;
 
@@ -25,7 +25,7 @@ public final class ReceiptClaim {
         return new Builder();
     }
 
-    public static ReceiptClaim purchase(int buyerCharacterId, int sellerCharacterId, int mailId) {
+    public static ReceiptClaim purchase(long buyerCharacterId, long sellerCharacterId, int mailId) {
         return builder()
                 .buyerCharacterId(buyerCharacterId)
                 .sellerCharacterId(sellerCharacterId)
@@ -39,11 +39,11 @@ public final class ReceiptClaim {
                 .build();
     }
 
-    public @Nullable Integer getBuyerCharacterId() {
+    public @Nullable Long getBuyerCharacterId() {
         return buyerCharacterId;
     }
 
-    public @Nullable Integer getSellerCharacterId() {
+    public @Nullable Long getSellerCharacterId() {
         return sellerCharacterId;
     }
 
@@ -81,19 +81,19 @@ public final class ReceiptClaim {
     }
 
     public static final class Builder {
-        private @Nullable Integer buyerCharacterId;
-        private @Nullable Integer sellerCharacterId;
+        private @Nullable Long buyerCharacterId;
+        private @Nullable Long sellerCharacterId;
         private @Nullable Integer mailId;
         private @Nullable String claimJson;
 
         private Builder() {}
 
-        public Builder buyerCharacterId(@Nullable Integer buyerCharacterId) {
+        public Builder buyerCharacterId(@Nullable Long buyerCharacterId) {
             this.buyerCharacterId = buyerCharacterId;
             return this;
         }
 
-        public Builder sellerCharacterId(@Nullable Integer sellerCharacterId) {
+        public Builder sellerCharacterId(@Nullable Long sellerCharacterId) {
             this.sellerCharacterId = sellerCharacterId;
             return this;
         }

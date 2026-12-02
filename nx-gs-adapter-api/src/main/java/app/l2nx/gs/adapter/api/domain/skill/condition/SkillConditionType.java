@@ -42,7 +42,7 @@ public enum SkillConditionType {
     CASTER_IS_TRANSFORMED,
 
     // CASTER - alignment, social, clan
-    /** Negative alignment (karma above zero). */
+    /** Negative reputation (karma above zero on HighFive). */
     CASTER_IS_CHAOTIC,
     /** PK kills; params: min?, max?. */
     CASTER_PK_COUNT,
@@ -164,7 +164,7 @@ public enum SkillConditionType {
     TARGET_RACE,
     /** Target player's class; params: characterClasses. */
     TARGET_CLASS,
-    /** Target player has karma. */
+    /** Target player has negative reputation (karma on HighFive). */
     TARGET_IS_CHAOTIC,
     /** Target PK count; params: min?, max?. */
     TARGET_PK_COUNT,

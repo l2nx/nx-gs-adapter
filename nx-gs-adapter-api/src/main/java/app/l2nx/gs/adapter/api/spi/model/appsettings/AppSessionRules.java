@@ -18,7 +18,7 @@ public final class AppSessionRules {
     private final int returnThresholdMinutes;
     private final PhantomRules phantom;
     private final FishingSessionRules fishing;
-    private final PrivateStoreSessionRules privateStore;
+    private final TradeSessionRules trade;
     private final RestoreRules restore;
     private final ShutdownRules shutdown;
     private final HistoryRules history;
@@ -32,7 +32,7 @@ public final class AppSessionRules {
         this.returnThresholdMinutes = b.returnThresholdMinutes;
         this.phantom = b.phantom.build();
         this.fishing = b.fishing.build();
-        this.privateStore = b.privateStore.build();
+        this.trade = b.trade.build();
         this.restore = b.restore.build();
         this.shutdown = b.shutdown.build();
         this.history = b.history.build();
@@ -64,8 +64,8 @@ public final class AppSessionRules {
         return fishing;
     }
 
-    public PrivateStoreSessionRules privateStore() {
-        return privateStore;
+    public TradeSessionRules trade() {
+        return trade;
     }
 
     public RestoreRules restore() {
@@ -84,7 +84,7 @@ public final class AppSessionRules {
         Builder b = new Builder(
                 phantom.toBuilder(),
                 fishing.toBuilder(),
-                privateStore.toBuilder(),
+                trade.toBuilder(),
                 restore.toBuilder(),
                 shutdown.toBuilder(),
                 history.toBuilder());
@@ -103,7 +103,7 @@ public final class AppSessionRules {
                 && returnThresholdMinutes == that.returnThresholdMinutes
                 && phantom.equals(that.phantom)
                 && fishing.equals(that.fishing)
-                && privateStore.equals(that.privateStore)
+                && trade.equals(that.trade)
                 && restore.equals(that.restore)
                 && shutdown.equals(that.shutdown)
                 && history.equals(that.history);
@@ -117,7 +117,7 @@ public final class AppSessionRules {
                 returnThresholdMinutes,
                 phantom,
                 fishing,
-                privateStore,
+                trade,
                 restore,
                 shutdown,
                 history);
@@ -130,7 +130,7 @@ public final class AppSessionRules {
                 + ", returnThresholdMinutes=" + returnThresholdMinutes
                 + ", phantom=" + phantom
                 + ", fishing=" + fishing
-                + ", privateStore=" + privateStore
+                + ", trade=" + trade
                 + ", restore=" + restore
                 + ", shutdown=" + shutdown
                 + ", history=" + history + "]";
@@ -142,7 +142,7 @@ public final class AppSessionRules {
         private int returnThresholdMinutes = 30;
         private final PhantomRules.Builder phantom;
         private final FishingSessionRules.Builder fishing;
-        private final PrivateStoreSessionRules.Builder privateStore;
+        private final TradeSessionRules.Builder trade;
         private final RestoreRules.Builder restore;
         private final ShutdownRules.Builder shutdown;
         private final HistoryRules.Builder history;
@@ -151,7 +151,7 @@ public final class AppSessionRules {
             this(
                     new PhantomRules.Builder(),
                     new FishingSessionRules.Builder(),
-                    new PrivateStoreSessionRules.Builder(),
+                    new TradeSessionRules.Builder(),
                     new RestoreRules.Builder(),
                     new ShutdownRules.Builder(),
                     new HistoryRules.Builder());
@@ -160,13 +160,13 @@ public final class AppSessionRules {
         private Builder(
                 PhantomRules.Builder phantom,
                 FishingSessionRules.Builder fishing,
-                PrivateStoreSessionRules.Builder privateStore,
+                TradeSessionRules.Builder trade,
                 RestoreRules.Builder restore,
                 ShutdownRules.Builder shutdown,
                 HistoryRules.Builder history) {
             this.phantom = phantom;
             this.fishing = fishing;
-            this.privateStore = privateStore;
+            this.trade = trade;
             this.restore = restore;
             this.shutdown = shutdown;
             this.history = history;
@@ -197,8 +197,8 @@ public final class AppSessionRules {
             return this;
         }
 
-        public Builder privateStore(Consumer<PrivateStoreSessionRules.Builder> change) {
-            change.accept(privateStore);
+        public Builder trade(Consumer<TradeSessionRules.Builder> change) {
+            change.accept(trade);
             return this;
         }
 

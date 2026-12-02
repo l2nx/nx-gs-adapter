@@ -8,28 +8,24 @@ import java.util.*;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One event per session start ({@code online=true}) or end, emitted from the standard packet path of a client session
- * or by the app-session engine. Cheat/custom clients bypassing it are covered by the CDC and runtime channels, the
- * other two sources reconciled into {@code gs_characters.online} with timestamp-based last-writer-wins; {@code eventId}
- * is a UUIDv7 so {@code occurredAt} is extracted from its prefix. {@code characterId} is also the partition key.
+ * One event per session start ({@code online=true}) or end. {@code eventId} is a UUIDv7, so {@code occurredAt} is
+ * extracted from its prefix; {@code characterId} is the partition key.
  *
- * <p>{@code source} is required. With {@link SessionSource#APP}, {@code activity} is required, {@code sessionId} is
- * the app session id, {@code ip} is that of the app request and {@code hwid} is the character's snapshot. With
- * {@link SessionSource#CLIENT} {@code activity} is absent, or {@code OFFLINE_PRIVATE_STORE} on a native offline store
- * session.</p>
+ * <p>{@code source} is required. {@link SessionSource#APP}: {@code activity} is required ({@code OFFLINE_FISHING} or
+ * {@code OFFLINE_TRADE}), {@code sessionId} is the app session id, {@code ip} is that of the app request, {@code hwid}
+ * is the character's snapshot. {@link SessionSource#CLIENT}: {@code activity} is absent, or the offline activity
+ * ({@code OFFLINE_TRADE}, {@code OFFLINE_AUTO_HUNT}) of the native offline session. {@link SessionSource#HEADLESS}:
+ * {@code activity} is absent.</p>
  *
  * <p>{@code resumed} is {@code true} only on an {@code online=true} APP event that restores a session after a host
- * restart.</p>
+ * restart. {@code logoutReason} is required on every {@code online=false} event and forbidden on {@code online=true}.</p>
  *
- * <p>{@code logoutReason} is required on every {@code online=false} event and forbidden on {@code online=true}.</p>
+ * <p>{@code result} is allowed only on {@code online=false}: what the session changed, {@code null} when the host has
+ * none. A close of a character not placed in this JVM carries the block the last graceful stop stored.</p>
  *
- * <p>{@code result} is allowed only on {@code online=false}, on client and app sessions alike: what the session
- * changed, {@code null} when the host has none. A close of a character not placed in this JVM carries the block the last
- * graceful stop stored.</p>
- *
- * <p>{@code sessionId}: a start and its matching end carry the SAME id, fresh per session; {@code null} on builds that
- * do not emit it, in which case the platform leaves the session's end time unset. {@code hwid} only on cores with HWID
- * tracking. {@code metadata}: open map, {@code null} when absent; consumers ignore unknown keys.</p>
+ * <p>{@code sessionId}: a start and its matching end carry the SAME id; {@code null} on builds that do not emit it, and
+ * the platform then leaves the session's end time unset. {@code hwid} only on cores with HWID tracking.
+ * {@code metadata}: open map, {@code null} when absent; consumers ignore unknown keys.</p>
  *
  * <p>Gson and Jackson may bypass the constructor, so a consumer re-checks what it depends on.</p>
  */
@@ -65,12 +61,21 @@ public final class CharacterPresenceEvent {
             @Nullable SessionResult result) {
         this.eventId = Objects.requireNonNull(eventId, "CharacterPresenceEvent.eventId is required");
         this.source = Objects.requireNonNull(source, "CharacterPresenceEvent.source is required");
-        if (source == SessionSource.APP && activity == null) {
-            throw new IllegalArgumentException("CharacterPresenceEvent.activity is required when source is APP");
-        }
-        if (source == SessionSource.CLIENT && activity != null && activity != ActivityType.OFFLINE_PRIVATE_STORE) {
+        if (source == SessionSource.APP
+                && activity != ActivityType.OFFLINE_FISHING
+                && activity != ActivityType.OFFLINE_TRADE) {
             throw new IllegalArgumentException(
-                    "CharacterPresenceEvent.activity with source CLIENT is only OFFLINE_PRIVATE_STORE");
+                    "CharacterPresenceEvent.activity with source APP is required: OFFLINE_FISHING or OFFLINE_TRADE");
+        }
+        if (source == SessionSource.CLIENT
+                && activity != null
+                && activity != ActivityType.OFFLINE_TRADE
+                && activity != ActivityType.OFFLINE_AUTO_HUNT) {
+            throw new IllegalArgumentException(
+                    "CharacterPresenceEvent.activity with source CLIENT is only OFFLINE_TRADE or OFFLINE_AUTO_HUNT");
+        }
+        if (source == SessionSource.HEADLESS && activity != null) {
+            throw new IllegalArgumentException("CharacterPresenceEvent.activity is not allowed with source HEADLESS");
         }
         if (resumed && !(online && source == SessionSource.APP)) {
             throw new IllegalArgumentException(

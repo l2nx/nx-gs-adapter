@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassKind;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import java.util.stream.Stream;
 import nl.jqno.equalsverifier.EqualsVerifier;
 import org.junit.jupiter.api.Test;
@@ -18,14 +20,14 @@ class CharacterClassDbDtoTest {
     @Test
     void builder_shouldMapEachFieldToConstructorPosition() {
         CharacterClassDbDto entry = CharacterClassDbDto.builder()
-                .classId(CharacterClass.CARDINAL)
+                .classId(new CharacterClassRef(CharacterClass.CARDINAL, CharacterClassTier.THIRD))
                 .kind(CharacterClassKind.SUB)
                 .level(82)
                 .exp(123_456L)
                 .sp(789L)
                 .build();
 
-        assertEquals(CharacterClass.CARDINAL, entry.getClassId());
+        assertEquals(new CharacterClassRef(CharacterClass.CARDINAL, CharacterClassTier.THIRD), entry.getClassId());
         assertEquals(CharacterClassKind.SUB, entry.getKind());
         assertEquals(Integer.valueOf(82), entry.getLevel());
         assertEquals(Long.valueOf(123_456L), entry.getExp());
@@ -36,7 +38,7 @@ class CharacterClassDbDtoTest {
     @Test
     void levelExpSp_shouldBeNullable_whenTenantOmitsTheColumns() {
         CharacterClassDbDto entry = CharacterClassDbDto.builder()
-                .classId(CharacterClass.CARDINAL)
+                .classId(new CharacterClassRef(CharacterClass.CARDINAL, CharacterClassTier.THIRD))
                 .kind(CharacterClassKind.MAIN)
                 .build();
 
@@ -48,7 +50,10 @@ class CharacterClassDbDtoTest {
     private static Stream<Arguments> withoutRequiredField() {
         return Stream.of(
                 Arguments.of("classId", CharacterClassDbDto.builder().kind(CharacterClassKind.MAIN)),
-                Arguments.of("kind", CharacterClassDbDto.builder().classId(CharacterClass.CARDINAL)));
+                Arguments.of(
+                        "kind",
+                        CharacterClassDbDto.builder()
+                                .classId(new CharacterClassRef(CharacterClass.CARDINAL, CharacterClassTier.THIRD))));
     }
 
     @ParameterizedTest(name = "{0}")

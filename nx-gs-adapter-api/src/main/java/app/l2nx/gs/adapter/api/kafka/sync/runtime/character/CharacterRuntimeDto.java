@@ -1,7 +1,8 @@
 package app.l2nx.gs.adapter.api.kafka.sync.runtime.character;
 
-import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model.CharacterEffect;
+import app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model.Intention;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -29,8 +30,8 @@ public final class CharacterRuntimeDto {
     private final @Nullable Integer y;
     private final @Nullable Integer z;
     private final @Nullable Boolean online;
-    private final @Nullable String aiStatus;
-    private final @Nullable CharacterClass classId;
+    private final @Nullable Intention intention;
+    private final @Nullable CharacterClassRef classId;
     private final @Nullable Integer level;
     private final @Nullable Long exp;
     private final @Nullable Long sp;
@@ -62,8 +63,8 @@ public final class CharacterRuntimeDto {
             @Nullable Integer y,
             @Nullable Integer z,
             @Nullable Boolean online,
-            @Nullable String aiStatus,
-            @Nullable CharacterClass classId,
+            @Nullable Intention intention,
+            @Nullable CharacterClassRef classId,
             @Nullable Integer level,
             @Nullable Long exp,
             @Nullable Long sp,
@@ -89,7 +90,7 @@ public final class CharacterRuntimeDto {
         this.y = y;
         this.z = z;
         this.online = online;
-        this.aiStatus = aiStatus;
+        this.intention = intention;
         this.classId = classId;
         this.level = level;
         this.exp = exp;
@@ -129,7 +130,7 @@ public final class CharacterRuntimeDto {
                 || x != null
                 || y != null
                 || z != null
-                || aiStatus != null
+                || intention != null
                 || classId != null
                 || level != null
                 || exp != null
@@ -169,6 +170,7 @@ public final class CharacterRuntimeDto {
         return maxCp;
     }
 
+    /** Vitality, the same mechanic as Sayha's Grace on Essence. */
     public @Nullable Integer getCurVit() {
         return curVit;
     }
@@ -193,15 +195,16 @@ public final class CharacterRuntimeDto {
         return online;
     }
 
-    public @Nullable String getAiStatus() {
-        return aiStatus;
+    /** {@code null} when the host does not report it. */
+    public @Nullable Intention getIntention() {
+        return intention;
     }
 
     /**
      * Class that {@link #getLevel()}, {@link #getExp()} and {@link #getSp()} describe, not necessarily the main class;
-     * {@code exp} is an absolute total. Null when the source ID is outside {@link CharacterClass}.
+     * {@code exp} is an absolute total. Null when the host cannot map the source class id.
      */
-    public @Nullable CharacterClass getClassId() {
+    public @Nullable CharacterClassRef getClassId() {
         return classId;
     }
 
@@ -283,7 +286,7 @@ public final class CharacterRuntimeDto {
                 .y(y)
                 .z(z)
                 .online(online)
-                .aiStatus(aiStatus)
+                .intention(intention)
                 .classId(classId)
                 .level(level)
                 .exp(exp)
@@ -321,8 +324,8 @@ public final class CharacterRuntimeDto {
                 && Objects.equals(y, that.y)
                 && Objects.equals(z, that.z)
                 && Objects.equals(online, that.online)
-                && Objects.equals(aiStatus, that.aiStatus)
-                && classId == that.classId
+                && intention == that.intention
+                && Objects.equals(classId, that.classId)
                 && Objects.equals(level, that.level)
                 && Objects.equals(exp, that.exp)
                 && Objects.equals(sp, that.sp)
@@ -353,7 +356,7 @@ public final class CharacterRuntimeDto {
                 y,
                 z,
                 online,
-                aiStatus,
+                intention,
                 classId,
                 level,
                 exp,
@@ -378,7 +381,7 @@ public final class CharacterRuntimeDto {
                 + ", curVit=" + curVit + ", maxVit=" + maxVit
                 + ", x=" + x + ", y=" + y + ", z=" + z
                 + ", online=" + online
-                + ", aiStatus=" + aiStatus
+                + ", intention=" + intention
                 + ", classId=" + classId
                 + ", level=" + level
                 + ", exp=" + exp
@@ -406,8 +409,8 @@ public final class CharacterRuntimeDto {
         private @Nullable Integer y;
         private @Nullable Integer z;
         private @Nullable Boolean online;
-        private @Nullable String aiStatus;
-        private @Nullable CharacterClass classId;
+        private @Nullable Intention intention;
+        private @Nullable CharacterClassRef classId;
         private @Nullable Integer level;
         private @Nullable Long exp;
         private @Nullable Long sp;
@@ -486,8 +489,8 @@ public final class CharacterRuntimeDto {
             return this;
         }
 
-        public Builder aiStatus(@Nullable String aiStatus) {
-            this.aiStatus = aiStatus;
+        public Builder intention(@Nullable Intention intention) {
+            this.intention = intention;
             return this;
         }
 
@@ -496,7 +499,7 @@ public final class CharacterRuntimeDto {
             return this;
         }
 
-        public Builder classId(@Nullable CharacterClass classId) {
+        public Builder classId(@Nullable CharacterClassRef classId) {
             this.classId = classId;
             return this;
         }
@@ -571,7 +574,7 @@ public final class CharacterRuntimeDto {
                     y,
                     z,
                     online,
-                    aiStatus,
+                    intention,
                     classId,
                     level,
                     exp,

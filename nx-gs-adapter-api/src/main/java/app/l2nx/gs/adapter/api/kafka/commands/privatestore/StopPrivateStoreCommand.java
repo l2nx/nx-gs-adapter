@@ -13,20 +13,20 @@ import org.jspecify.annotations.Nullable;
  */
 public final class StopPrivateStoreCommand implements OwnerVerified, NxCommand<StopPrivateStoreResult> {
 
-    private final int characterId;
+    private final long characterId;
     private final boolean ownerVerified;
     private final @Nullable Instant deadline;
     private final CommandInitiator initiator;
 
     public StopPrivateStoreCommand(
-            int characterId, boolean ownerVerified, @Nullable Instant deadline, CommandInitiator initiator) {
+            long characterId, boolean ownerVerified, @Nullable Instant deadline, CommandInitiator initiator) {
         this.characterId = characterId;
         this.ownerVerified = ownerVerified;
         this.deadline = deadline;
         this.initiator = Objects.requireNonNull(initiator, "initiator");
     }
 
-    public int getCharacterId() {
+    public long getCharacterId() {
         return characterId;
     }
 
@@ -80,12 +80,12 @@ public final class StopPrivateStoreCommand implements OwnerVerified, NxCommand<S
     }
 
     public static final class Builder {
-        private int characterId;
+        private long characterId;
         private boolean ownerVerified;
         private @Nullable Instant deadline;
         private CommandInitiator initiator;
 
-        public Builder characterId(int characterId) {
+        public Builder characterId(long characterId) {
             this.characterId = characterId;
             return this;
         }

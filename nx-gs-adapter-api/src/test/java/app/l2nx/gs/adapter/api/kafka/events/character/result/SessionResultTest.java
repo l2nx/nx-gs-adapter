@@ -49,7 +49,7 @@ class SessionResultTest {
                         .enchantLevel(4)
                         .attributes(Collections.singletonMap(Attribute.FIRE, 120))
                         .build())
-                .source(ItemSource.TRADE)
+                .source(ItemSource.EXCHANGE)
                 .delta(1L)
                 .sourceCharacterId(268470002L)
                 .sourceRefId("01973b1f-6d02-7b8e-a4c1-77e0d2f4a903");
@@ -288,7 +288,7 @@ class SessionResultTest {
         assertEquals("90817", item.toBuilder().sourceRefId("90817").build().getSourceRefId());
         SessionResultUnique unique = actual.getUniques().get(0);
         assertEquals(1073812L, unique.getItem().getItemId());
-        assertEquals(ItemSource.TRADE, unique.getSource());
+        assertEquals(ItemSource.EXCHANGE, unique.getSource());
         assertEquals(1L, unique.getDelta());
         assertEquals(268470002L, unique.getSourceCharacterId());
         assertEquals("01973b1f-6d02-7b8e-a4c1-77e0d2f4a903", unique.getSourceRefId());

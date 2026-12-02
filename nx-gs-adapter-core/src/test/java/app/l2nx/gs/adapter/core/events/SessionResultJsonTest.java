@@ -28,7 +28,6 @@ public class SessionResultJsonTest {
 
     private static final UUID SESSION = UUID.fromString("01973a10-5e21-7c44-8f02-3b9d4e6a2c55");
 
-    /** A block whose text is just over {@link SessionResult#MAX_JSON_BYTES}. */
     public static SessionResult overBudget() {
         return ofProcessChars(SessionResult.MAX_JSON_BYTES);
     }
@@ -104,7 +103,7 @@ public class SessionResultJsonTest {
                                     .itemTemplateId(6579L)
                                     .attributes(Collections.singletonMap(Attribute.FIRE, 120))
                                     .build())
-                            .source(ItemSource.TRADE)
+                            .source(ItemSource.EXCHANGE)
                             .delta(1L)
                             .build()))
                     .build();

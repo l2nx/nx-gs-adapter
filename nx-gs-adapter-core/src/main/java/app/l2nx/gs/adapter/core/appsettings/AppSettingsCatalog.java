@@ -7,11 +7,11 @@ import app.l2nx.gs.adapter.api.spi.model.appsettings.AppSessionRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.FishingSessionRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.HistoryRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.PhantomRules;
-import app.l2nx.gs.adapter.api.spi.model.appsettings.PrivateStoreSessionRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.RestoreRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.ReviveTownMode;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.ShutdownRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.SpotOrder;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.TradeSessionRules;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -30,8 +30,8 @@ final class AppSettingsCatalog {
     static final String RETURN_THRESHOLD_MINUTES = "app.session.return-threshold-minutes";
     static final String PHANTOM_TITLE_TEXT = "app.session.phantom.title.text";
     static final String PHANTOM_TITLE_COLOR = "app.session.phantom.title.color";
-    static final String PRIVATE_STORE_ENABLED = "app.session.private-store.enabled";
-    static final String PRIVATE_STORE_START_COOLDOWN_MINUTES = "app.session.private-store.start-cooldown-minutes";
+    static final String TRADE_ENABLED = "app.session.trade.enabled";
+    static final String TRADE_START_COOLDOWN_MINUTES = "app.session.trade.start-cooldown-minutes";
     static final String FISHING_ENABLED = "app.session.fishing.enabled";
     static final String FISHING_START_COOLDOWN_MINUTES = "app.session.fishing.start-cooldown-minutes";
     static final String FISHING_MIN_DURATION_MINUTES = "app.session.fishing.min-duration-minutes";
@@ -153,15 +153,15 @@ final class AppSettingsCatalog {
                 (raw, b) -> b.appSession(s -> s.phantom(p -> p.titleColorRgb(rgb(raw)))));
         put(
                 keys,
-                PRIVATE_STORE_ENABLED,
-                r -> String.valueOf(r.appSession().privateStore().enabled()),
-                (raw, b) -> b.appSession(s -> s.privateStore(p -> p.enabled(bool(raw)))));
+                TRADE_ENABLED,
+                r -> String.valueOf(r.appSession().trade().enabled()),
+                (raw, b) -> b.appSession(s -> s.trade(p -> p.enabled(bool(raw)))));
         put(
                 keys,
-                PRIVATE_STORE_START_COOLDOWN_MINUTES,
-                r -> String.valueOf(r.appSession().privateStore().startCooldownMinutes()),
-                (raw, b) -> b.appSession(s -> s.privateStore(
-                        p -> p.startCooldownMinutes(intIn(raw, PrivateStoreSessionRules.START_COOLDOWN_MINUTES)))));
+                TRADE_START_COOLDOWN_MINUTES,
+                r -> String.valueOf(r.appSession().trade().startCooldownMinutes()),
+                (raw, b) -> b.appSession(s ->
+                        s.trade(p -> p.startCooldownMinutes(intIn(raw, TradeSessionRules.START_COOLDOWN_MINUTES)))));
         put(
                 keys,
                 FISHING_ENABLED,

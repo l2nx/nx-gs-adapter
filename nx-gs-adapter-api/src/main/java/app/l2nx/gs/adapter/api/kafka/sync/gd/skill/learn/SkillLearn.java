@@ -1,7 +1,7 @@
 package app.l2nx.gs.adapter.api.kafka.sync.gd.skill.learn;
 
 import app.l2nx.gs.adapter.api.domain.character.CharacterRace;
-import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.domain.clan.SocialClass;
 import app.l2nx.gs.adapter.api.domain.skill.SkillTreeKind;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.skill.Skill;
@@ -12,16 +12,15 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One skill-tree entry that teaches a {@link Skill}, inverted from the host's skill trees of every kind.
- * {@code treeKindRaw} and {@code skillLevel} are non-null. Clan trees carry clan requirements and costs instead of
- * character ones.
+ * One skill-tree entry that teaches a {@link Skill}, inverted from the host's skill trees of every kind. Clan trees
+ * carry clan requirements and costs instead of character ones.
  */
 public final class SkillLearn {
 
     private final @Nullable SkillTreeKind treeKind;
     private final String treeKindRaw;
     private final @Nullable String treeName;
-    private final @Nullable CharacterClass clazz;
+    private final @Nullable CharacterClassRef clazz;
     private final int skillLevel;
     private final @Nullable Integer requiredLevel;
     private final @Nullable Integer requiredClanLevel;
@@ -47,7 +46,7 @@ public final class SkillLearn {
             @Nullable SkillTreeKind treeKind,
             String treeKindRaw,
             @Nullable String treeName,
-            @Nullable CharacterClass clazz,
+            @Nullable CharacterClassRef clazz,
             int skillLevel,
             @Nullable Integer requiredLevel,
             @Nullable Integer requiredClanLevel,
@@ -115,8 +114,8 @@ public final class SkillLearn {
         return treeName;
     }
 
-    /** {@code null} when the tree is not class-keyed (common, clan, hero, ...). */
-    public @Nullable CharacterClass getClazz() {
+    /** The class node the tree belongs to; {@code null} when the tree is not class-keyed (common, clan, hero, ...). */
+    public @Nullable CharacterClassRef getClazz() {
         return clazz;
     }
 
@@ -312,7 +311,7 @@ public final class SkillLearn {
         private @Nullable SkillTreeKind treeKind;
         private String treeKindRaw;
         private @Nullable String treeName;
-        private @Nullable CharacterClass clazz;
+        private @Nullable CharacterClassRef clazz;
         private int skillLevel;
         private @Nullable Integer requiredLevel;
         private @Nullable Integer requiredClanLevel;
@@ -349,7 +348,7 @@ public final class SkillLearn {
             return this;
         }
 
-        public Builder clazz(@Nullable CharacterClass clazz) {
+        public Builder clazz(@Nullable CharacterClassRef clazz) {
             this.clazz = clazz;
             return this;
         }

@@ -1,5 +1,7 @@
 package app.l2nx.gs.gd.sync;
 
+import app.l2nx.gs.adapter.api.domain.character.CharacterRace;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.kafka.commands.CommandResult;
 import app.l2nx.gs.adapter.api.kafka.commands.gd.GdResyncCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.gd.GdResyncResult;
@@ -157,7 +159,7 @@ public final class GameDataSyncModule implements AdapterModule {
                 ClassTemplateProvider.class,
                 ClassTemplateProvider::entityName,
                 ClassTemplateProvider::snapshot,
-                t -> t.getClazz() == null ? -1L : t.getClazz().ordinal()));
+                GameDataSyncModule::classTemplatePk));
         list.add(new EntityDescriptor<InstanceTemplateProvider, InstanceTemplate>(
                 InstanceTemplateProvider.class,
                 InstanceTemplateProvider::entityName,
@@ -190,6 +192,18 @@ public final class GameDataSyncModule implements AdapterModule {
                 p -> p.snapshot().map(Collections::singletonList).orElse(Collections.<GearScoreRuleset>emptyList()),
                 t -> 0L));
         return Collections.unmodifiableList(list);
+    }
+
+    /** One value per node (token, tier, race): the token alone repeats across tiers and races. */
+    static long classTemplatePk(ClassTemplate t) {
+        CharacterClassRef clazz = t.getClazz();
+        if (clazz == null) {
+            return -1L;
+        }
+        CharacterRace race = t.getRace();
+        return clazz.getClazz().ordinal() * 10_000L
+                + clazz.getTier().ordinal() * 100L
+                + (race == null ? 0 : race.ordinal() + 1);
     }
 
     @Override

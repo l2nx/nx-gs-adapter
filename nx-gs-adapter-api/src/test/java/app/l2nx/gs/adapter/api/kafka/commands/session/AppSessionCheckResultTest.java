@@ -49,7 +49,7 @@ class AppSessionCheckResultTest {
                 .build();
     }
 
-    private static AppSessionCheckResult.Builder blocked(AlreadyActiveScope scope, int blockedByCharacterId) {
+    private static AppSessionCheckResult.Builder blocked(AlreadyActiveScope scope, long blockedByCharacterId) {
         return AppSessionCheckResult.builder()
                 .reason(AppSessionRefusalReason.ALREADY_ACTIVE)
                 .scope(scope)
@@ -79,7 +79,7 @@ class AppSessionCheckResultTest {
                                 .build()),
                 Arguments.of(
                         "already active with the blocking character",
-                        blocked(AlreadyActiveScope.HWID, 268_500_001).build()),
+                        blocked(AlreadyActiveScope.HWID, 5_000_000_001L).build()),
                 Arguments.of(
                         "cooldown",
                         AppSessionCheckResult.builder()
@@ -194,17 +194,17 @@ class AppSessionCheckResultTest {
 
     static Stream<Arguments> invalidBlockingCharacters() {
         return Stream.of(
-                Arguments.of("CHARACTER scope", blocked(AlreadyActiveScope.CHARACTER, 268_500_001)),
+                Arguments.of("CHARACTER scope", blocked(AlreadyActiveScope.CHARACTER, 5_000_000_001L)),
                 Arguments.of("zero", blocked(AlreadyActiveScope.ACCOUNT, 0)),
                 Arguments.of("negative", blocked(AlreadyActiveScope.ACCOUNT, -1)),
                 Arguments.of(
                         "another reason",
                         AppSessionCheckResult.builder()
                                 .reason(AppSessionRefusalReason.DEAD)
-                                .blockedByCharacterId(268_500_001)),
+                                .blockedByCharacterId(5_000_000_001L)),
                 Arguments.of(
                         "allowed check",
-                        AppSessionCheckResult.builder().allowed(true).blockedByCharacterId(268_500_001)));
+                        AppSessionCheckResult.builder().allowed(true).blockedByCharacterId(5_000_000_001L)));
     }
 
     @Nested
@@ -228,7 +228,7 @@ class AppSessionCheckResultTest {
                     .retryAt(RETRY_AT)
                     .build();
             AppSessionCheckResult blocked =
-                    blocked(AlreadyActiveScope.HWID, 268_500_001).build();
+                    blocked(AlreadyActiveScope.HWID, 5_000_000_001L).build();
             AppSessionCheckResult inventoryFull = AppSessionCheckResult.builder()
                     .reason(AppSessionRefusalReason.INVENTORY_FULL)
                     .requiredSlots(2)
@@ -245,7 +245,7 @@ class AppSessionCheckResultTest {
             assertEquals(AppSessionRefusalReason.COOLDOWN, cooldown.getReason());
             assertEquals(RETRY_AT, cooldown.getRetryAt());
             assertEquals(AlreadyActiveScope.HWID, blocked.getScope());
-            assertEquals(268_500_001, blocked.getBlockedByCharacterId());
+            assertEquals(5_000_000_001L, blocked.getBlockedByCharacterId());
             assertEquals(2, inventoryFull.getRequiredSlots());
             assertEquals(1, inventoryFull.getFreeSlots());
             assertEquals(usage(), inventoryFull.getUsage());
@@ -282,14 +282,14 @@ class AppSessionCheckResultTest {
         @Test
         void gson_shouldWriteTheBlockingCharacterUnderTheRefusalKey() {
             AppSessionCheckResult result =
-                    blocked(AlreadyActiveScope.HWID, 268_500_001).build();
+                    blocked(AlreadyActiveScope.HWID, 5_000_000_001L).build();
 
             assertEquals(
-                    268_500_001,
+                    5_000_000_001L,
                     GSON.toJsonTree(result)
                             .getAsJsonObject()
                             .get(AppSessionRefusal.BLOCKED_BY_CHARACTER_ID)
-                            .getAsInt());
+                            .getAsLong());
         }
 
         @ParameterizedTest(name = "{0}")

@@ -17,7 +17,7 @@ public final class OfflineSession {
 
     private final UUID id;
     private final UUID idempotencyKey;
-    private final int characterId;
+    private final long characterId;
     private final ActivityType activity;
     private final String accountName;
     private final @Nullable UUID masterAccountId;
@@ -41,7 +41,7 @@ public final class OfflineSession {
     public OfflineSession(
             UUID id,
             UUID idempotencyKey,
-            int characterId,
+            long characterId,
             ActivityType activity,
             String accountName,
             @Nullable UUID masterAccountId,
@@ -97,7 +97,7 @@ public final class OfflineSession {
         return idempotencyKey;
     }
 
-    public int getCharacterId() {
+    public long getCharacterId() {
         return characterId;
     }
 
@@ -186,9 +186,9 @@ public final class OfflineSession {
     }
 
     /**
-     * The running block as the last graceful stop stored it, for the host to seed its recorder with. Set only on the
-     * views a restore hands to {@link OfflineSessionHost#placeInWorld} and {@link OfflineSessionHost#startAction}; empty
-     * when the stop had nothing to carry, {@code null} elsewhere and when no block survived.
+     * The running block the last graceful stop stored, for the host to seed its recorder with, so the end carries the
+     * whole session. Set only on views a restore hands to {@link OfflineSessionHost#placeInWorld} and
+     * {@link OfflineSessionHost#startAction} (empty: nothing to carry); {@code null} elsewhere or when no block survived.
      */
     public @Nullable SessionResult getCarriedResult() {
         return carriedResult;
@@ -306,7 +306,7 @@ public final class OfflineSession {
     public static final class Builder {
         private @Nullable UUID id;
         private @Nullable UUID idempotencyKey;
-        private int characterId;
+        private long characterId;
         private @Nullable ActivityType activity;
         private @Nullable String accountName;
         private @Nullable UUID masterAccountId;
@@ -337,7 +337,7 @@ public final class OfflineSession {
             return this;
         }
 
-        public Builder characterId(int characterId) {
+        public Builder characterId(long characterId) {
             this.characterId = characterId;
             return this;
         }

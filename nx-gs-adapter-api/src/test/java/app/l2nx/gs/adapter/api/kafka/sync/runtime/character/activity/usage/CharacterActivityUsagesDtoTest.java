@@ -83,10 +83,10 @@ class CharacterActivityUsagesDtoTest {
                         () -> new CharacterActivityUsagesDto(
                                 7,
                                 Arrays.asList(
-                                        usage(ActivityType.AUTOFARMING)
+                                        usage(ActivityType.AUTO_HUNT)
                                                 .subtype("a")
                                                 .build(),
-                                        usage(ActivityType.AUTOFARMING)
+                                        usage(ActivityType.AUTO_HUNT)
                                                 .subtype("b")
                                                 .build()))));
     }
@@ -109,7 +109,7 @@ class CharacterActivityUsagesDtoTest {
         @ParameterizedTest(name = "[{0}]")
         @ValueSource(strings = {"", " ", "\t"})
         void build_shouldNormalizeBlankOptionalStringsToNull(String blank) {
-            ActivityUsage actual = usage(ActivityType.AUTOFARMING)
+            ActivityUsage actual = usage(ActivityType.AUTO_HUNT)
                     .key(blank)
                     .subtype(blank)
                     .resetSchedule(blank)
@@ -145,7 +145,7 @@ class CharacterActivityUsagesDtoTest {
         void constructor_shouldFreezeAndCopyUsages() {
             List<ActivityUsage> source = new ArrayList<ActivityUsage>(Collections.singletonList(fishing()));
 
-            CharacterActivityUsagesDto dto = new CharacterActivityUsagesDto(7, source);
+            CharacterActivityUsagesDto dto = new CharacterActivityUsagesDto(5_000_000_007L, source);
             source.clear();
 
             assertEquals(1, dto.getUsages().size());
@@ -155,17 +155,23 @@ class CharacterActivityUsagesDtoTest {
 
         @Test
         void getUsages_shouldBeEmpty_whenNull() {
-            assertTrue(new CharacterActivityUsagesDto(7, null).getUsages().isEmpty());
+            assertTrue(new CharacterActivityUsagesDto(5_000_000_007L, null)
+                    .getUsages()
+                    .isEmpty());
         }
 
         @Test
         void constructor_shouldAccept_whenSameTypeHasDifferentKeys() {
             List<ActivityUsage> rows = Arrays.asList(
-                    usage(ActivityType.AUTOFARMING).build(),
-                    usage(ActivityType.AUTOFARMING).key("12").build(),
-                    usage(ActivityType.AUTOFARMING).key("13").build());
+                    usage(ActivityType.AUTO_HUNT).build(),
+                    usage(ActivityType.AUTO_HUNT).key("12").build(),
+                    usage(ActivityType.AUTO_HUNT).key("13").build());
 
-            assertEquals(3, new CharacterActivityUsagesDto(7, rows).getUsages().size());
+            assertEquals(
+                    3,
+                    new CharacterActivityUsagesDto(5_000_000_007L, rows)
+                            .getUsages()
+                            .size());
         }
 
         @Test
@@ -180,7 +186,7 @@ class CharacterActivityUsagesDtoTest {
         @Test
         void gson_shouldWriteEnumsAsConstantNames_andRoundtrip() {
             CharacterActivityUsagesDto original = new CharacterActivityUsagesDto(
-                    7,
+                    5_000_000_007L,
                     Arrays.asList(
                             fishing().toBuilder().key("k").subtype("s").build(),
                             usage(ActivityType.OFFLINE_FISHING).activeSince(NOW).build()));
@@ -196,8 +202,9 @@ class CharacterActivityUsagesDtoTest {
             CharacterActivityUsagesDto actual = GSON.fromJson(json, CharacterActivityUsagesDto.class);
             assertEquals(original, actual);
             assertEquals(original, original.toBuilder().build());
-            assertNotEquals(original, original.toBuilder().characterId(8).build());
-            assertEquals(7, actual.getCharacterId());
+            assertNotEquals(
+                    original, original.toBuilder().characterId(5_000_000_008L).build());
+            assertEquals(5_000_000_007L, actual.getCharacterId());
             ActivityUsage usage = actual.getUsages().get(0).toBuilder().build();
             assertEquals(original.getUsages().get(0), usage);
             assertEquals(ActivityType.FISHING, usage.getType());

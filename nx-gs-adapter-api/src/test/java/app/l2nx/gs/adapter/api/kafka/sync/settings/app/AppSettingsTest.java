@@ -46,7 +46,7 @@ class AppSettingsTest {
                 .returnThresholdMinutes(30)
                 .restartWindowMinutes(15)
                 .fishing(fishing().build())
-                .privateStore(new PrivateStoreSessionSettings(true, 5));
+                .trade(new TradeSessionSettings(true, 5));
     }
 
     private static AppSettings.Builder valid() {
@@ -91,17 +91,17 @@ class AppSettingsTest {
                         IllegalArgumentException.class,
                         () -> fishing().minDurationMs(10L).maxDurationMs(9L).build()),
                 invalid(
-                        "negative privateStore startCooldownMinutes",
+                        "negative trade startCooldownMinutes",
                         IllegalArgumentException.class,
-                        () -> new PrivateStoreSessionSettings(true, -1)),
+                        () -> new TradeSessionSettings(true, -1)),
                 invalid(
                         "null appSession.fishing",
                         NullPointerException.class,
                         () -> appSession().fishing(null).build()),
                 invalid(
-                        "null appSession.privateStore",
+                        "null appSession.trade",
                         NullPointerException.class,
-                        () -> appSession().privateStore(null).build()),
+                        () -> appSession().trade(null).build()),
                 invalid("null character.revive", NullPointerException.class, () -> new CharacterSettings(null, null)),
                 invalid(
                         "null appSession",
@@ -133,7 +133,7 @@ class AppSettingsTest {
                 "{\"appSession\":{\"recentlyLeftGameMinutes\":2,\"returnThresholdMinutes\":30,"
                         + "\"restartWindowMinutes\":15,\"fishing\":{\"enabled\":true,\"startCooldownMinutes\":15,"
                         + "\"minDurationMs\":1800000,\"maxDurationMs\":86400000},"
-                        + "\"privateStore\":{\"enabled\":true,\"startCooldownMinutes\":5}},"
+                        + "\"trade\":{\"enabled\":true,\"startCooldownMinutes\":5}},"
                         + "\"character\":{\"revive\":{\"enabled\":true},\"classChange\":{\"enabled\":false}},"
                         + "\"chat\":{\"enabled\":true,\"onlineSendChannels\":[\"WHISPER\",\"PARTY\",\"CLAN\","
                         + "\"ALLIANCE\"],\"offlineSendChannels\":[\"WHISPER\",\"CLAN\"]},"
@@ -228,7 +228,7 @@ class AppSettingsTest {
                 AppSettings.class,
                 AppSessionSettings.class,
                 FishingSessionSettings.class,
-                PrivateStoreSessionSettings.class,
+                TradeSessionSettings.class,
                 CharacterSettings.class,
                 ReviveSettings.class,
                 ClassChangeSettings.class,

@@ -15,7 +15,7 @@ public abstract class StartPrivateStoreSellingCommand extends StartPrivateStoreC
     private final @Nullable Integer sellerFeePercent;
 
     StartPrivateStoreSellingCommand(
-            int characterId,
+            long characterId,
             @Nullable String title,
             List<SellLine> lines,
             @Nullable Integer sellerFeePercent,

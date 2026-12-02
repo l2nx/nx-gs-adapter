@@ -57,8 +57,8 @@ class AppSettingsFileTest {
                     + "app.session.recently-left-game-minutes=5\n"
                     + "app.session.restart-window-minutes=20\n"
                     + "app.session.return-threshold-minutes=45\n"
-                    + "app.session.private-store.enabled=true\n"
-                    + "app.session.private-store.start-cooldown-minutes=0\n"
+                    + "app.session.trade.enabled=true\n"
+                    + "app.session.trade.start-cooldown-minutes=0\n"
                     + "app.session.fishing.enabled=true\n"
                     + "app.session.fishing.start-cooldown-minutes=10\n"
                     + "app.session.fishing.min-duration-minutes=60\n"
@@ -83,7 +83,7 @@ class AppSettingsFileTest {
                             .restartWindowMinutes(20)
                             .returnThresholdMinutes(45)
                             .phantom(p -> p.titleText("Gone fishing").titleColorRgb(0x00FF00))
-                            .privateStore(p -> p.enabled(true).startCooldownMinutes(0))
+                            .trade(p -> p.enabled(true).startCooldownMinutes(0))
                             .fishing(f -> f.enabled(true)
                                     .startCooldownMinutes(10)
                                     .minDurationMinutes(60)
@@ -191,11 +191,10 @@ class AppSettingsFileTest {
                             + " 0..60: 61",
                     "app.session.restart-window-minutes|-1|app.session.restart-window-minutes: out of range 0..120: -1",
                     "app.session.return-threshold-minutes|x|app.session.return-threshold-minutes: not an integer: 'x'",
-                    "app.session.private-store.enabled|TRUE|app.session.private-store.enabled: expected true or false,"
-                            + " got 'TRUE'",
-                    "app.session.private-store.start-cooldown-minutes|1441|app.session.private-store.start-cooldown-minutes:"
+                    "app.session.trade.enabled|TRUE|app.session.trade.enabled: expected true or false," + " got 'TRUE'",
+                    "app.session.trade.start-cooldown-minutes|1441|app.session.trade.start-cooldown-minutes:"
                             + " out of range 0..1440: 1441",
-                    "app.session.private-store.start-cooldown-minutes|-1|app.session.private-store.start-cooldown-minutes:"
+                    "app.session.trade.start-cooldown-minutes|-1|app.session.trade.start-cooldown-minutes:"
                             + " out of range 0..1440: -1",
                     "app.session.fishing.enabled|yes|app.session.fishing.enabled: expected true or false, got 'yes'",
                     "app.session.fishing.start-cooldown-minutes|1441|app.session.fishing.start-cooldown-minutes: out"
@@ -271,6 +270,7 @@ class AppSettingsFileTest {
                     "app.session.recent-logout-minutes=2",
                     "app.fishing.enabled=false",
                     "app.private-store.enabled=false",
+                    "app.session.private-store.enabled=false",
                     "app.phantom.title.text=l2nx.app",
                     "app.restore.batch-size=10",
                     "app.history.retention-days=90",

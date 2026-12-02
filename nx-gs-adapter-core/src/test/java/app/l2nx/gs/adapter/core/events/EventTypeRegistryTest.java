@@ -3,6 +3,7 @@ package app.l2nx.gs.adapter.core.events;
 import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.domain.character.ActivityType;
+import app.l2nx.gs.adapter.api.domain.character.CharacterSnapshot;
 import app.l2nx.gs.adapter.api.kafka.NxHeaders;
 import app.l2nx.gs.adapter.api.kafka.events.account.AccountAuthAttemptEvent;
 import app.l2nx.gs.adapter.api.kafka.events.account.AuthOutcomes;
@@ -146,6 +147,14 @@ class EventTypeRegistryTest {
                                 .build(),
                         0xCAFEBABEL),
                 keyed(
+                        CharacterDeathEvent.builder()
+                                .eventId(UUIDv7.generate())
+                                .character(CharacterSnapshot.builder()
+                                        .characterId(0x1_0000_0001L)
+                                        .build())
+                                .build(),
+                        0x1_0000_0001L),
+                keyed(
                         RaidKillEvent.builder()
                                 .eventId(UUIDv7.generate())
                                 .bossNpcId(29028)
@@ -189,9 +198,7 @@ class EventTypeRegistryTest {
                                 .olympiadCycle(7)
                                 .gameType(OlympiadGameType.CLASSED)
                                 .characterId(0xCAFEBABEL)
-                                .classId(88)
                                 .opponentCharacterId(1L)
-                                .opponentClassId(92)
                                 .result(OlympiadMatchResult.WIN)
                                 .reason(OlympiadMatchReason.NORMAL)
                                 .pointsBefore(40)
@@ -202,7 +209,6 @@ class EventTypeRegistryTest {
                         HeroGrantedEvent.builder()
                                 .eventId(UUIDv7.generate())
                                 .characterId(0xCAFEBABEL)
-                                .classId(88)
                                 .olympiadCycle(7)
                                 .build(),
                         0xCAFEBABEL));
@@ -284,7 +290,7 @@ class EventTypeRegistryTest {
                     .characterId(7L)
                     .online(false)
                     .source(SessionSource.CLIENT)
-                    .activity(ActivityType.OFFLINE_PRIVATE_STORE)
+                    .activity(ActivityType.OFFLINE_TRADE)
                     .logoutReason(LogoutReason.SOLD_OUT)
                     .result(SessionResult.builder().overflow(3L).build());
         }
@@ -300,7 +306,7 @@ class EventTypeRegistryTest {
             assertNull(actual.getIp());
             assertNull(actual.getHwid());
             assertEquals(event.getResult(), actual.getResult());
-            assertEquals(ActivityType.OFFLINE_PRIVATE_STORE, actual.getActivity());
+            assertEquals(ActivityType.OFFLINE_TRADE, actual.getActivity());
         }
 
         @Test

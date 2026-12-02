@@ -125,7 +125,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
 - [done] R22. Every `hwid` and IP the adapter sends to the platform or stores in its table MUST pass
   `ClientIdentifiers` (`nx-gs-commons`): a placeholder becomes `null`. See [Client identifiers](#client-identifiers).
 - [host rule] R23. A new app private-store start (sell, package sell or buy) of a character MUST be refused with
-  `COOLDOWN` plus `retryAt` while less than `app.session.private-store.start-cooldown-minutes` passed since the real start of
+  `COOLDOWN` plus `retryAt` while less than `app.session.trade.start-cooldown-minutes` passed since the real start of
   that character's previous app private-store session (owner decision 2026-10-23, against fast price dumping). The
   scope is the character, not the master account; only app sessions count (`OFFLINE_TRADE`; a store opened in
   the game does not); stopping a store is never refused. The host enforces it; the adapter carries the key (R20) and
@@ -303,16 +303,16 @@ one instance, usable from JVM start; a context built without it gets a no-op. No
 
 ```java
 CompletableFuture<AppSessionStartOutcome> start(AppSessionStartRequest request);
-CompletableFuture<Optional<OfflineSession>> stop(int characterId, ActivityType activity);
+CompletableFuture<Optional<OfflineSession>> stop(long characterId, ActivityType activity);
 void onActionEnded(UUID sessionId, LogoutReason reason);   // async; TIME_UP (row without plan only), OUT_OF_BAIT, BAIT_LEVEL_MISMATCH, NO_ROD, DAILY_LIMIT, INVENTORY_FULL, OVERWEIGHT, SOLD_OUT, INTERRUPTED, BANNED, KICKED
 void hostReady();                                          // the world is loaded; releases the restore, idempotent
-ClientLoginOutcome onClientLogin(int characterId);         // synchronous, bounded wait: CLOSED(session) | NONE | PENDING
-Optional<OfflineSession> findActive(int characterId);      // in-memory, game-thread safe
+ClientLoginOutcome onClientLogin(long characterId);        // synchronous, bounded wait: CLOSED(session) | NONE | PENDING
+Optional<OfflineSession> findActive(long characterId);     // in-memory, game-thread safe
 CompletableFuture<Boolean> updateTypeState(UUID sessionId, @Nullable String typeStateJson);
 List<OfflineSession> findOpenByMasterAccount(UUID masterAccountId, ActivityType activity);         // R21, in-memory
 List<OfflineSession> findOpen(ActivityType activity);                                              // R21, in-memory
 CompletableFuture<Optional<OfflineSession>> findLastStartedByMasterAccount(UUID masterAccountId, ActivityType activity); // R21, table
-CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(int characterId, ActivityType activity);           // R21, table
+CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(long characterId, ActivityType activity);           // R21, table
 ```
 
 The adapter builds and publishes the settings snapshot from its own file (R20), so the capability has no publish
@@ -406,10 +406,10 @@ Table `l2nx_offline_sessions`, owned by the adapter and created by the changelog
 | ---------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                   | `uuid` PK                     | UUIDv7 generated in Java; equals the platform `sessionId`                                                                                                                                                                                                                                                        |
 | `idempotency_key`      | `uuid` NOT NULL UNIQUE        | start idempotency: a repeated command finds the created session                                                                                                                                                                                                                                                  |
-| `character_id`         | `int` NOT NULL                | character; history and rollback                                                                                                                                                                                                                                                                                  |
-| `active_character_id`  | `int` NULL UNIQUE             | equals `character_id` while the session runs, `NULL` once closed: at most one active session per character (all three engines allow many `NULL` in a unique index)                                                                                                                                               |
+| `character_id`         | `bigint` NOT NULL             | character; history and rollback                                                                                                                                                                                                                                                                                  |
+| `active_character_id`  | `bigint` NULL UNIQUE          | equals `character_id` while the session runs, `NULL` once closed: at most one active session per character (all three engines allow many `NULL` in a unique index)                                                                                                                                               |
 | `master_account_id`    | `uuid` NULL                   | master-account limit (host rule, read through R21); taken from the command's `initiator.userId`                                                                                                                                                                                                                  |
-| `activity`             | `varchar(32)` NOT NULL        | the session's `ActivityType`: `OFFLINE_FISHING`, `OFFLINE_TRADE` (app private store)                                                                                                                                                                                                                     |
+| `activity`             | `varchar(32)` NOT NULL        | the session's `ActivityType`: `OFFLINE_FISHING`, `OFFLINE_TRADE` (app private store); a CHECK allows only these two                                                                                                                                                                                            |
 | `account_name`         | `varchar(45)` NOT NULL        | per-account limit                                                                                                                                                                                                                                                                                                |
 | `hwid`                 | `varchar(300)` NULL           | snapshot of the character's hwid for the host's one-fishing-per-device limit; a placeholder or empty value is stored as `NULL` (R22); `NULL` means no per-device limit; kept for investigations                                                                                                                  |
 | `initiator_ip`         | `varchar(45)` NULL            | IP of the app request that sent the start command (`initiator.ip`), a placeholder stored as `NULL` (R22); for investigations and the host's per-IP fishing limit                                                                                                                                                 |
@@ -422,7 +422,7 @@ Table `l2nx_offline_sessions`, owned by the adapter and created by the changelog
 | `return_threshold_ms`  | `bigint` NULL                 | the return threshold fixed at the real start from `app.session.return-threshold-minutes`; the end compares `active_ms` with it, so a file change never moves a running session. `NULL` only for rows written before the column (changeset `0008-offline-sessions-return-threshold`), which use the current value |
 | `type_state`           | `clob` NULL                   | per-type JSON: fishing - rod, bait, what to return to the hands, interim catch; store - kind (`SELL` / `PACKAGE_SELL` / `BUY`), lots, message, seller fee percent (`BUY`: lots by template, buyer fee percent)                                                                                                   |
 | `ended_at`             | `datetime` NULL               | `NULL` means active                                                                                                                                                                                                                                                                                              |
-| `end_reason`           | `varchar(32)` NULL            | end reason: the `LogoutReason` constant name                                                                                                                                                                                                                                                                     |
+| `end_reason`           | `varchar(32)` NULL            | end reason: the `LogoutReason` constant name; a CHECK allows only the constants of `LogoutReason`                                                                                                                                                                                                                |
 | `end_published_at`     | `datetime` NULL               | when Kafka acknowledged the end event (R24); `NULL` on a closed row means the end still has to reach the platform; the flush tick republishes it                                                                                                                                                                 |
 | `result`               | `clob` NULL                   | the session's result as JSON, written by the close (R27, changeset `0014-offline-sessions-result`); `NULL` when there is none. On an open row the running block, from a graceful stop until a restore placed the character. Read only to publish the end and by a restore                                        |
 
@@ -434,6 +434,12 @@ private-store cooldown read, see [Session-history read](#session-history-read); 
 `0010-offline-sessions-character-activity-started-index`), `(character_id, started_at)` (from the table's first
 changeset; no adapter query needs it since `0010`, kept because dropping it is a separate decision), `(ended_at)` (the
 retention delete at engine start).
+
+The character columns are `bigint` since the long character id of the api, together with `buyer_char_id` /
+`seller_char_id` of `l2nx_command_receipts` ([`040`](040-command-receipts.md)). The same release renamed the stored
+`activity` and `end_reason` values to the new `ActivityType` / `LogoutReason` names and added the two CHECKs
+(`0015-agnostic-contract.sql` of `nx-gs-db-migrations`, [`044`](044-chronicle-agnostic-contract-delivery.md) §3.12):
+the engine skips a row it cannot read, so without the rename an open store would not restore after the host restart.
 
 The seller fee of an app private store lives in `type_state` of its `OFFLINE_TRADE` session: the host's trade list asks the
 seller's session for the percent, so a sale pays the fee to any buyer, including a buyer in the game (stores opened in
@@ -610,8 +616,8 @@ snapshot carries, with its snapshot path.
 | `app.session.return-threshold-minutes`             | int     | >= 0                                                                              | `30`                          | one threshold for every session type, fixed per session at its real start: a session that ends with `active_ms` below it returns the character to its origin, at or above it leaves the character in place. Snapshot `appSession.returnThresholdMinutes`                                                                                 |
 | `app.session.phantom.title.text`                   | string  | 1-16 code points; blank = unset                                                   | `l2nx.app`                    | display-only title over a placed character; the platform's name by default, empty value: no override, the character shows its own title                                                                                                                                                                                                  |
 | `app.session.phantom.title.color`                  | string  | 6 hex digits, RGB                                                                 | `FFFF00`                      | colour of that title; used only when the text is set                                                                                                                                                                                                                                                                                     |
-| `app.session.private-store.enabled`                | boolean | `true` / `false`                                                                  | `false`                       | the app private store (`OFFLINE_TRADE`) on this server; off: `FEATURE_DISABLED`. Snapshot `appSession.privateStore.enabled`                                                                                                                                                                                                      |
-| `app.session.private-store.start-cooldown-minutes` | int     | 0-1440; 0 turns the rule off                                                      | `5`                           | no new private-store start (sell, package sell, buy) of a character within this many minutes after the real start of that character's previous app private-store session (`COOLDOWN`, read through R21; R23). Stopping is never limited. Snapshot `appSession.privateStore.startCooldownMinutes`                                         |
+| `app.session.trade.enabled`                        | boolean | `true` / `false`                                                                  | `false`                       | the app private store (`OFFLINE_TRADE`) on this server; off: `FEATURE_DISABLED`. Snapshot `appSession.trade.enabled`                                                                                                                                                                                                             |
+| `app.session.trade.start-cooldown-minutes`         | int     | 0-1440; 0 turns the rule off                                                      | `5`                           | no new private-store start (sell, package sell, buy) of a character within this many minutes after the real start of that character's previous app private-store session (`COOLDOWN`, read through R21; R23). Stopping is never limited. Snapshot `appSession.trade.startCooldownMinutes`                                                |
 | `app.session.fishing.enabled`                      | boolean | `true` / `false`                                                                  | `false`                       | offline fishing (`OFFLINE_FISHING`) on this server; off: `FEATURE_DISABLED`. `true` requires `app.session.fishing.spot-pool`. Snapshot `appSession.fishing.enabled`                                                                                                                                                                      |
 | `app.session.fishing.start-cooldown-minutes`       | int     | 0-1440                                                                            | `15`                          | no new fishing start for any character of a master account within this many minutes after the real start of that master account's previous app fishing session (`COOLDOWN`, read through R21). Snapshot `appSession.fishing.startCooldownMinutes`                                                                                        |
 | `app.session.fishing.min-duration-minutes`         | int     | >= 1                                                                              | `30`                          | shortest fishing a start may ask for (`INVALID_DURATION` below). Snapshot `appSession.fishing.minDurationMs` (in ms)                                                                                                                                                                                                                     |
@@ -704,7 +710,7 @@ AppRules
     FishingSessionRules fishing()          // boolean enabled(), int startCooldownMinutes(), int minDurationMinutes(),
                                            // int maxDurationMinutes(), int floatDistance(), SpotOrder spotOrder(),
                                            // @Nullable String spotPool()
-    PrivateStoreSessionRules privateStore() // boolean enabled(), int startCooldownMinutes()
+    TradeSessionRules trade()              // boolean enabled(), int startCooldownMinutes()
     RestoreRules restore()                 // int batchSize(), int batchPauseMillis()
     ShutdownRules shutdown()               // int resultMillisPerSession()
     HistoryRules history()                 // int retentionDays()
@@ -753,7 +759,7 @@ The adapter publishes the snapshot (R18) itself from the live `AppRules`. It rid
       "minDurationMs": 1800000,
       "maxDurationMs": 86400000
     },
-    "privateStore": { "enabled": true, "startCooldownMinutes": 5 }
+    "trade": { "enabled": true, "startCooldownMinutes": 5 }
   },
   "character": {
     "revive": { "enabled": true },
@@ -771,9 +777,9 @@ The adapter publishes the snapshot (R18) itself from the live `AppRules`. It rid
 | Class                         | Fields                                                                                                                                       |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AppSettings`                 | `appSession`, `character`, `chat` (all required), `updatedAt`; `ENTITY_NAME = "appsettings"`                                                 |
-| `AppSessionSettings`          | `recentlyLeftGameMinutes`, `returnThresholdMinutes`, `restartWindowMinutes`, `fishing`, `privateStore` (both groups required)                |
+| `AppSessionSettings`          | `recentlyLeftGameMinutes`, `returnThresholdMinutes`, `restartWindowMinutes`, `fishing`, `trade` (both groups required)                       |
 | `FishingSessionSettings`      | `enabled`, `startCooldownMinutes`, `minDurationMs`, `maxDurationMs` (`0 <= minDurationMs <= maxDurationMs`)                                  |
-| `PrivateStoreSessionSettings` | `enabled`, `startCooldownMinutes` (`0`: no rule)                                                                                             |
+| `TradeSessionSettings`        | `enabled`, `startCooldownMinutes` (`0`: no rule)                                                                                             |
 | `CharacterSettings`           | `revive` (required), `classChange` (nullable: `null` from a host whose adapter predates the group, read as "no class change on this server") |
 | `ReviveSettings`              | `enabled`                                                                                                                                    |
 | `ClassChangeSettings`         | `enabled`                                                                                                                                    |
@@ -801,7 +807,7 @@ run (booting, disabled, not started): neither may look like "no previous session
 List<OfflineSession> findOpenByMasterAccount(UUID masterAccountId, ActivityType activity);
 List<OfflineSession> findOpen(ActivityType activity);
 CompletableFuture<Optional<OfflineSession>> findLastStartedByMasterAccount(UUID masterAccountId, ActivityType activity);
-CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(int characterId, ActivityType activity);
+CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(long characterId, ActivityType activity);
 ```
 
 **`findOpenByMasterAccount`** - the master-account limit ("one fishing per master account").
@@ -860,7 +866,7 @@ after the real start of the master account's previous app fishing session.
   session".
 
 **`findLastStartedByCharacter`** - the private-store start cooldown (R23, `COOLDOWN`,
-`retryAt = startedAt + app.session.private-store.start-cooldown-minutes`). The cooldown is per character: a private-store start
+`retryAt = startedAt + app.session.trade.start-cooldown-minutes`). The cooldown is per character: a private-store start
 (sell, package sell or buy, all `OFFLINE_TRADE`) of a character waits for the cooldown after the real start of
 that character's previous app private-store session, open or closed. A `0` key turns the rule off and the host skips the
 read.

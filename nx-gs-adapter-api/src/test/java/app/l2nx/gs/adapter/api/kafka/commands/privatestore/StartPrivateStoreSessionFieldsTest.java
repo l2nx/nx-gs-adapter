@@ -28,7 +28,7 @@ class StartPrivateStoreSessionFieldsTest {
 
     private static StartPrivateStoreSellCommand.Builder sell() {
         return StartPrivateStoreSellCommand.builder()
-                .characterId(1)
+                .characterId(5_000_000_000L)
                 .lines(Collections.singletonList(LINE))
                 .idempotencyKey(KEY)
                 .initiator(TestInitiators.USER);
@@ -37,7 +37,7 @@ class StartPrivateStoreSessionFieldsTest {
     static Stream<Arguments> buildersWithoutIdempotencyKey() {
         Executable sell = sell().idempotencyKey(null)::build;
         Executable packageSell = StartPrivateStorePackageSellCommand.builder()
-                .characterId(1)
+                .characterId(5_000_000_000L)
                 .lines(Collections.singletonList(LINE))
                 .initiator(TestInitiators.USER)::build;
         return Stream.of(Arguments.of("sell", sell), Arguments.of("package-sell", packageSell));
@@ -59,7 +59,7 @@ class StartPrivateStoreSessionFieldsTest {
                 .deadline(DEADLINE)
                 .build();
         StartPrivateStorePackageSellCommand packageSell = StartPrivateStorePackageSellCommand.builder()
-                .characterId(1)
+                .characterId(5_000_000_000L)
                 .title("WTS")
                 .lines(Collections.singletonList(LINE))
                 .sellerFeePercent(5)
@@ -75,12 +75,12 @@ class StartPrivateStoreSessionFieldsTest {
         assertEquals(KEY, sell.getIdempotencyKey());
         assertEquals(packageSell, packageSell.toBuilder().build());
         assertEquals(TestInitiators.USER, packageSell.getInitiator());
-        assertEquals(1, sell.getCharacterId());
+        assertEquals(5_000_000_000L, sell.getCharacterId());
         assertEquals(TestInitiators.USER, sell.getInitiator());
         assertTrue(sell.getOfflineAllowed());
         assertTrue(sell.isOwnerVerified());
         assertEquals(DEADLINE, sell.getDeadline());
-        assertEquals(1, packageSell.getCharacterId());
+        assertEquals(5_000_000_000L, packageSell.getCharacterId());
         assertEquals("WTS", packageSell.getTitle());
         assertEquals(Collections.singletonList(LINE), packageSell.getLines());
         assertEquals(5, packageSell.getSellerFeePercent());

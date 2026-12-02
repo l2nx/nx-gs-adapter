@@ -32,7 +32,7 @@ Root package `app.l2nx.gs.adapter.api`.
 | `kafka.events.<family>`        | outbound discrete-fact / snapshot event DTOs, grouped by family                                                                                                                                                                  | per family    |
 | `kafka.commands.<group>`       | inbound command DTOs; the package root holds `NxCommand`, `CommandInitiator`, `CommandResult`, `CommandStatus` (+ nested `Tier`), `CommandProblem` and the `OwnerVerified` marker                                                | 009           |
 | `kafka.ops`                    | `HeartbeatEvent`; its stats and state payloads in `kafka.ops.model`                                                                                                                                                              | 001           |
-| `domain`                       | game vocabulary and value objects shared by wire forms; `domain.item`: `ItemSnapshot`, `ItemAugmentation`, `ItemSource`, `ItemSkillType`; `domain.character`: `ExperienceSource`, `ActivityType`; `domain.world`: `LocationType` | 034, 042, 043 |
+| `domain`                       | game vocabulary and value objects shared by wire forms; `domain.item`: `ItemSnapshot`, `ItemAugmentation`, `ItemSource`, `ItemSkillType`; `domain.character`: `CharacterSnapshot`, `ExperienceSource`, `ActivityType`, `CharacterLockType`, `clazz` (`CharacterClass`, `CharacterClassRef`, ...); `domain.clan`: `ClanSnapshot`; `domain.alliance`: `AllianceSnapshot`; `domain.world`: `LocationType` | 022, 034, 042, 043, 045 |
 | `spi`                          | `AdapterModule`, the two contexts, package-private `NoOp*`; sub-packages `provider`, `model` (+ `model.session`, `model.appsettings`, `model.receipt`), `capability`                                                             | 002, 034      |
 
 Current entity / family / group names (the directory listing is authoritative — check it before
@@ -117,15 +117,16 @@ They all live here so a host provider depends on the contracts artifact alone.
 - **`SyncEvent.timestampEpochMs` is the read instant, not the publish time, on both channels** (db-sync-core 0.14.0+,
   spec 005 R12; runtime-sync-core 0.7.0+, spec 006 R5 SC1): consumers order the sync streams against command replies
   stamped with the host time of a change (`BanResult.observedAt`) by it, on one host clock.
-- **Closed vocabularies are enums, constant name on the wire.** `ActivityType` (`domain.character`),
-  `SessionSource`, `LogoutReason`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`,
+- **Closed vocabularies are enums, constant name on the wire.** `ActivityType`, `CharacterLockType` (`domain.character`),
+  `SessionSource`, `LogoutReason`, `KillerType`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`,
   `SendChatMessageRefusalReason`, `ItemSource`, `ExperienceSource`, `ItemSkillType` (item-template and item-option
   skills: the pairing of `chancePercent` / `minEnchantLevel` with the type is checked by the builders only, spec 030
   §8.2). A new value is an api
   release first, then the platform enum and CHECK, then the host. A wire consumer must treat an unknown constant as
   data it cannot place (skip with a metric), never as a reason to stop a partition.
 - **`CharacterPresenceEvent` is validated in the constructor, and Gson/Jackson may bypass it.** `source` is required;
-  `activity` is required with `source=APP` and allowed with `CLIENT` only for a native offline store session;
+  `activity` is required with `source=APP` (`OFFLINE_FISHING` or `OFFLINE_TRADE`), allowed with `CLIENT` only for a
+  native offline session (`OFFLINE_TRADE`, `OFFLINE_AUTO_HUNT`) and forbidden with `HEADLESS`;
   `resumed` only on `online=true` + APP; `logoutReason` exactly when `online=false`; `result` only on `online=false`.
   A consumer re-checks what it depends on. For an APP event `sessionId` is the app session id, `ip` the initiator IP of
   the app request and `hwid` the snapshot the character carried.
@@ -136,7 +137,10 @@ They all live here so a host provider depends on the contracts artifact alone.
   column and a restore hands it back as `OfflineSession.getCarriedResult()`. List getters never return `null`.
 - **A snapshot is what an item was, the event around it says what moved** (spec 042). `ItemSnapshot.attributes`: `null`
   = not reported, empty = none. `BuyLine` is the exception where the two mean the same: its optimistic lock compares
-  `attributesForMatch()`, which reads empty as `null`.
+  `attributesForMatch()`, which reads empty as `null`. `CharacterSnapshot` (spec 045) is the same for a character, with
+  `ClanSnapshot` and its nested `AllianceSnapshot`: a `null` field means the source does not know it, never "erase".
+  On `CharacterDeathEvent` `killer` is set exactly with `killerType = CHARACTER`, `killerNpcId` exactly with `NPC`, and
+  `pvpKillType` / `pvpKillContext` only with `killer`; the constructor checks it.
 - **`characteractivityusage` is packed per character.** One row per `characterId`, payload = the COMPLETE set of that
   character's usage rows (`CharacterActivityUsagesDto`); the platform replaces the character's rows with it, so an
   empty list means "no rows", not "unchanged". At most one row per `(type, key)`.
@@ -189,8 +193,9 @@ They all live here so a host provider depends on the contracts artifact alone.
   the app-session one; `ReviveCharacterCommand.restartPoint` stays a `String` (open `RestartPoint`), so an older host
   refuses a newer token instead of failing to deserialize.
 - **Class-change refusals** carry `reason` (`ClassChangeRefusal.REASON`, a `ClassChangeRefusalReason` name), a vocabulary
-  of their own; `ChangeCharacterClassCommand.clazz` is the `CharacterClass` token, never a numeric id or a slot, so Gson
-  reads a token this api lacks as `null` and the host refuses it with `VALIDATION_FAILED`.
+  of their own; `ChangeCharacterClassCommand.clazz` is a `CharacterClassRef`, never a numeric id or a slot. Gson
+  bypasses the ref's constructor, so a token this api lacks arrives as a ref whose `clazz` or `tier` is `null`: the host
+  checks both parts and refuses such a command with `VALIDATION_FAILED`.
 - **`BanRecord.source` / `BanRef.source` are `String` tokens of the open `BanSource`**, required and non-blank, so a
   Jackson consumer does not fail a whole `BanResult` / `UnbanResult` on a newer token. The source names the id space
   (`STANDARD` = host ban row id, sync entity `ban`; `SHADOW` = char id, sync entity `shadowban`): a ban is source + id.
@@ -204,6 +209,11 @@ They all live here so a host provider depends on the contracts artifact alone.
 - **Chat channels stay strings on the wire** (`ChatMessageEvent.channel`, `SendChatMessageCommand.channel`): a build's
   unnamed channel travels as `ChatChannel.unknownToken(int)` (`UNKNOWN_<int>`), which `ChatChannel.fromToken` reads as
   `null`. `ChatChannel.sendableFromApp()` / `sendableOffline()` are the only list of app-sendable channels.
+- **A character's class is a `CharacterClassRef` (token + tier) on every record that names a node of the profession
+  tree** (spec 022 §2.4): both parts required, a record without a class carries a `null` ref; a received ref with a
+  `null` part names a token this api does not know (Gson skips the constructor). The numeric class id is
+  host data and never crosses the wire. A field that names a profession rather than a node (the skill condition
+  `characterClasses`) stays a bare `CharacterClass` token. Gd `ClassTemplate` is keyed by its ref + `race`.
 - **`CharacterRuntimeDto` must keep exactly ONE constructor.** It binds through implicit
   constructor-parameter names; adding an overload (even a back-compat one) makes creator detection
   ambiguous and consumers silently stop deserializing the whole channel.

@@ -7,7 +7,10 @@ public enum SessionSource {
     CLIENT,
 
     /** Loaded by an app request, without a client. */
-    APP;
+    APP,
+
+    /** Driven by a headless client of the platform, without a game client. */
+    HEADLESS;
 
     public static @Nullable SessionSource fromToken(@Nullable String token) {
         return Vocabularies.fromToken(SessionSource.class, token);

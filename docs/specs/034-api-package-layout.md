@@ -54,9 +54,9 @@ the slice's contract from its supporting types. The same smell exists inside cor
   | `kafka.commands.mail`          | `ItemDeliveryError`, `MailItem`                                                                                                                      |
   | `kafka.commands.captcha` (new) | `CaptchaRoundResult`, `WellKnownCaptchaOutcomes`                                                                                                     |
   | `kafka.events.privatestore`    | `SellStoreLine`, `BuyStoreLine`, `StoreState`, `TradeLine`, `PrivateStoreSide`, `PrivateStoreMetadataKey`, `PrivateStoreMetadata`, `PrivateStoreFee` |
-  | `kafka.events.premiumpurchase` | `Payment`, `PurchaseItem`, `PurchaseService`, `WellKnownServices`                                                                                    |
+  | `kafka.events.premiumpurchase` | `Payment`, `PurchaseItem`, `PurchaseService`, `PremiumService`                                                                                    |
   | `kafka.events.olympiad`        | `OlympiadGameType`, `OlympiadMatchReason`, `OlympiadMatchResult`                                                                                     |
-  | `kafka.events.character`       | `KillerType`, `LogoutReason`, `SessionSource` (lenient `fromToken`)                                                                                  |
+  | `kafka.events.character`       | `KillerType`, `PvpKillType`, `PvpKillContext`, `LogoutReason`, `SessionSource` (lenient `fromToken`)                                                  |
   | `kafka.events.server.online`   | `ServerOnlineBucket`, `WellKnownServerStartMetadata`                                                                                                 |
   | `kafka.ops`                    | `AdapterType`, `ChangesSummary`, `CommandsStats`, `EntityState`, `EntityStats`, `EventsStats`, `ModuleStates`, `ModuleStatus`, `PoolStats`           |
   | `kafka.sync.runtime.character` | `CharacterEffect`, `CharacterEffectOffline`, `Intention`                                                                                             |
@@ -102,7 +102,8 @@ the slice's contract from its supporting types. The same smell exists inside cor
   | `domain.skill.target`             | `SkillAffectScope`, `SkillAffectObject` (new); `SkillTargetType` (moved from `domain.skill`)                                                                                         |
   | `domain.skill` (root)             | `SkillTreeKind`, `SkillRewardKind` (new); `SkillEnchant` stays                                                                                                                       |
   | `domain.world` (new)              | `ActorKind`, `ZoneKind`                                                                                                                                                              |
-  | `domain.clan` (new)               | `SocialClass`, `ResidenceType`, `SiegeSide`                                                                                                                                          |
+  | `domain.clan` (new)               | `SocialClass`, `ResidenceType`, `SiegeSide`, `ClanSnapshot`                                                                                                                          |
+  | `domain.alliance` (new)           | `AllianceSnapshot`                                                                                                                                                                   |
   | `domain.character.state` (new)    | `MovementState`, `RelativePosition`, `MountType`                                                                                                                                     |
   | `domain.character.resource` (new) | `SoulType`, `CharacterResource`                                                                                                                                                      |
   | `domain.item`                     | `WeaponType` (moved from `domain`, gains `PISTOLS`), `ItemGrade`, `ItemSkillType` ([done] api 0.139.0, replaced `ItemOptionTrigger`, 030-gamedata-sync §8.1), `LifeStoneGrade` (new) |
@@ -114,7 +115,8 @@ the slice's contract from its supporting types. The same smell exists inside cor
   `Skill`, `SkillLevel`, `SkillFlags`, `SkillEnchantRoute` and `GearScoreContribution` stay in
   `kafka.sync.gd.skill` (the aggregate root and single files of their kind). `domain.character`
   keeps `ActivityType` (shared by the usage entity, the presence event and the settings),
-  `CharacterLockType` (shared by `CharacterLockDbDto` and `UpsertCharacterLockCommand`), `CharacterPrivateStore`,
+  `CharacterLockType` (shared by `CharacterLockDbDto` and `UpsertCharacterLockCommand`), `CharacterSnapshot`,
+  `CharacterPrivateStore`,
   `CharacterRace`, `CharacterSex` and `clazz/` (`CharacterClass`, `CharacterClassRef`, `CharacterClassTier`,
   `CharacterClassType`, `CharacterClassKind`).
 

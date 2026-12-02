@@ -23,8 +23,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Handed out from JVM start, before the engine exists. A login waits for the booting engine so a restored session
- * never belongs to a character already played with a client. Nothing throws into the caller.
+ * Handed out before the engine exists. A login waits for the booting engine so a restored session never belongs to a
+ * character played with a client; nothing throws into the caller.
  */
 final class AppSessionsFacade implements NxAppSessions {
 
@@ -41,7 +41,7 @@ final class AppSessionsFacade implements NxAppSessions {
     private volatile State state = State.IDLE;
     private volatile @Nullable AppSessionEngine engine;
     private volatile CountDownLatch booted = new CountDownLatch(1);
-    private final Set<Integer> lateLogins = ConcurrentHashMap.newKeySet();
+    private final Set<Long> lateLogins = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean hostReady = new AtomicBoolean();
 
     AppSessionsFacade(long bootWaitMs) {
@@ -104,7 +104,7 @@ final class AppSessionsFacade implements NxAppSessions {
     }
 
     @Override
-    public CompletableFuture<AppSessionCheckOutcome> check(int characterId, String spotPool, int spotId) {
+    public CompletableFuture<AppSessionCheckOutcome> check(long characterId, String spotPool, int spotId) {
         AppSessionEngine e = engine;
         if (e == null) {
             return CompletableFuture.completedFuture(
@@ -127,7 +127,7 @@ final class AppSessionsFacade implements NxAppSessions {
     }
 
     @Override
-    public CompletableFuture<Optional<OfflineSession>> stop(int characterId, ActivityType activity) {
+    public CompletableFuture<Optional<OfflineSession>> stop(long characterId, ActivityType activity) {
         AppSessionEngine e = engine;
         if (e == null) {
             return CompletableFuture.completedFuture(Optional.<OfflineSession>empty());
@@ -172,7 +172,7 @@ final class AppSessionsFacade implements NxAppSessions {
     }
 
     @Override
-    public ClientLoginOutcome onClientLogin(int characterId) {
+    public ClientLoginOutcome onClientLogin(long characterId) {
         try {
             if (state == State.BOOTING && !awaitBoot()) {
                 closeWhenReady(characterId);
@@ -187,7 +187,7 @@ final class AppSessionsFacade implements NxAppSessions {
     }
 
     @Override
-    public Optional<OfflineSession> findActive(int characterId) {
+    public Optional<OfflineSession> findActive(long characterId) {
         AppSessionEngine e = engine;
         if (e == null) {
             return Optional.empty();
@@ -268,7 +268,7 @@ final class AppSessionsFacade implements NxAppSessions {
 
     @Override
     public CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(
-            int characterId, ActivityType activity) {
+            long characterId, ActivityType activity) {
         AppSessionEngine e = engine;
         if (e == null) {
             return notReady();
@@ -302,17 +302,17 @@ final class AppSessionsFacade implements NxAppSessions {
             }
             log.error(
                     "App sessions: the engine did not finish booting within {} ms; the host refuses this login and the"
-                            + " character's session is closed with APP_LOGIN once the engine is ready",
+                            + " character's session is closed with CLIENT_LOGIN once the engine is ready",
                     bootWaitMs);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             log.warn("App sessions: a login was interrupted while waiting for the engine to boot; the host refuses it"
-                    + " and the character's session is closed with APP_LOGIN once the engine is ready");
+                    + " and the character's session is closed with CLIENT_LOGIN once the engine is ready");
         }
         return false;
     }
 
-    private void closeWhenReady(int characterId) {
+    private void closeWhenReady(long characterId) {
         lateLogins.add(characterId);
         AppSessionEngine late = engine;
         if (late != null) {
@@ -321,7 +321,7 @@ final class AppSessionsFacade implements NxAppSessions {
     }
 
     private void drainLateLogins(AppSessionEngine ready) {
-        for (Integer characterId : lateLogins) {
+        for (Long characterId : lateLogins) {
             if (lateLogins.remove(characterId)) {
                 ready.closeAfterLateLogin(characterId);
             }

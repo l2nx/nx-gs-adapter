@@ -2,16 +2,16 @@ package app.l2nx.gs.adapter.api.spi.model.appsettings;
 
 import java.util.Objects;
 
-/** The private store from the app (sell, package sell and buy). */
-public final class PrivateStoreSessionRules {
+/** Trade from the app: the private store (sell, package sell and buy). */
+public final class TradeSessionRules {
 
     public static final AppRules.Range START_COOLDOWN_MINUTES = AppRules.Range.between(0, 1440);
 
     private final boolean enabled;
     private final int startCooldownMinutes;
 
-    private PrivateStoreSessionRules(Builder b) {
-        START_COOLDOWN_MINUTES.check("appSession.privateStore.startCooldownMinutes", b.startCooldownMinutes);
+    private TradeSessionRules(Builder b) {
+        START_COOLDOWN_MINUTES.check("appSession.trade.startCooldownMinutes", b.startCooldownMinutes);
         this.enabled = b.enabled;
         this.startCooldownMinutes = b.startCooldownMinutes;
     }
@@ -36,8 +36,8 @@ public final class PrivateStoreSessionRules {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof PrivateStoreSessionRules)) return false;
-        PrivateStoreSessionRules that = (PrivateStoreSessionRules) o;
+        if (!(o instanceof TradeSessionRules)) return false;
+        TradeSessionRules that = (TradeSessionRules) o;
         return enabled == that.enabled && startCooldownMinutes == that.startCooldownMinutes;
     }
 
@@ -48,7 +48,7 @@ public final class PrivateStoreSessionRules {
 
     @Override
     public String toString() {
-        return "PrivateStoreSessionRules[enabled=" + enabled + ", startCooldownMinutes=" + startCooldownMinutes + "]";
+        return "TradeSessionRules[enabled=" + enabled + ", startCooldownMinutes=" + startCooldownMinutes + "]";
     }
 
     public static final class Builder {
@@ -67,8 +67,8 @@ public final class PrivateStoreSessionRules {
             return this;
         }
 
-        PrivateStoreSessionRules build() {
-            return new PrivateStoreSessionRules(this);
+        TradeSessionRules build() {
+            return new TradeSessionRules(this);
         }
     }
 }

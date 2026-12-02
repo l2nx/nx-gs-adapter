@@ -1,27 +1,26 @@
 package app.l2nx.gs.adapter.api.kafka.commands.character;
 
+import app.l2nx.gs.adapter.api.domain.character.CharacterLockType;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Post-upsert state of the one lock named by the command, carried in {@link UpsertCharacterLockResult} so the
- * caller needs no follow-up read. {@code active} means the source value is present, non-blank and not the
- * {@code "0"} sentinel.
+ * Post-upsert state of the lock named by the command. {@code active} means the source value is present, non-blank
+ * and not the {@code "0"} sentinel.
  */
 public final class CharacterLockState {
 
-    private final String lockType;
+    private final CharacterLockType lockType;
     private final boolean active;
     private final @Nullable String value;
 
-    public CharacterLockState(String lockType, boolean active, @Nullable String value) {
+    public CharacterLockState(CharacterLockType lockType, boolean active, @Nullable String value) {
         this.lockType = Objects.requireNonNull(lockType, "lockType");
         this.active = active;
         this.value = value;
     }
 
-    /** A {@link app.l2nx.gs.adapter.api.kafka.sync.db.character.WellKnownCharacterLockTypes} value (open string). */
-    public String getLockType() {
+    public CharacterLockType getLockType() {
         return lockType;
     }
 
@@ -47,7 +46,7 @@ public final class CharacterLockState {
         if (this == o) return true;
         if (!(o instanceof CharacterLockState)) return false;
         CharacterLockState that = (CharacterLockState) o;
-        return active == that.active && lockType.equals(that.lockType) && Objects.equals(value, that.value);
+        return active == that.active && lockType == that.lockType && Objects.equals(value, that.value);
     }
 
     @Override
@@ -61,11 +60,11 @@ public final class CharacterLockState {
     }
 
     public static final class Builder {
-        private @Nullable String lockType;
+        private @Nullable CharacterLockType lockType;
         private boolean active;
         private @Nullable String value;
 
-        public Builder lockType(String lockType) {
+        public Builder lockType(CharacterLockType lockType) {
             this.lockType = lockType;
             return this;
         }

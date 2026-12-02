@@ -156,6 +156,9 @@ otherwise. Removed and retyped fields: §2.11.
 | `learns`                   | `List<SkillLearn>`    | nullable | every skill-tree entry that teaches this skill (all tree kinds); `null` = taught by no tree                                                                                     |
 
 Unchanged: `id`, `sharedReuseGroup`, `icon`, `maxLevel`, `flags`, `levels`, `enchantRoutes`, `gearScoreContributions`.
+`GearScoreContribution.classIds` (`List<CharacterClassRef>`, nullable: every class) names the class nodes a
+contribution applies to, token + tier ([`022`](../022-class-canonicalization.md) §2.4); it held host numeric class ids
+before the api release of [`044`](../044-chronicle-agnostic-contract-delivery.md).
 
 Header vs level: target / affect / magic type / basic property / trait are read from the skill's canonical level
 (as `operateType` is). If the levels of one skill differ in these values, the host emits the canonical level's values.

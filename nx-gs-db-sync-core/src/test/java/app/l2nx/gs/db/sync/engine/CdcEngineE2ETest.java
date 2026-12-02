@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.kafka.events.sync.ResyncCompletedEvent;
 import app.l2nx.gs.adapter.api.kafka.ops.*;
+import app.l2nx.gs.adapter.api.kafka.ops.model.AdapterType;
 import app.l2nx.gs.adapter.api.kafka.ops.model.EntityState;
 import app.l2nx.gs.adapter.api.kafka.ops.model.EntityStats;
 import app.l2nx.gs.adapter.api.kafka.ops.model.ModuleStatus;
@@ -217,8 +218,9 @@ class CdcEngineE2ETest {
         HeartbeatEvent heartbeat = HeartbeatEvent.builder()
                 .tenantId("test-tenant")
                 .serverId("test-server")
+                .adapterType(AdapterType.GAME_SERVER)
                 .adapterVersion("0.1.0")
-                .uptime(java.time.Duration.ofSeconds(1))
+                .uptime(Duration.ofSeconds(1))
                 .enabledModules(Collections.singletonList(dbSyncStatus))
                 .build();
         assertEquals(1, heartbeat.getEnabledModules().size());

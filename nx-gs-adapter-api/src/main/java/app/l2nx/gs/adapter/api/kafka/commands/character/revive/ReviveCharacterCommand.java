@@ -10,7 +10,7 @@ import java.util.UUID;
 
 public final class ReviveCharacterCommand implements OwnerVerified, NxCommand<ReviveCharacterResult> {
 
-    private final int characterId;
+    private final long characterId;
     private final String restartPoint;
     private final boolean disconnectClient;
     private final boolean ownerVerified;
@@ -19,7 +19,7 @@ public final class ReviveCharacterCommand implements OwnerVerified, NxCommand<Re
     private final CommandInitiator initiator;
 
     public ReviveCharacterCommand(
-            int characterId,
+            long characterId,
             String restartPoint,
             boolean disconnectClient,
             boolean ownerVerified,
@@ -39,7 +39,7 @@ public final class ReviveCharacterCommand implements OwnerVerified, NxCommand<Re
         this.initiator = Objects.requireNonNull(initiator, "initiator");
     }
 
-    public int getCharacterId() {
+    public long getCharacterId() {
         return characterId;
     }
 
@@ -124,7 +124,7 @@ public final class ReviveCharacterCommand implements OwnerVerified, NxCommand<Re
     }
 
     public static final class Builder {
-        private int characterId;
+        private long characterId;
         private String restartPoint;
         private boolean disconnectClient;
         private boolean ownerVerified;
@@ -132,7 +132,7 @@ public final class ReviveCharacterCommand implements OwnerVerified, NxCommand<Re
         private UUID idempotencyKey;
         private CommandInitiator initiator;
 
-        public Builder characterId(int characterId) {
+        public Builder characterId(long characterId) {
             this.characterId = characterId;
             return this;
         }

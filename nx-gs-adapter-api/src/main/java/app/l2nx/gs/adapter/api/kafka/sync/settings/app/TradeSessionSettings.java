@@ -2,15 +2,15 @@ package app.l2nx.gs.adapter.api.kafka.sync.settings.app;
 
 import java.util.Objects;
 
-/** The private store from the app (sell, package sell and buy). */
-public final class PrivateStoreSessionSettings {
+/** Trade from the app: the private store (sell, package sell and buy). */
+public final class TradeSessionSettings {
 
     private final boolean enabled;
     private final int startCooldownMinutes;
 
-    public PrivateStoreSessionSettings(boolean enabled, int startCooldownMinutes) {
+    public TradeSessionSettings(boolean enabled, int startCooldownMinutes) {
         if (startCooldownMinutes < 0) {
-            throw new IllegalArgumentException("PrivateStoreSessionSettings.startCooldownMinutes must not be negative");
+            throw new IllegalArgumentException("TradeSessionSettings.startCooldownMinutes must not be negative");
         }
         this.enabled = enabled;
         this.startCooldownMinutes = startCooldownMinutes;
@@ -40,8 +40,8 @@ public final class PrivateStoreSessionSettings {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof PrivateStoreSessionSettings)) return false;
-        PrivateStoreSessionSettings that = (PrivateStoreSessionSettings) o;
+        if (!(o instanceof TradeSessionSettings)) return false;
+        TradeSessionSettings that = (TradeSessionSettings) o;
         return enabled == that.enabled && startCooldownMinutes == that.startCooldownMinutes;
     }
 
@@ -52,8 +52,7 @@ public final class PrivateStoreSessionSettings {
 
     @Override
     public String toString() {
-        return "PrivateStoreSessionSettings[enabled=" + enabled + ", startCooldownMinutes=" + startCooldownMinutes
-                + "]";
+        return "TradeSessionSettings[enabled=" + enabled + ", startCooldownMinutes=" + startCooldownMinutes + "]";
     }
 
     public static final class Builder {
@@ -70,8 +69,8 @@ public final class PrivateStoreSessionSettings {
             return this;
         }
 
-        public PrivateStoreSessionSettings build() {
-            return new PrivateStoreSessionSettings(enabled, startCooldownMinutes);
+        public TradeSessionSettings build() {
+            return new TradeSessionSettings(enabled, startCooldownMinutes);
         }
     }
 }

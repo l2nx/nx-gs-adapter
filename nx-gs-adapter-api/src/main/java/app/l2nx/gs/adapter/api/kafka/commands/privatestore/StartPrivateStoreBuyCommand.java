@@ -9,10 +9,9 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Buy store ("wanted" list): the owner buys the templates of {@link #getLines()} from any seller. Adena is not reserved
- * at start; the host checks it at start and on every fill. A repeated {@code itemTemplateId} is
- * {@code DUPLICATE_ITEM_TEMPLATE_ID}; a total of {@code count * priceAdena} plus fee beyond the host's adena limit is
- * {@code ADENA_OVERFLOW}.
+ * Buy store ("wanted" list): the owner buys the templates of {@link #getLines()} from any seller. Adena is not reserved;
+ * the host checks it at start and on every fill. A repeated {@code itemTemplateId} is
+ * {@code DUPLICATE_ITEM_TEMPLATE_ID}; a total beyond the host's adena limit is {@code ADENA_OVERFLOW}.
  */
 public final class StartPrivateStoreBuyCommand extends StartPrivateStoreCommand {
 
@@ -20,7 +19,7 @@ public final class StartPrivateStoreBuyCommand extends StartPrivateStoreCommand 
     private final @Nullable Integer buyerFeePercent;
 
     public StartPrivateStoreBuyCommand(
-            int characterId,
+            long characterId,
             @Nullable String title,
             List<WantedLine> lines,
             @Nullable Integer buyerFeePercent,
@@ -84,7 +83,7 @@ public final class StartPrivateStoreBuyCommand extends StartPrivateStoreCommand 
     }
 
     public static final class Builder {
-        private int characterId;
+        private long characterId;
         private @Nullable String title;
         private @Nullable List<WantedLine> lines;
         private @Nullable Integer buyerFeePercent;
@@ -94,7 +93,7 @@ public final class StartPrivateStoreBuyCommand extends StartPrivateStoreCommand 
         private @Nullable UUID idempotencyKey;
         private CommandInitiator initiator;
 
-        public Builder characterId(int characterId) {
+        public Builder characterId(long characterId) {
             this.characterId = characterId;
             return this;
         }

@@ -6,13 +6,13 @@ import app.l2nx.gs.adapter.api.kafka.sync.settings.app.CharacterSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ChatSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ClassChangeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FishingSessionSettings;
-import app.l2nx.gs.adapter.api.kafka.sync.settings.app.PrivateStoreSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ReviveSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.TradeSessionSettings;
 import app.l2nx.gs.adapter.api.spi.capability.NxAppRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppSessionRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.FishingSessionRules;
-import app.l2nx.gs.adapter.api.spi.model.appsettings.PrivateStoreSessionRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.TradeSessionRules;
 import app.l2nx.gs.log.NxLog;
 import app.l2nx.gs.log.NxLogFactory;
 import java.nio.file.Path;
@@ -88,8 +88,7 @@ public final class AppSettingsRuntime implements NxAppRules {
             try {
                 startWatching(AppSettingsFile.location(configFile));
             } finally {
-                // only now: NxAdapter.appRules() reads the flag without the lock and must not get the defaults of a
-                // first load still in progress
+                // set last: NxAdapter.appRules() reads the flag unlocked and must not see defaults mid-load
                 initialized = true;
             }
         }
@@ -146,7 +145,7 @@ public final class AppSettingsRuntime implements NxAppRules {
     static AppSettings toSettings(AppRules rules, Instant updatedAt) {
         AppSessionRules appSession = rules.appSession();
         FishingSessionRules fishing = appSession.fishing();
-        PrivateStoreSessionRules privateStore = appSession.privateStore();
+        TradeSessionRules trade = appSession.trade();
         return AppSettings.builder()
                 .appSession(AppSessionSettings.builder()
                         .recentlyLeftGameMinutes(appSession.recentlyLeftGameMinutes())
@@ -157,8 +156,7 @@ public final class AppSettingsRuntime implements NxAppRules {
                                 fishing.startCooldownMinutes(),
                                 TimeUnit.MINUTES.toMillis(fishing.minDurationMinutes()),
                                 TimeUnit.MINUTES.toMillis(fishing.maxDurationMinutes())))
-                        .privateStore(new PrivateStoreSessionSettings(
-                                privateStore.enabled(), privateStore.startCooldownMinutes()))
+                        .trade(new TradeSessionSettings(trade.enabled(), trade.startCooldownMinutes()))
                         .build())
                 .character(new CharacterSettings(
                         new ReviveSettings(rules.character().revive().enabled()),

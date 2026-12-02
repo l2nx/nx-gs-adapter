@@ -1,6 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.events.olympiad;
 
-import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.kafka.events.olympiad.model.OlympiadGameType;
 import app.l2nx.gs.adapter.api.kafka.events.olympiad.model.OlympiadMatchReason;
 import app.l2nx.gs.adapter.api.kafka.events.olympiad.model.OlympiadMatchResult;
@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Closed Olympiad 1v1 match; one event per participant (self-perspective), both sharing {@link #getMatchId() matchId}.
  * <p>Emitted for every points-changing conclusion incl. no-fight cases (see {@link OlympiadMatchReason}); {@link #getFightStartedAt() fightStartedAt} is {@code null} when no combat occurred.
- * <p>{@link #getMetadata() metadata} is an optional open string-to-string map; {@code null} when absent, consumers ignore unknown keys.
+ * <p>{@link #getMetadata() metadata}: open map, {@code null} when absent; consumers ignore unknown keys.
  */
 public final class OlympiadMatchResultEvent {
 
@@ -21,13 +21,11 @@ public final class OlympiadMatchResultEvent {
     private final OlympiadGameType gameType;
 
     private final long characterId;
-    private final int classId;
-    private final @Nullable CharacterClass clazz;
+    private final @Nullable CharacterClassRef clazz;
     private final @Nullable Long clanId;
 
     private final long opponentCharacterId;
-    private final int opponentClassId;
-    private final @Nullable CharacterClass opponentClazz;
+    private final @Nullable CharacterClassRef opponentClazz;
     private final @Nullable Long opponentClanId;
 
     private final OlympiadMatchResult result;
@@ -48,12 +46,10 @@ public final class OlympiadMatchResultEvent {
             int olympiadCycle,
             OlympiadGameType gameType,
             long characterId,
-            int classId,
-            @Nullable CharacterClass clazz,
+            @Nullable CharacterClassRef clazz,
             @Nullable Long clanId,
             long opponentCharacterId,
-            int opponentClassId,
-            @Nullable CharacterClass opponentClazz,
+            @Nullable CharacterClassRef opponentClazz,
             @Nullable Long opponentClanId,
             OlympiadMatchResult result,
             OlympiadMatchReason reason,
@@ -69,11 +65,9 @@ public final class OlympiadMatchResultEvent {
         this.olympiadCycle = olympiadCycle;
         this.gameType = gameType;
         this.characterId = characterId;
-        this.classId = classId;
         this.clazz = clazz;
         this.clanId = clanId;
         this.opponentCharacterId = opponentCharacterId;
-        this.opponentClassId = opponentClassId;
         this.opponentClazz = opponentClazz;
         this.opponentClanId = opponentClanId;
         this.result = result;
@@ -109,13 +103,8 @@ public final class OlympiadMatchResultEvent {
         return characterId;
     }
 
-    /** Legacy host-numbered class id; consumers MUST prefer {@link #getClazz() clazz} when non-null. */
-    public int getClassId() {
-        return classId;
-    }
-
-    /** {@code null} from hosts not yet migrated (fall back to {@link #getClassId() classId}) or when the class is outside the canonical {@link CharacterClass} set. */
-    public @Nullable CharacterClass getClazz() {
+    /** Class at match time, token + tier; {@code null} when the host cannot map it. */
+    public @Nullable CharacterClassRef getClazz() {
         return clazz;
     }
 
@@ -128,13 +117,8 @@ public final class OlympiadMatchResultEvent {
         return opponentCharacterId;
     }
 
-    /** Legacy host-numbered opponent class id; consumers MUST prefer {@link #getOpponentClazz() opponentClazz} when non-null. */
-    public int getOpponentClassId() {
-        return opponentClassId;
-    }
-
-    /** {@code null} pre-migration (fall back to {@link #getOpponentClassId() opponentClassId}) or for a non-canonical source class. */
-    public @Nullable CharacterClass getOpponentClazz() {
+    /** Opponent's class at match time, token + tier; {@code null} when the host cannot map it. */
+    public @Nullable CharacterClassRef getOpponentClazz() {
         return opponentClazz;
     }
 
@@ -185,11 +169,9 @@ public final class OlympiadMatchResultEvent {
                 .olympiadCycle(olympiadCycle)
                 .gameType(gameType)
                 .characterId(characterId)
-                .classId(classId)
                 .clazz(clazz)
                 .clanId(clanId)
                 .opponentCharacterId(opponentCharacterId)
-                .opponentClassId(opponentClassId)
                 .opponentClazz(opponentClazz)
                 .opponentClanId(opponentClanId)
                 .result(result)
@@ -214,11 +196,9 @@ public final class OlympiadMatchResultEvent {
         OlympiadMatchResultEvent that = (OlympiadMatchResultEvent) o;
         return olympiadCycle == that.olympiadCycle
                 && characterId == that.characterId
-                && classId == that.classId
-                && clazz == that.clazz
+                && Objects.equals(clazz, that.clazz)
                 && opponentCharacterId == that.opponentCharacterId
-                && opponentClassId == that.opponentClassId
-                && opponentClazz == that.opponentClazz
+                && Objects.equals(opponentClazz, that.opponentClazz)
                 && pointsBefore == that.pointsBefore
                 && pointsAfter == that.pointsAfter
                 && damageDealt == that.damageDealt
@@ -243,11 +223,9 @@ public final class OlympiadMatchResultEvent {
                 olympiadCycle,
                 gameType,
                 characterId,
-                classId,
                 clazz,
                 clanId,
                 opponentCharacterId,
-                opponentClassId,
                 opponentClazz,
                 opponentClanId,
                 result,
@@ -268,11 +246,9 @@ public final class OlympiadMatchResultEvent {
                 + ", olympiadCycle=" + olympiadCycle
                 + ", gameType=" + gameType
                 + ", characterId=" + characterId
-                + ", classId=" + classId
                 + ", clazz=" + clazz
                 + ", clanId=" + clanId
                 + ", opponentCharacterId=" + opponentCharacterId
-                + ", opponentClassId=" + opponentClassId
                 + ", opponentClazz=" + opponentClazz
                 + ", opponentClanId=" + opponentClanId
                 + ", result=" + result
@@ -292,12 +268,10 @@ public final class OlympiadMatchResultEvent {
         private int olympiadCycle;
         private OlympiadGameType gameType;
         private long characterId;
-        private int classId;
-        private @Nullable CharacterClass clazz;
+        private @Nullable CharacterClassRef clazz;
         private @Nullable Long clanId;
         private long opponentCharacterId;
-        private int opponentClassId;
-        private @Nullable CharacterClass opponentClazz;
+        private @Nullable CharacterClassRef opponentClazz;
         private @Nullable Long opponentClanId;
         private OlympiadMatchResult result;
         private OlympiadMatchReason reason;
@@ -334,12 +308,7 @@ public final class OlympiadMatchResultEvent {
             return this;
         }
 
-        public Builder classId(int classId) {
-            this.classId = classId;
-            return this;
-        }
-
-        public Builder clazz(@Nullable CharacterClass clazz) {
+        public Builder clazz(@Nullable CharacterClassRef clazz) {
             this.clazz = clazz;
             return this;
         }
@@ -354,12 +323,7 @@ public final class OlympiadMatchResultEvent {
             return this;
         }
 
-        public Builder opponentClassId(int opponentClassId) {
-            this.opponentClassId = opponentClassId;
-            return this;
-        }
-
-        public Builder opponentClazz(@Nullable CharacterClass opponentClazz) {
+        public Builder opponentClazz(@Nullable CharacterClassRef opponentClazz) {
             this.opponentClazz = opponentClazz;
             return this;
         }
@@ -421,11 +385,9 @@ public final class OlympiadMatchResultEvent {
                     olympiadCycle,
                     gameType,
                     characterId,
-                    classId,
                     clazz,
                     clanId,
                     opponentCharacterId,
-                    opponentClassId,
                     opponentClazz,
                     opponentClanId,
                     result,

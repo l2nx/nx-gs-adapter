@@ -6,11 +6,8 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What a host command handler asks the app-session engine to start, after applying every rule of its own. The engine
- * checks only the session table's invariants.
- *
- * <p>Values are validated against the table's columns here, so a bad request fails in the handler rather than as an SQL
- * error. Blank optional strings become {@code null}.</p>
+ * A start the host handler asks of the engine after its own rules; the engine checks only the session table's
+ * invariants. Values are validated against the table's columns here, and blank optional strings become {@code null}.
  */
 public final class AppSessionStartRequest {
 
@@ -20,7 +17,7 @@ public final class AppSessionStartRequest {
     static final int SPOT_POOL_MAX = 32;
 
     private final UUID idempotencyKey;
-    private final int characterId;
+    private final long characterId;
     private final ActivityType activity;
     private final String accountName;
     private final @Nullable UUID masterAccountId;
@@ -37,7 +34,7 @@ public final class AppSessionStartRequest {
 
     public AppSessionStartRequest(
             UUID idempotencyKey,
-            int characterId,
+            long characterId,
             ActivityType activity,
             String accountName,
             @Nullable UUID masterAccountId,
@@ -53,9 +50,9 @@ public final class AppSessionStartRequest {
             @Nullable String typeState) {
         this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "AppSessionStartRequest.idempotencyKey");
         this.activity = Objects.requireNonNull(activity, "AppSessionStartRequest.activity");
-        if (activity != ActivityType.OFFLINE_FISHING && activity != ActivityType.OFFLINE_PRIVATE_STORE) {
+        if (activity != ActivityType.OFFLINE_FISHING && activity != ActivityType.OFFLINE_TRADE) {
             throw new IllegalArgumentException(
-                    "AppSessionStartRequest.activity must be a session type (OFFLINE_FISHING, OFFLINE_PRIVATE_STORE): "
+                    "AppSessionStartRequest.activity must be a session type (OFFLINE_FISHING, OFFLINE_TRADE): "
                             + activity);
         }
         this.characterId = characterId;
@@ -80,16 +77,13 @@ public final class AppSessionStartRequest {
     }
 
     /**
-     * Trimmed, required, at most {@value #SPOT_POOL_MAX} characters. {@code NxAppSessions.check} validates with this
+     * Trimmed, non-blank, at most {@value #SPOT_POOL_MAX} characters. {@code NxAppSessions.check} validates with this
      * and {@link #requireValidSpotId}, so a check never accepts a spot a start would reject.
-     *
-     * @throws IllegalArgumentException when the value is blank or too long
      */
     public static String normalizeSpotPool(@Nullable String spotPool) {
         return required(spotPool, "spotPool", SPOT_POOL_MAX);
     }
 
-    /** @throws IllegalArgumentException when {@code spotId} is negative */
     public static int requireValidSpotId(int spotId) {
         if (spotId < 0) {
             throw new IllegalArgumentException("AppSessionStartRequest.spotId must not be negative");
@@ -124,7 +118,7 @@ public final class AppSessionStartRequest {
         return idempotencyKey;
     }
 
-    public int getCharacterId() {
+    public long getCharacterId() {
         return characterId;
     }
 
@@ -136,7 +130,7 @@ public final class AppSessionStartRequest {
         return accountName;
     }
 
-    /** The initiator's user id, used by the host's master-account rules. */
+    /** The initiator's user id. */
     public @Nullable UUID getMasterAccountId() {
         return masterAccountId;
     }
@@ -145,7 +139,6 @@ public final class AppSessionStartRequest {
         return hwid;
     }
 
-    /** Returned in the session's presence events. */
     public @Nullable String getInitiatorIp() {
         return initiatorIp;
     }
@@ -260,7 +253,7 @@ public final class AppSessionStartRequest {
 
     public static final class Builder {
         private @Nullable UUID idempotencyKey;
-        private int characterId;
+        private long characterId;
         private @Nullable ActivityType activity;
         private @Nullable String accountName;
         private @Nullable UUID masterAccountId;
@@ -280,7 +273,7 @@ public final class AppSessionStartRequest {
             return this;
         }
 
-        public Builder characterId(int characterId) {
+        public Builder characterId(long characterId) {
             this.characterId = characterId;
             return this;
         }

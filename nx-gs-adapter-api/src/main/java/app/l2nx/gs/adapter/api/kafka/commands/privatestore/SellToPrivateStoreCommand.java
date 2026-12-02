@@ -12,13 +12,12 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Remote sale into another character's open buy-store, the mirror of {@link BuyFromPrivateStoreCommand}.
- * All-or-nothing: every line matches a line of the store by item template and exact price at the requested count, or
- * nothing is charged or moved.
+ * All-or-nothing: every line must match a store line by item template and exact price, or nothing is charged or moved.
  */
 public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand<SellToPrivateStoreResult> {
 
-    private final int sellerCharacterId;
-    private final int buyerCharacterId;
+    private final long sellerCharacterId;
+    private final long buyerCharacterId;
     private final List<SellLine> lines;
     private final @Nullable Integer sellerFeePercent;
     private final Instant deadline;
@@ -29,8 +28,8 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
     private final CommandInitiator initiator;
 
     public SellToPrivateStoreCommand(
-            int sellerCharacterId,
-            int buyerCharacterId,
+            long sellerCharacterId,
+            long buyerCharacterId,
             List<SellLine> lines,
             @Nullable Integer sellerFeePercent,
             Instant deadline,
@@ -46,7 +45,8 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
             throw new IllegalArgumentException("buyerCharacterId must be positive (got " + buyerCharacterId + ")");
         }
         if (sellerCharacterId == buyerCharacterId) {
-            throw new IllegalArgumentException("sellerCharacterId must differ from buyerCharacterId (got " + sellerCharacterId + ")");
+            throw new IllegalArgumentException(
+                    "sellerCharacterId must differ from buyerCharacterId (got " + sellerCharacterId + ")");
         }
         if (lines == null || lines.isEmpty()) {
             throw new IllegalArgumentException("lines is required and must be non-empty");
@@ -90,28 +90,26 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
     }
 
     /** Acts from the app; need not be online, in range or in the store owner's instance, the host loads an offline character. */
-    public int getSellerCharacterId() {
+    public long getSellerCharacterId() {
         return sellerCharacterId;
     }
 
     /** Owner of the buy-store; must be in the world (online or offline-trading) with a buy-store open. */
-    public int getBuyerCharacterId() {
+    public long getBuyerCharacterId() {
         return buyerCharacterId;
     }
 
     /**
-     * {@code itemId} is the instance in the seller's inventory, {@code priceAdena} the buy-store line's unit price the
-     * seller saw; the item template is taken from the instance. Fields beyond that are an optimistic lock, not a search
-     * filter: a mismatch against the live store fails the whole command.
+     * {@code itemId} is the instance in the seller's inventory, {@code priceAdena} the unit price the seller saw. Other
+     * fields are an optimistic lock, not a search filter: a mismatch with the live store fails the whole command.
      */
     public List<SellLine> getLines() {
         return lines;
     }
 
     /**
-     * Whole percent withheld from the proceeds and burned, {@code 0} = no fee, at most
-     * {@link PrivateStoreFee#MAX_SELLER_FEE_PERCENT}. Missing (Gson bypasses the constructor), negative or above the cap
-     * is {@code VALIDATION_FAILED}, never read as {@code 0}.
+     * Whole percent withheld and burned, {@code 0} = no fee, at most {@link PrivateStoreFee#MAX_SELLER_FEE_PERCENT}.
+     * Missing (Gson bypasses the constructor), negative or above the cap is {@code VALIDATION_FAILED}.
      */
     public @Nullable Integer getSellerFeePercent() {
         return sellerFeePercent;
@@ -209,8 +207,8 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
     }
 
     public static final class Builder {
-        private int sellerCharacterId;
-        private int buyerCharacterId;
+        private long sellerCharacterId;
+        private long buyerCharacterId;
         private List<SellLine> lines;
         private @Nullable Integer sellerFeePercent;
         private Instant deadline;
@@ -220,12 +218,12 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
         private boolean ownerVerified;
         private CommandInitiator initiator;
 
-        public Builder sellerCharacterId(int sellerCharacterId) {
+        public Builder sellerCharacterId(long sellerCharacterId) {
             this.sellerCharacterId = sellerCharacterId;
             return this;
         }
 
-        public Builder buyerCharacterId(int buyerCharacterId) {
+        public Builder buyerCharacterId(long buyerCharacterId) {
             this.buyerCharacterId = buyerCharacterId;
             return this;
         }

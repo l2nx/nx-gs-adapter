@@ -67,7 +67,7 @@ class CharacterPresenceEventTest {
                         "offline resumed",
                         appStart()
                                 .online(false)
-                                .logoutReason(LogoutReason.APP_TIME_UP)
+                                .logoutReason(LogoutReason.TIME_UP)
                                 .resumed(true),
                         IllegalArgumentException.class),
                 Arguments.of(
@@ -87,7 +87,7 @@ class CharacterPresenceEventTest {
                         "app end with every field",
                         appStart()
                                 .online(false)
-                                .logoutReason(LogoutReason.APP_DAILY_LIMIT)
+                                .logoutReason(LogoutReason.DAILY_LIMIT)
                                 .sessionId(sessionId)
                                 .accountName("acc")
                                 .ip("1.2.3.4")
@@ -121,20 +121,54 @@ class CharacterPresenceEventTest {
             assertThrows(expected, builder::build);
         }
 
-        @Test
-        void constructor_shouldAcceptClient_whenActivityMarksANativeStoreSession() {
-            CharacterPresenceEvent actual =
-                    clientLogin().activity(ActivityType.OFFLINE_PRIVATE_STORE).build();
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(
+                value = ActivityType.class,
+                names = {"OFFLINE_TRADE", "OFFLINE_AUTO_HUNT"})
+        void constructor_shouldAcceptClient_whenActivityMarksANativeOfflineSession(ActivityType activity) {
+            CharacterPresenceEvent actual = clientLogin().activity(activity).build();
 
-            assertEquals(ActivityType.OFFLINE_PRIVATE_STORE, actual.getActivity());
+            assertEquals(activity, actual.getActivity());
         }
 
         @ParameterizedTest(name = "{0}")
-        @EnumSource(value = ActivityType.class, mode = EnumSource.Mode.EXCLUDE, names = "OFFLINE_PRIVATE_STORE")
-        void constructor_shouldRejectClient_whenActivityIsNotTheNativeStore(ActivityType activity) {
+        @EnumSource(
+                value = ActivityType.class,
+                mode = EnumSource.Mode.EXCLUDE,
+                names = {"OFFLINE_TRADE", "OFFLINE_AUTO_HUNT"})
+        void constructor_shouldRejectClient_whenActivityIsNotANativeOfflineActivity(ActivityType activity) {
             CharacterPresenceEvent.Builder builder = clientLogin().activity(activity);
 
             assertThrows(IllegalArgumentException.class, builder::build);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(
+                value = ActivityType.class,
+                mode = EnumSource.Mode.EXCLUDE,
+                names = {"OFFLINE_FISHING", "OFFLINE_TRADE"})
+        void constructor_shouldRejectApp_whenActivityIsNotAnAppSessionType(ActivityType activity) {
+            CharacterPresenceEvent.Builder builder = appStart().activity(activity);
+
+            assertThrows(IllegalArgumentException.class, builder::build);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(ActivityType.class)
+        void constructor_shouldRejectHeadless_whenAnActivityIsSet(ActivityType activity) {
+            CharacterPresenceEvent.Builder builder =
+                    clientLogin().source(SessionSource.HEADLESS).activity(activity);
+
+            assertThrows(IllegalArgumentException.class, builder::build);
+        }
+
+        @Test
+        void constructor_shouldAcceptHeadless_whenTheSessionHasNoActivity() {
+            CharacterPresenceEvent actual =
+                    clientLogin().source(SessionSource.HEADLESS).build();
+
+            assertEquals(SessionSource.HEADLESS, actual.getSource());
+            assertNull(actual.getActivity());
         }
 
         @Test
@@ -146,7 +180,7 @@ class CharacterPresenceEventTest {
                     result,
                     appStart()
                             .online(false)
-                            .logoutReason(LogoutReason.APP_OVERWEIGHT)
+                            .logoutReason(LogoutReason.OVERWEIGHT)
                             .result(result)
                             .build()
                             .getResult());
@@ -241,14 +275,14 @@ class CharacterPresenceEventTest {
             Gson gson = new Gson();
             CharacterPresenceEvent original = appStart()
                     .online(false)
-                    .logoutReason(LogoutReason.APP_STOPPED_BEFORE_RESTORE)
+                    .logoutReason(LogoutReason.STOPPED_BEFORE_RESTORE)
                     .build();
 
             String json = gson.toJson(original);
 
             assertTrue(json.contains("\"source\":\"APP\""));
             assertTrue(json.contains("\"activity\":\"OFFLINE_FISHING\""));
-            assertTrue(json.contains("\"logoutReason\":\"APP_STOPPED_BEFORE_RESTORE\""));
+            assertTrue(json.contains("\"logoutReason\":\"STOPPED_BEFORE_RESTORE\""));
             assertEquals(original, gson.fromJson(json, CharacterPresenceEvent.class));
         }
 

@@ -13,14 +13,18 @@ import java.util.UUID;
  */
 public final class StopOfflineFishingCommand implements OwnerVerified, NxCommand<StopOfflineFishingResult> {
 
-    private final int characterId;
+    private final long characterId;
     private final boolean ownerVerified;
     private final Instant deadline;
     private final UUID idempotencyKey;
     private final CommandInitiator initiator;
 
     public StopOfflineFishingCommand(
-            int characterId, boolean ownerVerified, Instant deadline, UUID idempotencyKey, CommandInitiator initiator) {
+            long characterId,
+            boolean ownerVerified,
+            Instant deadline,
+            UUID idempotencyKey,
+            CommandInitiator initiator) {
         this.characterId = characterId;
         this.ownerVerified = ownerVerified;
         this.deadline = Objects.requireNonNull(deadline, "deadline");
@@ -28,7 +32,7 @@ public final class StopOfflineFishingCommand implements OwnerVerified, NxCommand
         this.initiator = Objects.requireNonNull(initiator, "initiator");
     }
 
-    public int getCharacterId() {
+    public long getCharacterId() {
         return characterId;
     }
 
@@ -89,13 +93,13 @@ public final class StopOfflineFishingCommand implements OwnerVerified, NxCommand
     }
 
     public static final class Builder {
-        private int characterId;
+        private long characterId;
         private boolean ownerVerified;
         private Instant deadline;
         private UUID idempotencyKey;
         private CommandInitiator initiator;
 
-        public Builder characterId(int characterId) {
+        public Builder characterId(long characterId) {
             this.characterId = characterId;
             return this;
         }

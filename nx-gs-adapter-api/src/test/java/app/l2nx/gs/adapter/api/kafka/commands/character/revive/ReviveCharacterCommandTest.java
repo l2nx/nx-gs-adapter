@@ -39,7 +39,7 @@ class ReviveCharacterCommandTest {
 
     private static ReviveCharacterCommand.Builder command() {
         return ReviveCharacterCommand.builder()
-                .characterId(5)
+                .characterId(5_000_000_000L)
                 .restartPoint(RestartPoint.TOWN)
                 .disconnectClient(true)
                 .ownerVerified(true)
@@ -105,7 +105,7 @@ class ReviveCharacterCommandTest {
         void gson_shouldRoundtripAllFields() {
             ReviveCharacterCommand expected = command().build();
 
-            assertEquals(5, expected.getCharacterId());
+            assertEquals(5_000_000_000L, expected.getCharacterId());
             assertEquals(TestInitiators.USER, expected.getInitiator());
             assertEquals("TOWN", expected.getRestartPoint());
             assertTrue(expected.isDisconnectClient());

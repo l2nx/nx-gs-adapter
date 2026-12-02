@@ -253,7 +253,7 @@ class AppSessionsRuntimeTest {
             }
 
             CompletableFuture<Optional<OfflineSession>> actual = read.equals("byCharacter")
-                    ? facade.findLastStartedByCharacter(7, ActivityType.OFFLINE_PRIVATE_STORE)
+                    ? facade.findLastStartedByCharacter(7, ActivityType.OFFLINE_TRADE)
                     : facade.findLastStartedByMasterAccount(UUID.randomUUID(), ActivityType.OFFLINE_FISHING);
 
             assertEquals(state, facade.state());
@@ -265,14 +265,14 @@ class AppSessionsRuntimeTest {
         void findLastStartedByCharacter_shouldReadTheEngine_whenItRuns() {
             InMemoryOfflineSessionStore store = new InMemoryOfflineSessionStore();
             OfflineSession closed = openSession(7).toBuilder()
-                    .activity(ActivityType.OFFLINE_PRIVATE_STORE)
+                    .activity(ActivityType.OFFLINE_TRADE)
                     .build();
             store.seed(closed);
-            store.close(closed.getId(), 0L, closed.getStartedAt().plusSeconds(30), LogoutReason.APP_STOPPED, null);
+            store.close(closed.getId(), 0L, closed.getStartedAt().plusSeconds(30), LogoutReason.STOPPED, null);
             AppSessionsFacade facade = new AppSessionsFacade(10L);
             facade.ready(bootedEngine(store));
 
-            Optional<OfflineSession> actual = facade.findLastStartedByCharacter(7, ActivityType.OFFLINE_PRIVATE_STORE)
+            Optional<OfflineSession> actual = facade.findLastStartedByCharacter(7, ActivityType.OFFLINE_TRADE)
                     .join();
 
             assertEquals(closed.getId(), actual.get().getId());

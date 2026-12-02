@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The engine enforces only the table's invariants; every business rule is the host's, checked before {@link #start}.
- * Where the engine does not run, starts answer {@code UNAVAILABLE}, lookups find nothing and the rest does nothing.
+ * Where the engine does not run, starts answer {@code UNAVAILABLE}, in-memory lookups find nothing and the rest does nothing.
  * No method throws; never wait for a returned future on the adapter IO pool ({@code ctx.io()}).
  */
 public interface NxAppSessions {
@@ -25,29 +25,28 @@ public interface NxAppSessions {
     CompletableFuture<AppSessionStartOutcome> start(AppSessionStartRequest request);
 
     /**
-     * Check mode of {@link #start}: runs the engine's start checks in the start's order and writes nothing, takes no
-     * spot, places no character and calls no {@link OfflineSessionHost} method. Refusals match the start's, same data;
-     * skipping {@code placeInWorld} misses none, since it repeats rules the host's steps already checked.
+     * Check mode of {@link #start}: the same checks and refusals in the start's order, with no side effects (no spot,
+     * no placement, no {@link OfflineSessionHost} call). Skipping {@code placeInWorld} misses no refusal: it repeats
+     * rules the host's steps already checked.
      *
      * @param spotPool validated and trimmed by {@link AppSessionStartRequest#normalizeSpotPool}, as a start's
      * @param spotId validated by {@link AppSessionStartRequest#requireValidSpotId}, as a start's
      */
-    CompletableFuture<AppSessionCheckOutcome> check(int characterId, String spotPool, int spotId);
+    CompletableFuture<AppSessionCheckOutcome> check(long characterId, String spotPool, int spotId);
 
     /**
-     * Stops the character's open session of {@code activity} with {@code APP_STOPPED}, or with
-     * {@code APP_STOPPED_BEFORE_RESTORE} when the restore after a restart has not reached it yet.
+     * Stops the character's open session of {@code activity} with {@code STOPPED}, or with
+     * {@code STOPPED_BEFORE_RESTORE} when the restore after a restart has not reached it yet.
      *
      * @return the closed session, or empty when none is open (an idempotent success)
      */
-    CompletableFuture<Optional<OfflineSession>> stop(int characterId, ActivityType activity);
+    CompletableFuture<Optional<OfflineSession>> stop(long characterId, ActivityType activity);
 
     /**
      * The host's action ended on its own; closes asynchronously, so the game thread may call it. {@code reason} is one
-     * of {@code APP_TIME_UP} (a session without a plan whose host time ran out, e.g. a paid offline
-     * store), {@code APP_OUT_OF_BAIT}, {@code APP_BAIT_LEVEL_MISMATCH}, {@code APP_NO_ROD}, {@code APP_DAILY_LIMIT},
-     * {@code APP_INVENTORY_FULL}, {@code APP_OVERWEIGHT}, {@code APP_SOLD_OUT}, {@code APP_INTERRUPTED}, {@code BANNED},
-     * {@code KICKED}.
+     * of {@code TIME_UP} (a session without a plan whose host time ran out, e.g. a paid offline store),
+     * {@code OUT_OF_BAIT}, {@code BAIT_LEVEL_MISMATCH}, {@code NO_ROD}, {@code DAILY_LIMIT}, {@code INVENTORY_FULL},
+     * {@code OVERWEIGHT}, {@code SOLD_OUT}, {@code INTERRUPTED}, {@code BANNED}, {@code KICKED}.
      */
     void onActionEnded(UUID sessionId, LogoutReason reason);
 
@@ -58,17 +57,17 @@ public interface NxAppSessions {
     void hostReady();
 
     /**
-     * Closes the character's open session with {@code APP_LOGIN} and returns only when it is closed. On timeout (15 s,
+     * Closes the character's open session with {@code CLIENT_LOGIN} and returns only when it is closed. On timeout (15 s,
      * plus up to 30 s while booting) the result is {@link ClientLoginOutcome.Status#PENDING}: refuse the login.
      * Must not run on the thread {@link OfflineSessionHost} methods hop to, unless those hops run inline.
      */
-    ClientLoginOutcome onClientLogin(int characterId);
+    ClientLoginOutcome onClientLogin(long characterId);
 
     /**
      * In-memory, so the game thread may call it. An ended or rolled-back session whose table write failed is still
      * returned until a retry lands, because the table keeps the character busy until then.
      */
-    Optional<OfflineSession> findActive(int characterId);
+    Optional<OfflineSession> findActive(long characterId);
 
     /**
      * Inside an {@code OfflineSessionHost} callback of the same session it runs inline; from a thread that callback
@@ -98,5 +97,5 @@ public interface NxAppSessions {
             UUID masterAccountId, ActivityType activity);
 
     /** Per character; same rules as {@link #findLastStartedByMasterAccount(UUID, ActivityType)}. */
-    CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(int characterId, ActivityType activity);
+    CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(long characterId, ActivityType activity);
 }

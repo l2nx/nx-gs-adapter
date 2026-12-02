@@ -71,7 +71,7 @@ Audience: platform-side dashboard and command-flow consumers; host-side authors 
 
   | Field           | Type                        | Notes                                                                                                  |
   | --------------- | --------------------------- | ------------------------------------------------------------------------------------------------------ |
-  | `characterId`   | `int`                       | Character                                                                                              |
+  | `characterId`   | `long`                      | Character                                                                                              |
   | `type`          | `ActivityType`              | Closed enum, constant name on the wire (`UPPER_SNAKE_CASE`); see below                                 |
   | `key`           | `String?`                   | Refinement inside the type, e.g. an instance template id; `null` when the type has no sub-identity     |
   | `subtype`       | `String?`                   | Further sub-kind of the activity                                                                       |

@@ -1,61 +1,61 @@
 package app.l2nx.gs.adapter.api.kafka.events.character.model;
 
-/** Why a presence session ended; required on every {@code online=false} presence event. */
+/**
+ * Why a presence session ended; required on every {@code online=false} event. The event's {@code source} and
+ * {@code activity} say which session ended.
+ */
 public enum LogoutReason {
     LOGOUT,
 
+    /** Involuntary connection loss: network drop, client crash. */
     DISCONNECT,
 
     /**
-     * Client left while the character stays as an offline trader: the game session ends and a store session opens under
-     * a new id ({@code source = CLIENT}, {@code activity = OFFLINE_PRIVATE_STORE}).
+     * The client left while the character stays in the world in an offline activity: the game session ends and a new
+     * session opens with that activity under a new id ({@code source = CLIENT}).
      */
-    OFFLINE_PRIVATE_STORE,
+    OFFLINE,
 
-    /** Native offline store session: everything is sold or bought. An app store ends with {@link #APP_SOLD_OUT}. */
-    SOLD_OUT,
-
-    /** Client session: sent for every player still in the world at server shutdown. */
+    /** Sent for every character still in the world at server shutdown. */
     SERVER_STOP,
 
-    /** Client or app session: the character or account was banned. A client session reports a ban as this, not as {@link #DISCONNECT}. */
+    /** A client session reports a ban as this, not as {@link #DISCONNECT}. */
     BANNED,
 
-    /** Client or app session: the character was kicked. A client session reports a kick as this, not as {@link #DISCONNECT}. */
+    /** A client session reports a kick as this, not as {@link #DISCONNECT}. */
     KICKED,
 
-    /** App session: its plan ran out, or a store's paid offline time did (reported by the host). */
-    APP_TIME_UP,
+    /** The player stopped a session placed without a client. */
+    STOPPED,
 
-    APP_STOPPED,
+    /** The plan of a session ran out, or a store's paid offline time did (reported by the host). */
+    TIME_UP,
 
-    /** App session: stopped after a host restart before the restore reached the character. */
-    APP_STOPPED_BEFORE_RESTORE,
+    /** The player logged in with a client, which ends the session before the live character loads. */
+    CLIENT_LOGIN,
 
-    /** App session: the player logged in with a client, which ends the session before the live character loads. */
-    APP_LOGIN,
+    /** The game stopped the placed character's action (moved off its spot, store closed by the game, could not resume). */
+    INTERRUPTED,
 
-    APP_OUT_OF_BAIT,
+    /** Stopped after a host restart before the restore reached the character. */
+    STOPPED_BEFORE_RESTORE,
 
-    APP_BAIT_LEVEL_MISMATCH,
+    RESTORE_FAILED,
 
-    APP_NO_ROD,
+    /** An offline store sold or bought everything, native or app alike. */
+    SOLD_OUT,
 
-    APP_DAILY_LIMIT,
+    DAILY_LIMIT,
 
-    APP_INVENTORY_FULL,
+    INVENTORY_FULL,
 
-    APP_OVERWEIGHT,
+    OVERWEIGHT,
 
-    APP_SOLD_OUT,
+    OUT_OF_BAIT,
 
-    /**
-     * App session: the game stopped the placed character's action (it was moved off its spot, the store was closed by
-     * the game, or the action could not resume). Not a staff kick ({@link #KICKED}) and not the player's stop
-     * ({@link #APP_STOPPED}).
-     */
-    APP_INTERRUPTED,
+    /** The chosen bait left the hand because the character's level left its range. */
+    BAIT_LEVEL_MISMATCH,
 
-    /** App session: restoring after a host restart failed, e.g. no free spot. */
-    APP_RESTORE_FAILED
+    /** The rod left the hands: its conditions failed or it is gone. */
+    NO_ROD
 }

@@ -5,10 +5,8 @@ import java.util.*;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One service-applied line of a {@link PremiumPurchaseEvent}.
- * <p>{@link #getCode() code} SHOULD come from {@link WellKnownServices} so cross-tenant dashboards aggregate consistently; hosts MAY use private codes (e.g. {@code "myhost:my_custom_service"}), which the platform treats as opaque.
- * <p>{@link #getQty() qty} is the number of identical services applied; aggregate units sold via {@code sum(qty)}, not {@code count(*)}.
- * <p>{@link #getParams() params} is a plain {@code Map<String,String>} of per-service arguments (e.g. {@code rename}: {@code old}/{@code new}).
+ * One service-applied line of a {@link PremiumPurchaseEvent}. {@code code} SHOULD come from {@link PremiumService}; hosts MAY
+ * use private codes (e.g. {@code "myhost:my_custom_service"}), opaque to the platform. Units sold are {@code sum(qty)}, not {@code count(*)}.
  */
 public final class PurchaseService {
 
@@ -29,12 +27,12 @@ public final class PurchaseService {
         return code;
     }
 
-    /** Defaults to {@code 1}; legacy payloads without the field read as {@code 1}. */
+    /** A missing value reads as {@code 1}. */
     public long getQty() {
         return qty == null ? 1L : qty;
     }
 
-    /** Never null on read; {@code null} passed to the constructor becomes an empty map. */
+    /** Never null; a missing map reads as empty. */
     public Map<String, String> getParams() {
         return params == null ? Collections.emptyMap() : params;
     }

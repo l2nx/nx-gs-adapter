@@ -39,8 +39,8 @@ class BuyFromPrivateStoreCommandTest {
 
     private static BuyFromPrivateStoreCommand.Builder valid() {
         return BuyFromPrivateStoreCommand.builder()
-                .buyerCharacterId(1)
-                .sellerCharacterId(2)
+                .buyerCharacterId(5_000_000_001L)
+                .sellerCharacterId(5_000_000_002L)
                 .lines(Collections.singletonList(line(1)))
                 .buyerFeePercent(5)
                 .deadline(DEADLINE)
@@ -52,14 +52,14 @@ class BuyFromPrivateStoreCommandTest {
 
     @ParameterizedTest(name = "buyerCharacterId={0}")
     @CsvSource({"0", "-1"})
-    void constructor_shouldReject_whenBuyerCharacterIdNotPositive(int buyerCharacterId) {
+    void constructor_shouldReject_whenBuyerCharacterIdNotPositive(long buyerCharacterId) {
         BuyFromPrivateStoreCommand.Builder builder = valid().buyerCharacterId(buyerCharacterId);
         assertThrows(IllegalArgumentException.class, builder::build);
     }
 
     @ParameterizedTest(name = "sellerCharacterId={0}")
     @CsvSource({"0", "-1"})
-    void constructor_shouldReject_whenSellerCharacterIdNotPositive(int sellerCharacterId) {
+    void constructor_shouldReject_whenSellerCharacterIdNotPositive(long sellerCharacterId) {
         BuyFromPrivateStoreCommand.Builder builder = valid().sellerCharacterId(sellerCharacterId);
         assertThrows(IllegalArgumentException.class, builder::build);
     }
@@ -165,8 +165,8 @@ class BuyFromPrivateStoreCommandTest {
         assertEquals(MAIL_SUBJECT, copy.getMailSubject());
         assertEquals(MAIL_BODY, copy.getMailBody());
         assertTrue(copy.isOwnerVerified());
-        assertEquals(1, original.getBuyerCharacterId());
-        assertEquals(2, original.getSellerCharacterId());
+        assertEquals(5_000_000_001L, original.getBuyerCharacterId());
+        assertEquals(5_000_000_002L, original.getSellerCharacterId());
         assertEquals(DEADLINE, original.getDeadline());
         assertEquals(TestInitiators.USER, original.getInitiator());
     }

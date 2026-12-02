@@ -141,8 +141,8 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
                 + " created_at) VALUES (?, ?, ?, ?, '" + STARTED + "', ?, ?, ?)")) {
             ps.setString(1, key);
             ps.setString(2, command);
-            JdbcValues.setNullableInt(ps, 3, claim.getBuyerCharacterId());
-            JdbcValues.setNullableInt(ps, 4, claim.getSellerCharacterId());
+            JdbcValues.setNullableLong(ps, 3, claim.getBuyerCharacterId());
+            JdbcValues.setNullableLong(ps, 4, claim.getSellerCharacterId());
             JdbcValues.setNullableInt(ps, 5, claim.getMailId());
             JdbcValues.setNullableString(ps, 6, claim.getClaimJson());
             JdbcValues.setInstant(ps, 7, now);
@@ -523,8 +523,8 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
     }
 
     /**
-     * Once the commit has landed, the outcome is decided: failing to restore the lent modes or to return the
-     * connection is logged, never reported as a failed write. On a failure those secondary errors ride as suppressed.
+     * After the commit, a failure to restore the lent modes or return the connection is logged, not reported as a
+     * failed write; on a failed write those errors ride as suppressed.
      */
     private static <T> T inOwnTx(JdbcConnectionSource source, Work<T> work) throws SQLException {
         Connection con = source.getConnection();
@@ -590,8 +590,8 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
     }
 
     /**
-     * Any integrity violation counts as the duplicate it nearly always is; the follow-up read refuses when no row is
-     * there. MySQL and MariaDB raise the JDBC subclass, PostgreSQL only SQLState class {@code 23}.
+     * Any integrity violation counts as a duplicate; the follow-up read refuses when no row exists. MySQL and MariaDB
+     * raise the JDBC subclass, PostgreSQL only SQLState class {@code 23}.
      */
     static boolean isIntegrityViolation(SQLException e) {
         for (SQLException next = e; next != null; next = next.getNextException()) {
@@ -618,8 +618,8 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
                 .key(rs.getString("correlation_id"))
                 .command(rs.getString("command"))
                 .status(statusOf(rs.getString("status")))
-                .buyerCharacterId(JdbcValues.getNullableInt(rs, "buyer_char_id"))
-                .sellerCharacterId(JdbcValues.getNullableInt(rs, "seller_char_id"))
+                .buyerCharacterId(JdbcValues.getNullableLong(rs, "buyer_char_id"))
+                .sellerCharacterId(JdbcValues.getNullableLong(rs, "seller_char_id"))
                 .chargedAdena(JdbcValues.getNullableLong(rs, "charged_adena"))
                 .mailId(JdbcValues.getNullableInt(rs, "mail_id"))
                 .claimJson(rs.getString("claim_json"))

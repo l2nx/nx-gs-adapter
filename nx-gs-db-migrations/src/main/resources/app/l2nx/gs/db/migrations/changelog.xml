@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Portable across PostgreSQL, MariaDB and MySQL: abstract changes only (raw SQL only where a session setting must
-     wrap the change), enum-like columns validated in Java. -->
+<!-- Portable across PostgreSQL, MariaDB and MySQL. Changesets after 0014 are formatted SQL files included at the end,
+     with a dbms changeset per engine family where the engines differ. -->
 <databaseChangeLog
         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -216,4 +216,6 @@
             <column name="result" type="clob"/>
         </addColumn>
     </changeSet>
+
+    <include file="0015-agnostic-contract.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

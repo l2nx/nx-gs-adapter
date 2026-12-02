@@ -4,7 +4,7 @@ public enum ReviveTownMode {
     NATIVE,
     /**
      * A random spot of {@link ReviveRules#townSpotPools()} no running app session holds, else any of them; a
-     * character with karma still takes {@link #NATIVE}.
+     * character with negative reputation (karma on HighFive) still takes {@link #NATIVE}.
      */
     SPOT_POOL
 }

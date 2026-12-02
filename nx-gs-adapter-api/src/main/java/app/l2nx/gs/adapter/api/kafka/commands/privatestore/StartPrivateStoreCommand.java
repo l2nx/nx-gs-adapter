@@ -16,7 +16,7 @@ public abstract class StartPrivateStoreCommand implements OwnerVerified, NxComma
 
     public static final int MAX_TITLE_LENGTH = 29;
 
-    private final int characterId;
+    private final long characterId;
     private final @Nullable String title;
     private final @Nullable Boolean offlineAllowed;
     private final boolean ownerVerified;
@@ -25,7 +25,7 @@ public abstract class StartPrivateStoreCommand implements OwnerVerified, NxComma
     private final CommandInitiator initiator;
 
     StartPrivateStoreCommand(
-            int characterId,
+            long characterId,
             @Nullable String title,
             @Nullable Boolean offlineAllowed,
             boolean ownerVerified,
@@ -41,7 +41,7 @@ public abstract class StartPrivateStoreCommand implements OwnerVerified, NxComma
         this.initiator = Objects.requireNonNull(initiator, "initiator");
     }
 
-    public int getCharacterId() {
+    public long getCharacterId() {
         return characterId;
     }
 
@@ -105,7 +105,8 @@ public abstract class StartPrivateStoreCommand implements OwnerVerified, NxComma
 
     @Override
     public String toString() {
-        return getClass().getSimpleName() + "[characterId=" + characterId + ", title=" + title + ", " + storeFieldsToString()
+        return getClass().getSimpleName() + "[characterId=" + characterId + ", title=" + title + ", "
+                + storeFieldsToString()
                 + ", offlineAllowed=" + offlineAllowed + ", ownerVerified=" + ownerVerified + ", deadline=" + deadline
                 + ", idempotencyKey=" + idempotencyKey + ", initiator=" + initiator + "]";
     }

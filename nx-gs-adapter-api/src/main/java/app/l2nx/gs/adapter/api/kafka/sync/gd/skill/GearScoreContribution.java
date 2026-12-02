@@ -1,5 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.sync.gd.skill;
 
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -7,19 +8,19 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One gear-score contribution a skill grants; a skill may carry several (e.g. an owning bonus plus a per-level one).
- * {@link #getClassIds() classIds} restricts it to specific classes; {@code null} means every class.
+ * One gear-score contribution a skill grants. {@link #getClassIds() classIds} restricts it to the listed class nodes (token + tier); {@code null} means every class.
  */
 public final class GearScoreContribution {
 
     private final String kind;
     private final int value;
-    private final @Nullable List<Integer> classIds;
+    private final @Nullable List<CharacterClassRef> classIds;
 
-    public GearScoreContribution(String kind, int value, @Nullable List<Integer> classIds) {
+    public GearScoreContribution(String kind, int value, @Nullable List<CharacterClassRef> classIds) {
         this.kind = Objects.requireNonNull(kind, "GearScoreContribution.kind is required");
         this.value = value;
-        this.classIds = classIds == null ? null : Collections.unmodifiableList(new ArrayList<Integer>(classIds));
+        this.classIds =
+                classIds == null ? null : Collections.unmodifiableList(new ArrayList<CharacterClassRef>(classIds));
     }
 
     /** {@code OWNED} (flat), {@code PER_LEVEL} (times skill level) or {@code ENCHANT} (times enchant step). */
@@ -27,12 +28,11 @@ public final class GearScoreContribution {
         return kind;
     }
 
-    /** Points in the unit of {@link #getKind() kind}. */
     public int getValue() {
         return value;
     }
 
-    public @Nullable List<Integer> getClassIds() {
+    public @Nullable List<CharacterClassRef> getClassIds() {
         return classIds;
     }
 
@@ -65,7 +65,7 @@ public final class GearScoreContribution {
     public static final class Builder {
         private @Nullable String kind;
         private int value;
-        private @Nullable List<Integer> classIds;
+        private @Nullable List<CharacterClassRef> classIds;
 
         public Builder kind(String kind) {
             this.kind = kind;
@@ -77,7 +77,7 @@ public final class GearScoreContribution {
             return this;
         }
 
-        public Builder classIds(@Nullable List<Integer> classIds) {
+        public Builder classIds(@Nullable List<CharacterClassRef> classIds) {
             this.classIds = classIds;
             return this;
         }

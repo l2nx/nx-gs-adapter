@@ -3,6 +3,8 @@ package app.l2nx.gs.adapter.api.kafka.events.olympiad;
 import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import app.l2nx.gs.adapter.api.kafka.events.olympiad.model.OlympiadGameType;
 import app.l2nx.gs.adapter.api.kafka.events.olympiad.model.OlympiadMatchReason;
 import app.l2nx.gs.adapter.api.kafka.events.olympiad.model.OlympiadMatchResult;
@@ -45,12 +47,10 @@ class OlympiadMatchResultEventTest {
                 .olympiadCycle(7)
                 .gameType(OlympiadGameType.CLASSED)
                 .characterId(268437521L)
-                .classId(88)
-                .clazz(CharacterClass.DUELIST)
+                .clazz(new CharacterClassRef(CharacterClass.DUELIST, CharacterClassTier.THIRD))
                 .clanId(101L)
                 .opponentCharacterId(268437522L)
-                .opponentClassId(92)
-                .opponentClazz(CharacterClass.SAGITTARIUS)
+                .opponentClazz(new CharacterClassRef(CharacterClass.SAGITTARIUS, CharacterClassTier.THIRD))
                 .opponentClanId(102L)
                 .result(OlympiadMatchResult.WIN)
                 .reason(OlympiadMatchReason.NORMAL)
@@ -71,12 +71,11 @@ class OlympiadMatchResultEventTest {
         assertEquals(7, copy.getOlympiadCycle());
         assertEquals(OlympiadGameType.CLASSED, copy.getGameType());
         assertEquals(268437521L, copy.getCharacterId());
-        assertEquals(88, copy.getClassId());
-        assertEquals(CharacterClass.DUELIST, copy.getClazz());
+        assertEquals(new CharacterClassRef(CharacterClass.DUELIST, CharacterClassTier.THIRD), copy.getClazz());
         assertEquals(Long.valueOf(101L), copy.getClanId());
         assertEquals(268437522L, copy.getOpponentCharacterId());
-        assertEquals(92, copy.getOpponentClassId());
-        assertEquals(CharacterClass.SAGITTARIUS, copy.getOpponentClazz());
+        assertEquals(
+                new CharacterClassRef(CharacterClass.SAGITTARIUS, CharacterClassTier.THIRD), copy.getOpponentClazz());
         assertEquals(Long.valueOf(102L), copy.getOpponentClanId());
         assertEquals(OlympiadMatchResult.WIN, copy.getResult());
         assertEquals(OlympiadMatchReason.NORMAL, copy.getReason());
@@ -101,10 +100,8 @@ class OlympiadMatchResultEventTest {
                 .olympiadCycle(7)
                 .gameType(OlympiadGameType.CLASSED)
                 .characterId(268437521L)
-                .classId(88)
                 .clanId(101L)
                 .opponentCharacterId(268437522L)
-                .opponentClassId(92)
                 .opponentClanId(102L)
                 .result(OlympiadMatchResult.WIN)
                 .reason(OlympiadMatchReason.NORMAL)

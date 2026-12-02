@@ -74,15 +74,15 @@ final class AppSessionEngine {
     static final int MARK_BATCH = 500;
 
     static final Set<LogoutReason> HOST_END_REASONS = Collections.unmodifiableSet(EnumSet.of(
-            LogoutReason.APP_TIME_UP,
-            LogoutReason.APP_OUT_OF_BAIT,
-            LogoutReason.APP_BAIT_LEVEL_MISMATCH,
-            LogoutReason.APP_NO_ROD,
-            LogoutReason.APP_DAILY_LIMIT,
-            LogoutReason.APP_INVENTORY_FULL,
-            LogoutReason.APP_OVERWEIGHT,
-            LogoutReason.APP_SOLD_OUT,
-            LogoutReason.APP_INTERRUPTED,
+            LogoutReason.TIME_UP,
+            LogoutReason.OUT_OF_BAIT,
+            LogoutReason.BAIT_LEVEL_MISMATCH,
+            LogoutReason.NO_ROD,
+            LogoutReason.DAILY_LIMIT,
+            LogoutReason.INVENTORY_FULL,
+            LogoutReason.OVERWEIGHT,
+            LogoutReason.SOLD_OUT,
+            LogoutReason.INTERRUPTED,
             LogoutReason.BANNED,
             LogoutReason.KICKED));
 
@@ -108,12 +108,12 @@ final class AppSessionEngine {
     private final long loginCloseTimeoutMs;
 
     private final ConcurrentMap<UUID, Slot> byId = new ConcurrentHashMap<UUID, Slot>();
-    private final ConcurrentMap<Integer, Slot> byCharacter = new ConcurrentHashMap<Integer, Slot>();
-    private final ConcurrentMap<Integer, PendingWrite> pendingWrites = new ConcurrentHashMap<Integer, PendingWrite>();
+    private final ConcurrentMap<Long, Slot> byCharacter = new ConcurrentHashMap<Long, Slot>();
+    private final ConcurrentMap<Long, PendingWrite> pendingWrites = new ConcurrentHashMap<Long, PendingWrite>();
     private final AtomicBoolean retrying = new AtomicBoolean();
     /**
-     * Ends claimed by one sender: sent and not yet answered by Kafka, or acknowledged and not yet released by
-     * {@link #releasePublishedClaims}. A claimed end is never sent again.
+     * Ends claimed by one sender, from the send until {@link #releasePublishedClaims} frees them after the
+     * acknowledgement. A claimed end is never sent again.
      */
     private final Set<UUID> endsInFlight = ConcurrentHashMap.newKeySet();
 
@@ -299,9 +299,8 @@ final class AppSessionEngine {
     }
 
     /**
-     * Queued on every open session, not only running ones: a restore in flight may leave one running. No block in the
-     * column reads as a crash at the next restore, as does a host failure; a host with nothing to give stores an empty
-     * block.
+     * Queued on every open session: a restore in flight may leave one running. No block in the column (a host failure
+     * included) reads as a crash at the next restore; a host with nothing to give stores an empty block.
      */
     private void collectRunningResult(Slot slot, Map<UUID, String> blocks) {
         if (slot.phase != Phase.RUNNING) {
@@ -415,9 +414,10 @@ final class AppSessionEngine {
     }
 
     /**
-     * Mirrors {@link #start} up to its first write. Without an idempotency key every open session of the character is busy, never {@code EXISTING}.
+     * Mirrors {@link #start} up to its first write, but has no idempotency key: an open session is always busy, never
+     * {@code EXISTING}.
      */
-    CompletableFuture<AppSessionCheckOutcome> check(int characterId, String spotPool, int spotId) {
+    CompletableFuture<AppSessionCheckOutcome> check(long characterId, String spotPool, int spotId) {
         if (stopped.get()) {
             return CompletableFuture.completedFuture(AppSessionCheckOutcome.unavailable("app sessions are stopping"));
         }
@@ -435,7 +435,7 @@ final class AppSessionEngine {
         return result;
     }
 
-    private AppSessionCheckOutcome probeTable(int characterId, String spotPool, int spotId) {
+    private AppSessionCheckOutcome probeTable(long characterId, String spotPool, int spotId) {
         try {
             switch (store.probeInsert(characterId, spotPool, spotId)) {
                 case CHARACTER_ACTIVE:
@@ -452,7 +452,7 @@ final class AppSessionEngine {
         }
     }
 
-    CompletableFuture<Optional<OfflineSession>> stop(int characterId, ActivityType activity) {
+    CompletableFuture<Optional<OfflineSession>> stop(long characterId, ActivityType activity) {
         Slot slot = byCharacter.get(characterId);
         if (slot == null || slot.row.getActivity() != activity) {
             return CompletableFuture.completedFuture(Optional.<OfflineSession>empty());
@@ -460,9 +460,7 @@ final class AppSessionEngine {
         CompletableFuture<Optional<OfflineSession>> result = new CompletableFuture<Optional<OfflineSession>>();
         slot.ops.execute(() -> result.complete(close(
                 slot,
-                slot.phase == Phase.PENDING_RESTORE
-                        ? LogoutReason.APP_STOPPED_BEFORE_RESTORE
-                        : LogoutReason.APP_STOPPED)));
+                slot.phase == Phase.PENDING_RESTORE ? LogoutReason.STOPPED_BEFORE_RESTORE : LogoutReason.STOPPED)));
         return result;
     }
 
@@ -481,7 +479,7 @@ final class AppSessionEngine {
             return;
         }
         slot.ops.execute(() -> {
-            if (reason == LogoutReason.APP_TIME_UP && slot.row.getPlannedMs() != null) {
+            if (reason == LogoutReason.TIME_UP && slot.row.getPlannedMs() != null) {
                 log.error(
                         "App sessions: onActionEnded({}, {}) ignored, the engine's timer owns a session with a plan",
                         sessionId,
@@ -498,7 +496,7 @@ final class AppSessionEngine {
         });
     }
 
-    ClientLoginOutcome onClientLogin(int characterId) {
+    ClientLoginOutcome onClientLogin(long characterId) {
         Slot slot = byCharacter.get(characterId);
         if (slot == null) {
             // a session whose close is only pending in the table has already left the world
@@ -507,7 +505,7 @@ final class AppSessionEngine {
         CompletableFuture<Optional<OfflineSession>> closed = new CompletableFuture<Optional<OfflineSession>>();
         slot.ops.execute(() -> {
             try {
-                closed.complete(close(slot, LogoutReason.APP_LOGIN));
+                closed.complete(close(slot, LogoutReason.CLIENT_LOGIN));
             } catch (Throwable t) {
                 closed.completeExceptionally(t);
             }
@@ -535,14 +533,14 @@ final class AppSessionEngine {
     }
 
     /** The character is played with a client by now, which the host's {@code removeFromWorld} leaves untouched. */
-    void closeAfterLateLogin(int characterId) {
+    void closeAfterLateLogin(long characterId) {
         Slot slot = byCharacter.get(characterId);
         if (slot != null) {
-            slot.ops.execute(() -> close(slot, LogoutReason.APP_LOGIN));
+            slot.ops.execute(() -> close(slot, LogoutReason.CLIENT_LOGIN));
         }
     }
 
-    Optional<OfflineSession> findActive(int characterId) {
+    Optional<OfflineSession> findActive(long characterId) {
         Slot slot = byCharacter.get(characterId);
         if (slot != null && slot.phase != Phase.CLOSED) {
             return Optional.of(slot.view(clock.monotonicMs()));
@@ -585,7 +583,7 @@ final class AppSessionEngine {
                 row -> matches(row, masterAccountId, activity));
     }
 
-    CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(int characterId, ActivityType activity) {
+    CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(long characterId, ActivityType activity) {
         return readLastStarted(
                 limit -> store.findLatestStartedByCharacter(characterId, activity, limit),
                 row -> row.getActivity() == activity && row.getCharacterId() == characterId);
@@ -806,7 +804,7 @@ final class AppSessionEngine {
         return AppSessionStartOutcome.started(view);
     }
 
-    private <T> T characterActive(int characterId, Function<OfflineSession, T> busy, Function<String, T> unavailable) {
+    private <T> T characterActive(long characterId, Function<OfflineSession, T> busy, Function<String, T> unavailable) {
         Optional<OfflineSession> holder = store.findOpenByCharacterId(characterId);
         return holder.isPresent()
                 ? busy.apply(holder.get())
@@ -873,7 +871,7 @@ final class AppSessionEngine {
         OfflineSession row = slot.row;
         Long plannedMs = row.getPlannedMs();
         if (plannedMs != null && slot.activeMs(clock.monotonicMs()) >= plannedMs) {
-            close(slot, LogoutReason.APP_TIME_UP);
+            close(slot, LogoutReason.TIME_UP);
             return;
         }
         if (!slot.carriedRead) {
@@ -898,7 +896,7 @@ final class AppSessionEngine {
                     "App sessions: restore of session {} refused by the host: {}",
                     row.getId(),
                     placement == null ? "placeInWorld threw" : placement);
-            close(slot, LogoutReason.APP_RESTORE_FAILED);
+            close(slot, LogoutReason.RESTORE_FAILED);
             return;
         }
         slot.placed = true;
@@ -928,7 +926,7 @@ final class AppSessionEngine {
                 stored = OfflineSessionStore.PlaceResult.NOT_OPEN;
             }
             if (stored != OfflineSessionStore.PlaceResult.PLACED) {
-                close(slot, LogoutReason.APP_RESTORE_FAILED);
+                close(slot, LogoutReason.RESTORE_FAILED);
                 return;
             }
             row = moved;
@@ -942,7 +940,7 @@ final class AppSessionEngine {
                     row.getId(),
                     t.getClass().getName(),
                     t);
-            close(slot, LogoutReason.APP_RESTORE_FAILED);
+            close(slot, LogoutReason.RESTORE_FAILED);
             return;
         }
         slot.carried = null;
@@ -1072,9 +1070,8 @@ final class AppSessionEngine {
     }
 
     /**
-     * The text the row and every send of the end share. The host is asked after every {@code removeFromWorld}, placed or
-     * not, because it parks the recorder there. Without a placement in this JVM its answer is dropped and the block the
-     * last stop carried stands.
+     * The text the row and every send of the end share. The host is asked after every {@code removeFromWorld} because
+     * it parks the recorder there; without a placement in this JVM its answer is dropped and the carried block stands.
      */
     private @Nullable String endResultJson(Slot slot, OfflineSession row) {
         SessionResult answer = askHost(row);
@@ -1152,7 +1149,7 @@ final class AppSessionEngine {
         long now = clock.monotonicMs();
         Long plannedMs = slot.row.getPlannedMs();
         if (plannedMs != null && slot.activeMs(now) >= plannedMs) {
-            close(slot, LogoutReason.APP_TIME_UP);
+            close(slot, LogoutReason.TIME_UP);
         } else {
             armEndTimer(slot, now);
         }
@@ -1312,7 +1309,6 @@ final class AppSessionEngine {
         }
     }
 
-    /** One write per {@value #MARK_BATCH} acknowledged ends; acknowledgements arriving meanwhile join the batch. */
     private void markAcknowledgedEnds() {
         markScheduled.set(false);
         List<UUID> batch = new ArrayList<UUID>();
@@ -1369,7 +1365,7 @@ final class AppSessionEngine {
             return;
         }
         try {
-            for (Map.Entry<Integer, PendingWrite> entry : pendingWrites.entrySet()) {
+            for (Map.Entry<Long, PendingWrite> entry : pendingWrites.entrySet()) {
                 PendingWrite pending = entry.getValue();
                 OfflineSession session = pending.session;
                 String what = pending.delete ? "rollback" : "close";

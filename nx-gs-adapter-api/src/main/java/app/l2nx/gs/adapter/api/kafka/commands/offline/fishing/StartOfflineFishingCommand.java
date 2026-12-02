@@ -11,13 +11,13 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Sends a character fishing without a client. The host decides every rule; a refusal carries a reason under
- * {@link AppSessionRefusal#REASON} in {@link CommandProblem#getExtensions() CommandProblem.extensions}. Gson bypasses
- * the constructor, so the handler re-validates.
+ * A refusal carries its reason under {@link AppSessionRefusal#REASON} in
+ * {@link CommandProblem#getExtensions() CommandProblem.extensions}. Gson bypasses the constructor, so the handler
+ * re-validates.
  */
 public final class StartOfflineFishingCommand implements OwnerVerified, NxCommand<StartOfflineFishingResult> {
 
-    private final int characterId;
+    private final long characterId;
     private final long durationMs;
     private final int rodItemId;
     private final int baitItemId;
@@ -28,7 +28,7 @@ public final class StartOfflineFishingCommand implements OwnerVerified, NxComman
     private final CommandInitiator initiator;
 
     public StartOfflineFishingCommand(
-            int characterId,
+            long characterId,
             long durationMs,
             int rodItemId,
             int baitItemId,
@@ -51,7 +51,7 @@ public final class StartOfflineFishingCommand implements OwnerVerified, NxComman
         this.initiator = Objects.requireNonNull(initiator, "initiator");
     }
 
-    public int getCharacterId() {
+    public long getCharacterId() {
         return characterId;
     }
 
@@ -154,7 +154,7 @@ public final class StartOfflineFishingCommand implements OwnerVerified, NxComman
     }
 
     public static final class Builder {
-        private int characterId;
+        private long characterId;
         private long durationMs;
         private int rodItemId;
         private int baitItemId;
@@ -164,7 +164,7 @@ public final class StartOfflineFishingCommand implements OwnerVerified, NxComman
         private UUID idempotencyKey;
         private CommandInitiator initiator;
 
-        public Builder characterId(int characterId) {
+        public Builder characterId(long characterId) {
             this.characterId = characterId;
             return this;
         }

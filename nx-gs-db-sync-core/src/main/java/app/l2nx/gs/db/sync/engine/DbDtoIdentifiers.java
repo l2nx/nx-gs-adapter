@@ -1,10 +1,10 @@
 package app.l2nx.gs.db.sync.engine;
 
+import app.l2nx.gs.adapter.api.domain.character.CharacterLockType;
 import app.l2nx.gs.adapter.api.kafka.commands.ban.model.WellKnownBanSubjectTypes;
 import app.l2nx.gs.adapter.api.kafka.sync.db.ban.BanDbDto;
 import app.l2nx.gs.adapter.api.kafka.sync.db.character.CharacterDbDto;
 import app.l2nx.gs.adapter.api.kafka.sync.db.character.CharacterLockDbDto;
-import app.l2nx.gs.adapter.api.kafka.sync.db.character.WellKnownCharacterLockTypes;
 import app.l2nx.gs.commons.identifiers.ClientIdentifiers;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,16 +68,8 @@ final class DbDtoIdentifiers {
 
     private static CharacterLockDbDto normalizeLock(CharacterLockDbDto lock) {
         String raw = lock.getLockValue();
-        String value;
-        String lockType = lock.getLockType();
-        if (WellKnownCharacterLockTypes.IP.equals(lockType)) {
-            value = ClientIdentifiers.ip(raw);
-        } else if (WellKnownCharacterLockTypes.HWID.equals(lockType)
-                || WellKnownCharacterLockTypes.ITEM.equals(lockType)) {
-            value = ClientIdentifiers.hwid(raw);
-        } else {
-            return lock;
-        }
+        String value =
+                lock.getLockType() == CharacterLockType.IP ? ClientIdentifiers.ip(raw) : ClientIdentifiers.hwid(raw);
         return Objects.equals(value, raw)
                 ? lock
                 : lock.toBuilder().lockValue(value).build();

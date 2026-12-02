@@ -2,10 +2,13 @@ package app.l2nx.gs.adapter.api.kafka.sync.db.character;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import app.l2nx.gs.adapter.api.domain.character.CharacterLockType;
 import app.l2nx.gs.adapter.api.domain.character.CharacterRace;
 import app.l2nx.gs.adapter.api.domain.character.CharacterSex;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassKind;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
@@ -23,14 +26,14 @@ class CharacterDbDtoTest {
     private static List<CharacterClassDbDto> roster() {
         return Arrays.asList(
                 CharacterClassDbDto.builder()
-                        .classId(CharacterClass.HUMAN_FIGHTER)
+                        .classId(new CharacterClassRef(CharacterClass.HUMAN_FIGHTER, CharacterClassTier.BASE))
                         .kind(CharacterClassKind.MAIN)
                         .level(85)
                         .exp(9_000L)
                         .sp(70L)
                         .build(),
                 CharacterClassDbDto.builder()
-                        .classId(CharacterClass.SOULTAKER)
+                        .classId(new CharacterClassRef(CharacterClass.SOULTAKER, CharacterClassTier.THIRD))
                         .kind(CharacterClassKind.SUB)
                         .level(76)
                         .build());
@@ -45,7 +48,7 @@ class CharacterDbDtoTest {
 
     private static List<CharacterLockDbDto> locks() {
         return Collections.singletonList(CharacterLockDbDto.builder()
-                .lockType(WellKnownCharacterLockTypes.IP)
+                .lockType(CharacterLockType.IP)
                 .lockValue("127.0.0.1")
                 .build());
     }
@@ -61,13 +64,13 @@ class CharacterDbDtoTest {
                         .race(CharacterRace.ELF)
                         .sex(CharacterSex.FEMALE)
                         .build())
-                .classId(CharacterClass.EVA_SAINT)
-                .baseClassId(CharacterClass.ELDER)
+                .classId(new CharacterClassRef(CharacterClass.EVA_SAINT, CharacterClassTier.THIRD))
+                .baseClassId(new CharacterClassRef(CharacterClass.ELDER, CharacterClassTier.SECOND))
                 .classes(roster())
                 .clanId(909L)
                 .pvpCounter(1200)
                 .pkCounter(7)
-                .karma(0)
+                .reputation(-120)
                 .noblesse(Boolean.TRUE)
                 .scheduledDeletionAt(DELETE_AT)
                 .online(Boolean.TRUE)
@@ -92,13 +95,13 @@ class CharacterDbDtoTest {
         assertEquals(Integer.valueOf(85), ch.getLevel());
         assertEquals(CharacterRace.ELF, ch.getDisplay().getRace());
         assertEquals(CharacterSex.FEMALE, ch.getDisplay().getSex());
-        assertEquals(CharacterClass.EVA_SAINT, ch.getClassId());
-        assertEquals(CharacterClass.ELDER, ch.getBaseClassId());
+        assertEquals(new CharacterClassRef(CharacterClass.EVA_SAINT, CharacterClassTier.THIRD), ch.getClassId());
+        assertEquals(new CharacterClassRef(CharacterClass.ELDER, CharacterClassTier.SECOND), ch.getBaseClassId());
         assertEquals(roster(), ch.getClasses());
         assertEquals(Long.valueOf(909L), ch.getClanId());
         assertEquals(Integer.valueOf(1200), ch.getPvpCounter());
         assertEquals(Integer.valueOf(7), ch.getPkCounter());
-        assertEquals(Integer.valueOf(0), ch.getKarma());
+        assertEquals(Integer.valueOf(-120), ch.getReputation());
         assertEquals(Boolean.TRUE, ch.getNoblesse());
         assertEquals(DELETE_AT, ch.getScheduledDeletionAt());
         assertEquals(Boolean.TRUE, ch.getOnline());
@@ -120,18 +123,18 @@ class CharacterDbDtoTest {
                 "",
                 10,
                 new CharacterDisplayDbDto(CharacterRace.HUMAN, CharacterSex.MALE, 1, 2, 3, 0x00FF00, null),
-                CharacterClass.HUMAN_FIGHTER,
-                CharacterClass.HUMAN_FIGHTER,
+                new CharacterClassRef(CharacterClass.HUMAN_FIGHTER, CharacterClassTier.BASE),
+                new CharacterClassRef(CharacterClass.HUMAN_FIGHTER, CharacterClassTier.BASE),
                 Arrays.asList(
                         CharacterClassDbDto.builder()
-                                .classId(CharacterClass.HUMAN_FIGHTER)
+                                .classId(new CharacterClassRef(CharacterClass.HUMAN_FIGHTER, CharacterClassTier.BASE))
                                 .kind(CharacterClassKind.MAIN)
                                 .level(10)
                                 .exp(1234L)
                                 .sp(56L)
                                 .build(),
                         CharacterClassDbDto.builder()
-                                .classId(CharacterClass.SOULTAKER)
+                                .classId(new CharacterClassRef(CharacterClass.SOULTAKER, CharacterClassTier.THIRD))
                                 .kind(CharacterClassKind.SUB)
                                 .level(76)
                                 .build()),
@@ -157,25 +160,26 @@ class CharacterDbDtoTest {
                 Arguments.of(
                         fullyPopulated().build(),
                         "Hellbound",
-                        CharacterClass.EVA_SAINT,
-                        CharacterClass.ELDER,
+                        new CharacterClassRef(CharacterClass.EVA_SAINT, CharacterClassTier.THIRD),
+                        new CharacterClassRef(CharacterClass.ELDER, CharacterClassTier.SECOND),
                         909L,
                         Boolean.TRUE),
                 Arguments.of(
                         fullyPopulated()
-                                .classId(CharacterClass.SOULTAKER)
-                                .baseClassId(CharacterClass.HUMAN_FIGHTER)
+                                .classId(new CharacterClassRef(CharacterClass.SOULTAKER, CharacterClassTier.THIRD))
+                                .baseClassId(
+                                        new CharacterClassRef(CharacterClass.HUMAN_FIGHTER, CharacterClassTier.BASE))
                                 .build(),
                         "Hellbound",
-                        CharacterClass.SOULTAKER,
-                        CharacterClass.HUMAN_FIGHTER,
+                        new CharacterClassRef(CharacterClass.SOULTAKER, CharacterClassTier.THIRD),
+                        new CharacterClassRef(CharacterClass.HUMAN_FIGHTER, CharacterClassTier.BASE),
                         909L,
                         Boolean.TRUE),
                 Arguments.of(
                         withEmptyTitleAndNoClan(),
                         "",
-                        CharacterClass.HUMAN_FIGHTER,
-                        CharacterClass.HUMAN_FIGHTER,
+                        new CharacterClassRef(CharacterClass.HUMAN_FIGHTER, CharacterClassTier.BASE),
+                        new CharacterClassRef(CharacterClass.HUMAN_FIGHTER, CharacterClassTier.BASE),
                         null,
                         Boolean.FALSE));
     }
@@ -185,8 +189,8 @@ class CharacterDbDtoTest {
     void toBuilder_shouldRoundtrip(
             CharacterDbDto original,
             String title,
-            CharacterClass classId,
-            CharacterClass baseClassId,
+            CharacterClassRef classId,
+            CharacterClassRef baseClassId,
             Long clanId,
             Boolean noblesse) {
         CharacterDbDto copy = original.toBuilder().build();
@@ -219,7 +223,7 @@ class CharacterDbDtoTest {
         assertNull(ch.getClanId());
         assertNull(ch.getPvpCounter());
         assertNull(ch.getPkCounter());
-        assertNull(ch.getKarma());
+        assertNull(ch.getReputation());
         assertNull(ch.getNoblesse());
         assertNull(ch.getScheduledDeletionAt());
         assertNull(ch.getOnline());

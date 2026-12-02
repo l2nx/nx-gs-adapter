@@ -159,14 +159,16 @@ abstract class AbstractJdbcCommandReceiptsIT {
 
         @Test
         void claim_shouldStoreEveryClaimField() throws SQLException {
-            assertEquals(ClaimOutcome.claimed(), receipts.claim("k1", CMD, ReceiptClaim.purchase(10, 20, 30)));
+            long buyer = Integer.MAX_VALUE + 1L;
+            long seller = Integer.MAX_VALUE + 2L;
+            assertEquals(ClaimOutcome.claimed(), receipts.claim("k1", CMD, ReceiptClaim.purchase(buyer, seller, 30)));
 
             ReceiptRow expected = ReceiptRow.builder()
                     .key("k1")
                     .command(CMD)
                     .status(ReceiptStatus.STARTED)
-                    .buyerCharacterId(10)
-                    .sellerCharacterId(20)
+                    .buyerCharacterId(buyer)
+                    .sellerCharacterId(seller)
                     .mailId(30)
                     .build();
             assertEquals(Collections.singletonList(expected), receipts.nonTerminal(CMD));
@@ -202,7 +204,7 @@ abstract class AbstractJdbcCommandReceiptsIT {
             assertNull(actual.getChargedAdena());
             assertNull(actual.getMailId());
             assertEquals("{\"v\":2}", actual.getClaimJson());
-            assertEquals(10, actual.getBuyerCharacterId());
+            assertEquals(Long.valueOf(10L), actual.getBuyerCharacterId());
             assertTrue(receipts.startedOlderThan(CMD, Duration.ofMinutes(59)).isEmpty(), "created_at was reset");
         }
 

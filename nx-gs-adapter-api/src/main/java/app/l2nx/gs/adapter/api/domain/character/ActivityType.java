@@ -9,18 +9,24 @@ public enum ActivityType {
     /** Fishing by a character with a client attached. */
     FISHING,
 
-    READING,
-
-    AUTOFARMING,
-
-    AUTOMACRO,
+    /** Fishing as an app session, without a client. */
+    OFFLINE_FISHING,
 
     /** A private store of a character with a client attached. */
-    PRIVATE_STORE,
+    TRADE,
 
     /** A private store running without a client: left by a disconnected client, or opened as an app session. */
-    OFFLINE_PRIVATE_STORE,
+    OFFLINE_TRADE,
 
-    /** Fishing as an app session, without a client. */
-    OFFLINE_FISHING
+    /**
+     * The character picks targets and attacks by itself: the official auto play, or a build's server-side autofarm.
+     * Macros run inside the official auto play count here, not as {@link #AUTO_MACRO}.
+     */
+    AUTO_HUNT,
+
+    /** {@link #AUTO_HUNT} kept running after the client left. */
+    OFFLINE_AUTO_HUNT,
+
+    /** A macro run in a cycle, without target picking of its own. */
+    AUTO_MACRO
 }

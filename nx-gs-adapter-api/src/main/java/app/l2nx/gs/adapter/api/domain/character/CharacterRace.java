@@ -1,7 +1,7 @@
 package app.l2nx.gs.adapter.api.domain.character;
 
 /**
- * Player character race; Ertheia is intentionally absent. Unknown source codes surface as {@code null}.
+ * Player character race of every chronicle. Unknown source codes surface as {@code null}.
  */
 public enum CharacterRace {
     HUMAN,
@@ -9,5 +9,8 @@ public enum CharacterRace {
     DARK_ELF,
     ORC,
     DWARF,
-    KAMAEL
+    KAMAEL,
+    ERTHEIA,
+    SYLPH,
+    HIGH_ELF
 }

@@ -12,8 +12,8 @@ import app.l2nx.gs.adapter.api.kafka.sync.settings.app.CharacterSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ChatSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ClassChangeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FishingSessionSettings;
-import app.l2nx.gs.adapter.api.kafka.sync.settings.app.PrivateStoreSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ReviveSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.TradeSessionSettings;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -157,7 +157,7 @@ class AppSettingsRuntimeTest {
                     .appSession(s -> s.recentlyLeftGameMinutes(3)
                             .returnThresholdMinutes(40)
                             .restartWindowMinutes(25)
-                            .privateStore(p -> p.startCooldownMinutes(8))
+                            .trade(p -> p.startCooldownMinutes(8))
                             .fishing(f -> f.enabled(true)
                                     .spotPool("harbor")
                                     .startCooldownMinutes(20)
@@ -177,7 +177,7 @@ class AppSettingsRuntimeTest {
                             .returnThresholdMinutes(40)
                             .restartWindowMinutes(25)
                             .fishing(new FishingSessionSettings(true, 20, 600_000L, 14_400_000L))
-                            .privateStore(new PrivateStoreSessionSettings(false, 8))
+                            .trade(new TradeSessionSettings(false, 8))
                             .build())
                     .character(new CharacterSettings(new ReviveSettings(true), new ClassChangeSettings(true)))
                     .chat(new ChatSettings(true, Arrays.asList("WHISPER", "CLAN"), Collections.<String>emptyList()))
@@ -192,7 +192,7 @@ class AppSettingsRuntimeTest {
                     AppSettingsRuntime.toSettings(AppRules.defaults(), Instant.parse("2026-10-23T10:00:00Z"));
 
             assertFalse(actual.getAppSession().getFishing().isEnabled());
-            assertFalse(actual.getAppSession().getPrivateStore().isEnabled());
+            assertFalse(actual.getAppSession().getTrade().isEnabled());
             assertEquals(new ReviveSettings(false), actual.getCharacter().getRevive());
             assertEquals(new ClassChangeSettings(false), actual.getCharacter().getClassChange());
             assertEquals(

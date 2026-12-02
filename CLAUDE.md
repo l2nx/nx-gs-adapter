@@ -132,7 +132,8 @@ Things that cost time to learn and are not visible from the code you are editing
 - **runtime-sync emits no tombstone on logout.** "Permanently gone" is db-sync's semantics; the
   runtime channel only carries volatile state.
 - **The adapter owns its `l2nx_*` tables.** Their DDL lives only in the `nx-gs-db-migrations` changelog: append-only
-  changesets, abstract changes and portable types, adoption guards for tables a host created before. A game-server
+  changesets, new ones as formatted SQL files the XML root includes (a `dbms:` changeset per engine family where
+  PostgreSQL, MariaDB and MySQL differ), adoption guards for tables a host created before. A game-server
   `start()` migrates on the connect thread before connecting and goes `FAILED` on error; a host reading those tables
   in its own boot calls `NxAdapter.migrateSchema()` first (once per JVM). See 037.
 - **The prefix is not ownership: a host may keep its own `l2nx_*` tables through its OWN Liquibase changelog** with its

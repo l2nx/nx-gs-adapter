@@ -34,7 +34,7 @@ interface OfflineSessionStore {
 
     Optional<OfflineSession> findByIdempotencyKey(UUID idempotencyKey);
 
-    Optional<OfflineSession> findOpenByCharacterId(int characterId);
+    Optional<OfflineSession> findOpenByCharacterId(long characterId);
 
     /**
      * At most {@code limit} sessions of the master account and activity, open or closed, latest {@code started_at}
@@ -43,16 +43,16 @@ interface OfflineSessionStore {
     List<OfflineSession> findLatestStartedByMasterAccount(UUID masterAccountId, ActivityType activity, int limit);
 
     /** As {@link #findLatestStartedByMasterAccount(UUID, ActivityType, int)}, for the sessions of one character. */
-    List<OfflineSession> findLatestStartedByCharacter(int characterId, ActivityType activity, int limit);
+    List<OfflineSession> findLatestStartedByCharacter(long characterId, ActivityType activity, int limit);
 
     /** A unique-constraint conflict is classified in the result, never thrown. */
     InsertResult insert(OfflineSession session);
 
     /**
      * The conflict {@link #insert} would hit now, without writing: {@link InsertResult#CHARACTER_ACTIVE} before
-     * {@link InsertResult#SPOT_TAKEN}, else {@link InsertResult#INSERTED}. Rows this adapter version cannot read count.
+     * {@link InsertResult#SPOT_TAKEN}. Rows this adapter version cannot read count.
      */
-    InsertResult probeInsert(int characterId, String spotPool, int spotId);
+    InsertResult probeInsert(long characterId, String spotPool, int spotId);
 
     void delete(UUID id);
 
@@ -79,9 +79,8 @@ interface OfflineSessionStore {
     void writeOpenResults(Map<UUID, @Nullable String> resultJsonById);
 
     /**
-     * The next at most {@code limit} closed sessions whose end Kafka has not acknowledged, in {@code (ended_at, id)}
-     * order after {@code after} ({@code null}: from the start). Unreadable rows move the cursor but are left out of the
-     * rows, so they never hide the rows behind them.
+     * Closed sessions whose end Kafka has not acknowledged, in {@code (ended_at, id)} order after {@code after}.
+     * Unreadable rows move the cursor but stay out of the rows, so they never hide the rows behind them.
      */
     UnpublishedEnds findUnpublishedEnds(@Nullable EndCursor after, int limit);
 
@@ -93,7 +92,6 @@ interface OfflineSessionStore {
 
     boolean updateTypeState(UUID id, @Nullable String typeState);
 
-    /** A closed row's place in the {@code (ended_at, id)} order of {@link #findUnpublishedEnds}. */
     final class EndCursor {
         final Instant endedAt;
         final UUID id;

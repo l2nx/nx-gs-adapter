@@ -74,7 +74,7 @@ class ServerOnlineSnapshotEventTest {
         void toBuilder_shouldRoundtripAllFields() {
             UUID eventId = UUID.randomUUID();
             Map<ServerOnlineBucket, Long> buckets = required(1808L, 1640L);
-            buckets.put(ServerOnlineBucket.OFFLINE_PRIVATE_STORE, 22L);
+            buckets.put(ServerOnlineBucket.OFFLINE_TRADE, 22L);
             buckets.put(ServerOnlineBucket.FISHING, 15L);
             buckets.put(ServerOnlineBucket.APP, 9L);
             buckets.put(ServerOnlineBucket.OFFLINE_FISHING, 4L);

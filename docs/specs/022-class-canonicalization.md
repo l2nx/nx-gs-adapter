@@ -99,6 +99,7 @@ Carriers (the field names stay, the type becomes `CharacterClassRef`):
 | `ChangeCharacterClassCommand` | `clazz`                                       | [`009-commands/change-character-class.md`](009-commands/change-character-class.md) |
 | `ChangeCharacterClassResult`  | `previousClass`, `clazz`                      | [`009-commands/change-character-class.md`](009-commands/change-character-class.md) |
 | gd `SkillLearn`               | `clazz` (nullable: a tree not keyed by class) | [`030`](030-gamedata-sync/skill-contract.md)                                       |
+| gd `GearScoreContribution`    | `classIds` (list; nullable: every class)      | [`030`](030-gamedata-sync/skill-contract.md)                                       |
 | `OlympiadMatchResultEvent`    | `clazz`, `opponentClazz`                      | [`015`](015-olympiad-events.md)                                                    |
 | `HeroGrantedEvent`            | `clazz`                                       | [`015`](015-olympiad-events.md)                                                    |
 | gd `ClassTemplate`            | `clazz` (identity with `race`), `parentClazz` | §4                                                                                 |

@@ -1,32 +1,25 @@
 package app.l2nx.gs.adapter.api.kafka.commands.character;
 
+import app.l2nx.gs.adapter.api.domain.character.CharacterLockType;
 import app.l2nx.gs.adapter.api.kafka.commands.CommandInitiator;
 import app.l2nx.gs.adapter.api.kafka.commands.NxCommand;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Sets, replaces or clears a single character lock (IP / HWID / item-trade), mirroring the in-game voiced
- * {@code Security} command ({@code setVar(lockVar, value)} to set, {@code setVar(lockVar, 0)} to clear).
- *
- * <p>Exactly one {@code lockType} per call, so a command cannot touch any other lock; changing several locks takes
- * several commands. Reply: {@code CommandResult<UpsertCharacterLockResult>} with the post-upsert state. Errors:
- * {@code NOT_FOUND}, {@code VALIDATION_FAILED} (missing or unrecognized field; Gson leaves missing wire fields
- * {@code null}, so the handler must null-check), {@code FORBIDDEN}.</p>
- *
- * <p>{@code value} drives set-vs-clear: non-blank sets / replaces, {@code null} or blank clears (host writes the
- * {@code "0"} sentinel). Only {@code characterId} and {@code lockType} are required. Routed by {@code characterId}; writes an
- * absolute value, so redelivery converges on the same state.</p>
+ * Sets, replaces or clears one character lock: non-blank {@code value} sets or replaces, {@code null} or blank clears
+ * (host writes the {@code "0"} sentinel). Gson leaves missing wire fields {@code null}, so the handler null-checks
+ * and answers {@code VALIDATION_FAILED}. Writes an absolute value, so redelivery converges.
  */
 public final class UpsertCharacterLockCommand implements NxCommand<UpsertCharacterLockResult> {
 
     private final Long characterId;
-    private final String lockType;
+    private final CharacterLockType lockType;
     private final @Nullable String value;
     private final CommandInitiator initiator;
 
     public UpsertCharacterLockCommand(
-            Long characterId, String lockType, @Nullable String value, CommandInitiator initiator) {
+            Long characterId, CharacterLockType lockType, @Nullable String value, CommandInitiator initiator) {
         if (characterId == null) {
             throw new IllegalArgumentException("characterId is required");
         }
@@ -43,12 +36,11 @@ public final class UpsertCharacterLockCommand implements NxCommand<UpsertCharact
         return characterId;
     }
 
-    /** A {@link app.l2nx.gs.adapter.api.kafka.sync.db.character.WellKnownCharacterLockTypes} value; handler emits {@code VALIDATION_FAILED} when missing or unrecognized. */
-    public String getLockType() {
+    /** Gson reads a token this api lacks as {@code null}; the handler answers it with {@code VALIDATION_FAILED}. */
+    public CharacterLockType getLockType() {
         return lockType;
     }
 
-    /** {@code null} or blank clears the lock, a non-blank value sets / replaces it. */
     public @Nullable String getValue() {
         return value;
     }
@@ -59,7 +51,11 @@ public final class UpsertCharacterLockCommand implements NxCommand<UpsertCharact
     }
 
     public Builder toBuilder() {
-        return new Builder().characterId(characterId).lockType(lockType).value(value).initiator(initiator);
+        return new Builder()
+                .characterId(characterId)
+                .lockType(lockType)
+                .value(value)
+                .initiator(initiator);
     }
 
     public static Builder builder() {
@@ -90,7 +86,7 @@ public final class UpsertCharacterLockCommand implements NxCommand<UpsertCharact
 
     public static final class Builder {
         private Long characterId;
-        private String lockType;
+        private CharacterLockType lockType;
         private @Nullable String value;
         private CommandInitiator initiator;
 
@@ -99,7 +95,7 @@ public final class UpsertCharacterLockCommand implements NxCommand<UpsertCharact
             return this;
         }
 
-        public Builder lockType(String lockType) {
+        public Builder lockType(CharacterLockType lockType) {
             this.lockType = lockType;
             return this;
         }

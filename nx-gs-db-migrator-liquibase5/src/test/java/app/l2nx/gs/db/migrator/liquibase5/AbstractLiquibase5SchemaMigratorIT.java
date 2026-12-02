@@ -50,7 +50,7 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
     }
 
     private int changesetCount() {
-        return mysqlFamily() ? 12 : 11;
+        return mysqlFamily() ? 15 : 14;
     }
 
     protected TestConnectionSource source() {
@@ -91,6 +91,11 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
             expected.put("0012-offline-sessions-end-published-at-backfill", "EXECUTED");
             expected.put("0013-offline-sessions-end-published-index", "EXECUTED");
             expected.put("0014-offline-sessions-result", "EXECUTED");
+            expected.put(
+                    mysqlFamily() ? "0016-character-ids-bigint-mariadb-mysql" : "0015-character-ids-bigint-postgresql",
+                    "EXECUTED");
+            expected.put("0017-offline-sessions-renamed-values", "EXECUTED");
+            expected.put("0018-offline-sessions-value-checks", "EXECUTED");
             assertEquals(expected, actual);
             assertTrue(columnExists(RECEIPTS, "steps_done_at"));
         }
@@ -215,7 +220,7 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
                     + " origin_y, origin_z, origin_heading, started_at, ended_at, end_reason, end_published_at)"
                     + " VALUES (" + uuid() + ", " + uuid() + ", 7, 'OFFLINE_FISHING', 'acc', 'giran_harbor', 1, 1, 2,"
                     + " 3, 0, '2026-10-20 09:00:00', " + endedAt + ", "
-                    + ("NULL".equals(endedAt) ? "NULL" : "'APP_STOPPED'") + ", " + endPublishedAt + ")");
+                    + ("NULL".equals(endedAt) ? "NULL" : "'STOPPED'") + ", " + endPublishedAt + ")");
         }
     }
 

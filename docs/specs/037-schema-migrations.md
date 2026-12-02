@@ -24,11 +24,15 @@ migration framework into the host.
   an adapter-owned table during its own boot before it starts the adapter (crash recovery of command receipts), the
   adapter MUST also expose an explicit early entry point (`NxAdapter.migrateSchema()` or equivalent) that the host
   calls first; the call is idempotent and the regular start then finds the schema current.
-- [done] R2. A new module `nx-gs-db-migrations` MUST carry the single Liquibase changelog (XML) that creates and evolves
-  every adapter-owned `l2nx_*` table. It MUST use only abstract, engine-neutral changes (`createTable`, `addColumn`,
-  `createIndex`, `addUniqueConstraint`) and portable column types (`uuid`, `int`, `bigint`, `varchar`, `clob`,
-  `datetime` stored as UTC). No raw SQL, generated columns, partial indexes, triggers or views. One sanctioned
-  exception: `0007-command-receipts-utc-datetime`, a `dbms="mariadb,mysql"` raw-SQL repair (see Edge cases).
+- [done] R2. A new module `nx-gs-db-migrations` MUST carry the single Liquibase changelog that creates and evolves
+  every adapter-owned `l2nx_*` table. The root `changelog.xml` holds the changesets `0001`-`0014`, written with
+  abstract, engine-neutral changes (`createTable`, `addColumn`, `createIndex`, `addUniqueConstraint`) and portable
+  column types (`uuid`, `int`, `bigint`, `varchar`, `clob`, `datetime` stored as UTC); its one raw-SQL exception is
+  `0007-command-receipts-utc-datetime`, a `dbms="mariadb,mysql"` repair (see Edge cases). Every later changeset is a
+  formatted SQL file the root includes: one statement for all three engines where they agree, a `dbms:` changeset per
+  engine family where they differ (`0015`/`0016`, `int` to `bigint`). An enum-like column carries a `CHECK` with its
+  allowed values (`0018`). No generated columns, partial indexes, triggers or views. Rewriting the XML root as formatted
+  SQL is [#63](https://github.com/l2nx/nx-gs-adapter/issues/63).
 - [done] R3. The changelog MUST run unchanged on PostgreSQL, MariaDB and MySQL.
 - [wip] R4. The changelog MUST adopt an already existing `l2nx_command_receipts` table (including its `steps_done_at`
   column) without recreating it: each change is guarded with `tableExists` / `columnExists` preconditions with
@@ -106,7 +110,8 @@ from `NxAdapter.migrateSchema()` when the host calls it early, otherwise from `s
 - `nx-gs-adapter-api` - the `SchemaMigrator` SPI and the checked `SchemaMigrationException`.
 - `nx-gs-adapter-core` - `SchemaMigration` (discovery of exactly one migrator and one `JdbcConnectionSource`, run-once
   latch) and its place in the startup sequence.
-- `nx-gs-db-migrations` - resource-only module: the XML changelog. No code, no Liquibase dependency.
+- `nx-gs-db-migrations` - resource-only module: the XML root changelog and the formatted SQL files it includes. No
+  code, no Liquibase dependency.
 - `nx-gs-db-migrator-liquibase5` - Java 17+ wrapper, `compileOnly` Liquibase 5.x (5.0.0 requires Java 17).
 
 ### Key components
@@ -114,7 +119,8 @@ from `NxAdapter.migrateSchema()` when the host calls it early, otherwise from `s
 - **`SchemaMigrator`** - SPI: `void migrate(JdbcConnectionSource)` brings the adapter-owned schema to the current
   version or throws `SchemaMigrationException` with a descriptive message (R1). The explicit start failures of the edge
   cases above are this exception.
-- **Changelog** - one file, ordered changesets, abstract changes with precondition guards (R2-R4).
+- **Changelog** - one root with ordered changesets and included SQL files, precondition guards where a host table is
+  adopted (R2-R4).
 - **Wrapper** - builds the isolated `Scope` (R7), points Liquibase at the adapter's own log/lock tables (R6), runs the
   update and maps Liquibase failures to the explicit messages above. It hands the borrowed connection back with the
   read-only and auto-commit modes it was lent with; a failure while restoring them is attached to the migration failure
@@ -135,8 +141,10 @@ from `NxAdapter.migrateSchema()` when the host calls it early, otherwise from `s
   deferred backlog item, not built speculatively.
 - **Own changelog tables and own `Scope`.** The host's Liquibase run and the adapter's run must not see each other's
   history or configuration.
-- **Abstract changes only.** The same changelog serves three engines; engine-specific SQL would need `dbms` branching and
-  per-engine tests of every statement. A uniqueness rule that must hold while a row is "active" is expressed with a
+- **Formatted SQL from `0015` on** (owner, 2026-11-19: Liquibase migrations are formatted SQL, never XML). The same
+  changelog serves three engines, so a statement the engines spell differently is a `dbms:` changeset per engine family,
+  and the store integration tests run every changeset on all three. Rejected: more abstract XML changes (an XML
+  changelog), and abstract `modifyDataType`, which drops `NOT NULL` on MariaDB / MySQL. A uniqueness rule that must hold while a row is "active" is expressed with a
   nullable `UNIQUE` column instead of a partial index (all three engines allow many `NULL` in a unique index), see
   [`038`](038-app-offline-sessions.md).
 - **Views stay on the host.** Views describe the host's game schema, which the adapter must not know.

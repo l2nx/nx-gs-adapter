@@ -76,11 +76,11 @@ final class JdbcOfflineSessionStore implements OfflineSessionStore {
     }
 
     @Override
-    public Optional<OfflineSession> findOpenByCharacterId(int characterId) {
+    public Optional<OfflineSession> findOpenByCharacterId(long characterId) {
         return call("find open session by character", c -> {
             try (PreparedStatement ps =
                     c.prepareStatement("SELECT " + COLUMNS + " FROM " + TABLE + " WHERE active_character_id = ?")) {
-                ps.setInt(1, characterId);
+                ps.setLong(1, characterId);
                 List<OfflineSession> rows = readAll(ps);
                 return rows.isEmpty() ? Optional.<OfflineSession>empty() : Optional.of(rows.get(0));
             }
@@ -100,10 +100,10 @@ final class JdbcOfflineSessionStore implements OfflineSessionStore {
     }
 
     @Override
-    public List<OfflineSession> findLatestStartedByCharacter(int characterId, ActivityType activity, int limit) {
+    public List<OfflineSession> findLatestStartedByCharacter(long characterId, ActivityType activity, int limit) {
         return call("find the latest started sessions of a character", c -> {
             try (PreparedStatement ps = c.prepareStatement(latestStartedSql("character_id", limit))) {
-                ps.setInt(1, characterId);
+                ps.setLong(1, characterId);
                 ps.setString(2, activity.name());
                 return readAll(ps);
             }
@@ -127,8 +127,8 @@ final class JdbcOfflineSessionStore implements OfflineSessionStore {
                         + " type_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                     setUuid(ps, 1, s.getId());
                     setUuid(ps, 2, s.getIdempotencyKey());
-                    ps.setInt(3, s.getCharacterId());
-                    ps.setInt(4, s.getCharacterId());
+                    ps.setLong(3, s.getCharacterId());
+                    ps.setLong(4, s.getCharacterId());
                     setUuid(ps, 5, s.getMasterAccountId());
                     ps.setString(6, s.getActivity().name());
                     ps.setString(7, s.getAccountName());
@@ -157,7 +157,7 @@ final class JdbcOfflineSessionStore implements OfflineSessionStore {
     }
 
     @Override
-    public InsertResult probeInsert(int characterId, String spotPool, int spotId) {
+    public InsertResult probeInsert(long characterId, String spotPool, int spotId) {
         return call("probe session insert", c -> {
             if (characterActive(c, characterId)) {
                 return InsertResult.CHARACTER_ACTIVE;
@@ -353,8 +353,8 @@ final class JdbcOfflineSessionStore implements OfflineSessionStore {
         return InsertResult.SPOT_TAKEN;
     }
 
-    private boolean characterActive(Connection c, int characterId) throws SQLException {
-        return exists(c, "active_character_id = ?", ps -> ps.setInt(1, characterId));
+    private boolean characterActive(Connection c, long characterId) throws SQLException {
+        return exists(c, "active_character_id = ?", ps -> ps.setLong(1, characterId));
     }
 
     /** The value of {@code active_spot_key}, as {@link OfflineSession#spotKey()} builds it. */
@@ -412,7 +412,7 @@ final class JdbcOfflineSessionStore implements OfflineSessionStore {
         return OfflineSession.builder()
                 .id(UUID.fromString(id))
                 .idempotencyKey(UUID.fromString(rs.getString("idempotency_key")))
-                .characterId(rs.getInt("character_id"))
+                .characterId(rs.getLong("character_id"))
                 .masterAccountId(master == null ? null : UUID.fromString(master))
                 .activity(activity)
                 .accountName(rs.getString("account_name"))

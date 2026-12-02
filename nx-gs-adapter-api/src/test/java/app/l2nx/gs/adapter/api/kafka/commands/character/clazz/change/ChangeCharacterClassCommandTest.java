@@ -3,6 +3,8 @@ package app.l2nx.gs.adapter.api.kafka.commands.character.clazz.change;
 import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
 import app.l2nx.gs.adapter.api.kafka.commands.character.clazz.change.model.ClassChangeRefusalReason;
 import com.google.gson.Gson;
@@ -39,8 +41,8 @@ class ChangeCharacterClassCommandTest {
 
     private static ChangeCharacterClassCommand.Builder command() {
         return ChangeCharacterClassCommand.builder()
-                .characterId(5)
-                .clazz(CharacterClass.SPELLSINGER)
+                .characterId(5_000_000_000L)
+                .clazz(new CharacterClassRef(CharacterClass.SPELLSINGER, CharacterClassTier.SECOND))
                 .ownerVerified(true)
                 .deadline(DEADLINE)
                 .idempotencyKey(KEY)
@@ -49,8 +51,8 @@ class ChangeCharacterClassCommandTest {
 
     private static ChangeCharacterClassResult.Builder result() {
         return ChangeCharacterClassResult.builder()
-                .previousClass(CharacterClass.TREASURE_HUNTER)
-                .clazz(CharacterClass.SPELLSINGER)
+                .previousClass(new CharacterClassRef(CharacterClass.TREASURE_HUNTER, CharacterClassTier.SECOND))
+                .clazz(new CharacterClassRef(CharacterClass.SPELLSINGER, CharacterClassTier.SECOND))
                 .level(76);
     }
 
@@ -62,7 +64,9 @@ class ChangeCharacterClassCommandTest {
                         "command idempotencyKey",
                         () -> command().idempotencyKey(null).build()),
                 missing("command initiator", () -> command().initiator(null).build()),
-                missing("result previousClass", () -> result().previousClass(null).build()),
+                missing(
+                        "result previousClass",
+                        () -> result().previousClass(null).build()),
                 missing("result clazz", () -> result().clazz(null).build()));
     }
 
@@ -80,8 +84,8 @@ class ChangeCharacterClassCommandTest {
     class Command {
 
         @ParameterizedTest(name = "[{0}]")
-        @ValueSource(ints = {0, -1})
-        void build_shouldThrow_whenCharacterIdIsNotPositive(int characterId) {
+        @ValueSource(longs = {0, -1})
+        void build_shouldThrow_whenCharacterIdIsNotPositive(long characterId) {
             ChangeCharacterClassCommand.Builder builder = command().characterId(characterId);
 
             assertThrows(IllegalArgumentException.class, builder::build);
@@ -96,8 +100,9 @@ class ChangeCharacterClassCommandTest {
         void gson_shouldRoundtripAllFields() {
             ChangeCharacterClassCommand expected = command().build();
 
-            assertEquals(5, expected.getCharacterId());
-            assertEquals(CharacterClass.SPELLSINGER, expected.getClazz());
+            assertEquals(5_000_000_000L, expected.getCharacterId());
+            assertEquals(
+                    new CharacterClassRef(CharacterClass.SPELLSINGER, CharacterClassTier.SECOND), expected.getClazz());
             assertTrue(expected.isOwnerVerified());
             assertEquals(DEADLINE, expected.getDeadline());
             assertEquals(KEY, expected.getIdempotencyKey());
@@ -108,12 +113,13 @@ class ChangeCharacterClassCommandTest {
         }
 
         @Test
-        void gson_shouldWriteTheClassAsItsToken() {
+        void gson_shouldWriteTheClassAsTokenAndTier() {
             JsonObject json = GSON.toJsonTree(command().build()).getAsJsonObject();
 
-            assertEquals("SPELLSINGER", json.get("clazz").getAsString());
+            assertEquals(
+                    "{\"clazz\":\"SPELLSINGER\",\"tier\":\"SECOND\"}",
+                    json.get("clazz").toString());
         }
-
     }
 
     @Nested
@@ -123,8 +129,11 @@ class ChangeCharacterClassCommandTest {
         void gson_shouldRoundtripAllFields() {
             ChangeCharacterClassResult actual = result().build();
 
-            assertEquals(CharacterClass.TREASURE_HUNTER, actual.getPreviousClass());
-            assertEquals(CharacterClass.SPELLSINGER, actual.getClazz());
+            assertEquals(
+                    new CharacterClassRef(CharacterClass.TREASURE_HUNTER, CharacterClassTier.SECOND),
+                    actual.getPreviousClass());
+            assertEquals(
+                    new CharacterClassRef(CharacterClass.SPELLSINGER, CharacterClassTier.SECOND), actual.getClazz());
             assertEquals(76, actual.getLevel());
             assertEquals(actual, actual.toBuilder().build());
             assertEquals(actual, GSON.fromJson(GSON.toJson(actual), ChangeCharacterClassResult.class));

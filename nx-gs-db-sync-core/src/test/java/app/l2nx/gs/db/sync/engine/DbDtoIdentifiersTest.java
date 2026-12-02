@@ -5,11 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import app.l2nx.gs.adapter.api.domain.character.CharacterLockType;
 import app.l2nx.gs.adapter.api.kafka.commands.ban.model.WellKnownBanSubjectTypes;
 import app.l2nx.gs.adapter.api.kafka.sync.db.ban.BanDbDto;
 import app.l2nx.gs.adapter.api.kafka.sync.db.character.CharacterDbDto;
 import app.l2nx.gs.adapter.api.kafka.sync.db.character.CharacterLockDbDto;
-import app.l2nx.gs.adapter.api.kafka.sync.db.character.WellKnownCharacterLockTypes;
 import app.l2nx.gs.adapter.api.kafka.sync.db.clan.ClanDbDto;
 import app.l2nx.gs.kafka.NxGsonAdapters;
 import com.google.gson.JsonObject;
@@ -85,8 +85,8 @@ class DbDtoIdentifiersTest {
 
         @ParameterizedTest(name = "[{index}] {0}={1}")
         @CsvSource({"IP,N/A", "IP,0.0.0.0", "HWID,0000", "HWID,none", "ITEM,'-'", "ITEM,' '"})
-        void normalize_shouldNullLockValue_whenIdentifierIsPlaceholder(String lockType, String lockValue) {
-            CharacterLockDbDto kept = new CharacterLockDbDto(WellKnownCharacterLockTypes.HWID, "a1b2c3");
+        void normalize_shouldNullLockValue_whenIdentifierIsPlaceholder(CharacterLockType lockType, String lockValue) {
+            CharacterLockDbDto kept = new CharacterLockDbDto(CharacterLockType.HWID, "a1b2c3");
             CharacterDbDto character = character(Arrays.asList(kept, new CharacterLockDbDto(lockType, lockValue)));
 
             CharacterDbDto actual = (CharacterDbDto) DbDtoIdentifiers.normalize(character);
@@ -99,7 +99,7 @@ class DbDtoIdentifiersTest {
         @Test
         void normalize_shouldTrimLockValue_whenIdentifierIsReal() {
             CharacterDbDto character =
-                    character(Arrays.asList(new CharacterLockDbDto(WellKnownCharacterLockTypes.IP, " 10.0.0.1 ")));
+                    character(Arrays.asList(new CharacterLockDbDto(CharacterLockType.IP, " 10.0.0.1 ")));
 
             CharacterDbDto actual = (CharacterDbDto) DbDtoIdentifiers.normalize(character);
 
@@ -107,16 +107,9 @@ class DbDtoIdentifiersTest {
         }
 
         @Test
-        void normalize_shouldKeepLockValue_whenLockTypeIsNotAnIdentifier() {
-            CharacterDbDto character = character(Arrays.asList(new CharacterLockDbDto("CUSTOM", "0")));
-
-            assertSame(character, DbDtoIdentifiers.normalize(character));
-        }
-
-        @Test
         void normalize_shouldReturnSameInstance_whenLocksAreClean() {
             CharacterDbDto character =
-                    character(Arrays.asList(new CharacterLockDbDto(WellKnownCharacterLockTypes.IP, "10.0.0.1")));
+                    character(Arrays.asList(new CharacterLockDbDto(CharacterLockType.IP, "10.0.0.1")));
 
             assertSame(character, DbDtoIdentifiers.normalize(character));
         }

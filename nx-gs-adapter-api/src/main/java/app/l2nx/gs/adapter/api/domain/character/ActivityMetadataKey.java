@@ -37,9 +37,8 @@ public enum ActivityMetadataKey implements Vocabularies.Keyed {
     SPOT_ID("spotId"),
 
     /**
-     * Lines listed in the current private store, decimal; a {@code BUY} store counts the lines of its buy list.
-     * {@link ActivityType#PRIVATE_STORE} / {@link ActivityType#OFFLINE_PRIVATE_STORE} rows of a {@code SELL},
-     * {@code PACKAGE_SELL} or {@code BUY} store; absent for {@code CRAFT}.
+     * Lines in the current private store, decimal; a {@code BUY} store counts its buy list. On {@link
+     * ActivityType#TRADE} / {@link ActivityType#OFFLINE_TRADE} rows; absent for a {@code CRAFT} store.
      */
     LOTS("lots");
 

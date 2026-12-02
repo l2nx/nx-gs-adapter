@@ -19,8 +19,8 @@ import app.l2nx.gs.adapter.api.kafka.sync.settings.app.CharacterSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ChatSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ClassChangeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FishingSessionSettings;
-import app.l2nx.gs.adapter.api.kafka.sync.settings.app.PrivateStoreSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ReviveSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.TradeSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.game.GameSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.game.MailSettings;
 import app.l2nx.gs.adapter.api.rest.SyncTopics;
@@ -113,7 +113,7 @@ class SettingsModuleTest {
                         .returnThresholdMinutes(30)
                         .restartWindowMinutes(10)
                         .fishing(new FishingSessionSettings(true, 15, 600_000L, 14_400_000L))
-                        .privateStore(new PrivateStoreSessionSettings(false, 5))
+                        .trade(new TradeSessionSettings(false, 5))
                         .build())
                 .character(new CharacterSettings(new ReviveSettings(false), new ClassChangeSettings(false)))
                 .chat(ChatSettings.builder().build())

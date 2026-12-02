@@ -318,8 +318,11 @@ public enum SkillEffectType {
     STEALTH_REST,
     /** Raises the PvP flag. */
     SET_PVP_FLAG,
-    /** Changes karma; value: karma; params: operation. */
-    MODIFY_KARMA,
+    /**
+     * Changes reputation; value: a reputation delta with the reputation sign (a HighFive effect that adds N karma is
+     * sent as -N); params: operation.
+     */
+    MODIFY_REPUTATION,
     /** Changes the PK kill count; value: count. */
     MODIFY_PK_COUNT,
     /** Cosmetic oversized head. */

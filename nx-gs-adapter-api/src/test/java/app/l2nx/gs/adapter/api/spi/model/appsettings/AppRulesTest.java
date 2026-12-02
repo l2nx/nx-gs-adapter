@@ -44,11 +44,9 @@ class AppRulesTest {
                 invalid("restart window 121", b -> b.appSession(s -> s.restartWindowMinutes(121))),
                 invalid("return threshold -1", b -> b.appSession(s -> s.returnThresholdMinutes(-1))),
                 invalid(
-                        "private-store start cooldown 1441",
-                        b -> b.appSession(s -> s.privateStore(p -> p.startCooldownMinutes(1441)))),
-                invalid(
-                        "private-store start cooldown -1",
-                        b -> b.appSession(s -> s.privateStore(p -> p.startCooldownMinutes(-1)))),
+                        "trade start cooldown 1441",
+                        b -> b.appSession(s -> s.trade(p -> p.startCooldownMinutes(1441)))),
+                invalid("trade start cooldown -1", b -> b.appSession(s -> s.trade(p -> p.startCooldownMinutes(-1)))),
                 invalid(
                         "fishing start cooldown 1441",
                         b -> b.appSession(s -> s.fishing(f -> f.startCooldownMinutes(1441)))),
@@ -90,7 +88,7 @@ class AppRulesTest {
 
     static Stream<Arguments> historyReadWindows() {
         return Stream.of(
-                Arguments.of("private-store start cooldown", PrivateStoreSessionRules.START_COOLDOWN_MINUTES),
+                Arguments.of("trade start cooldown", TradeSessionRules.START_COOLDOWN_MINUTES),
                 Arguments.of("fishing start cooldown", FishingSessionRules.START_COOLDOWN_MINUTES));
     }
 
@@ -120,8 +118,8 @@ class AppRulesTest {
             assertEquals(30, appSession.returnThresholdMinutes());
             assertEquals("l2nx.app", appSession.phantom().titleText());
             assertEquals(0xFFFF00, appSession.phantom().titleColorRgb());
-            assertFalse(appSession.privateStore().enabled());
-            assertEquals(5, appSession.privateStore().startCooldownMinutes());
+            assertFalse(appSession.trade().enabled());
+            assertEquals(5, appSession.trade().startCooldownMinutes());
             assertFalse(appSession.fishing().enabled());
             assertEquals(15, appSession.fishing().startCooldownMinutes());
             assertEquals(30, appSession.fishing().minDurationMinutes());
@@ -166,7 +164,7 @@ class AppRulesTest {
                     .build();
 
             assertTrue(actual.appSession().fishing().enabled());
-            assertFalse(actual.appSession().privateStore().enabled());
+            assertFalse(actual.appSession().trade().enabled());
         }
 
         @ParameterizedTest(name = "min {0}, max {1}")
@@ -255,8 +253,7 @@ class AppRulesTest {
                             .returnThresholdMinutes(AppSessionRules.RETURN_THRESHOLD_MINUTES.min())
                             .phantom(p ->
                                     p.titleText("1234567890123456").titleColorRgb(PhantomRules.TITLE_COLOR_RGB.max()))
-                            .privateStore(
-                                    p -> p.startCooldownMinutes(PrivateStoreSessionRules.START_COOLDOWN_MINUTES.max()))
+                            .trade(p -> p.startCooldownMinutes(TradeSessionRules.START_COOLDOWN_MINUTES.max()))
                             .fishing(f -> f.startCooldownMinutes(FishingSessionRules.START_COOLDOWN_MINUTES.max())
                                     .minDurationMinutes(FishingSessionRules.DURATION_MINUTES.min())
                                     .maxDurationMinutes(FishingSessionRules.DURATION_MINUTES.min())
@@ -287,7 +284,7 @@ class AppRulesTest {
                             .restartWindowMinutes(20)
                             .returnThresholdMinutes(45)
                             .phantom(p -> p.titleText("away").titleColorRgb(0x00FF00))
-                            .privateStore(p -> p.enabled(true).startCooldownMinutes(7))
+                            .trade(p -> p.enabled(true).startCooldownMinutes(7))
                             .fishing(f -> f.enabled(true)
                                     .startCooldownMinutes(10)
                                     .minDurationMinutes(60)
@@ -319,8 +316,8 @@ class AppRulesTest {
             assertEquals(45, appSession.returnThresholdMinutes());
             assertEquals("away", appSession.phantom().titleText());
             assertEquals(0x00FF00, appSession.phantom().titleColorRgb());
-            assertTrue(appSession.privateStore().enabled());
-            assertEquals(7, appSession.privateStore().startCooldownMinutes());
+            assertTrue(appSession.trade().enabled());
+            assertEquals(7, appSession.trade().startCooldownMinutes());
             assertTrue(appSession.fishing().enabled());
             assertEquals(10, appSession.fishing().startCooldownMinutes());
             assertEquals(60, appSession.fishing().minDurationMinutes());
@@ -345,10 +342,9 @@ class AppRulesTest {
 
         @Test
         void toBuilder_shouldTurnAFeatureOffAgain() {
-            AppRules actual =
-                    AppRules.builder().appSession(s -> s.privateStore(p -> p.enabled(true))).build().toBuilder()
-                            .appSession(s -> s.privateStore(p -> p.enabled(false)))
-                            .build();
+            AppRules actual = AppRules.builder().appSession(s -> s.trade(p -> p.enabled(true))).build().toBuilder()
+                    .appSession(s -> s.trade(p -> p.enabled(false)))
+                    .build();
 
             assertEquals(AppRules.defaults(), actual);
         }
@@ -360,7 +356,7 @@ class AppRulesTest {
                 AppRules.class,
                 AppSessionRules.class,
                 FishingSessionRules.class,
-                PrivateStoreSessionRules.class,
+                TradeSessionRules.class,
                 PhantomRules.class,
                 RestoreRules.class,
                 ShutdownRules.class,

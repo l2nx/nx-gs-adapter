@@ -1,5 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.ops;
 
+import app.l2nx.gs.adapter.api.kafka.ops.model.AdapterType;
 import app.l2nx.gs.adapter.api.kafka.ops.model.ModuleStatus;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -10,6 +11,9 @@ import java.util.Objects;
 /**
  * Heartbeat published every 60s, keyed by {@code serverId}.
  * {@code uptime} is measured from the latest successful {@code /connect} and serialized as ISO-8601 (e.g. {@code "PT60S"}).
+ *
+ * <p>{@code enabledModules} is never {@code null} after construction: a {@link AdapterType#HEADLESS} sender has no
+ * adapter modules and sends an empty list.</p>
  */
 public final class HeartbeatEvent {
 
@@ -18,6 +22,7 @@ public final class HeartbeatEvent {
     private final String serverId;
     private final String serverSlug;
     private final String serverName;
+    private final AdapterType adapterType;
     private final String adapterVersion;
     private final Duration uptime;
     private final List<ModuleStatus> enabledModules;
@@ -28,6 +33,7 @@ public final class HeartbeatEvent {
             String serverId,
             String serverSlug,
             String serverName,
+            AdapterType adapterType,
             String adapterVersion,
             Duration uptime,
             List<ModuleStatus> enabledModules) {
@@ -36,6 +42,7 @@ public final class HeartbeatEvent {
         this.serverId = serverId;
         this.serverSlug = serverSlug;
         this.serverName = serverName;
+        this.adapterType = Objects.requireNonNull(adapterType, "HeartbeatEvent.adapterType is required");
         this.adapterVersion = adapterVersion;
         this.uptime = uptime;
         this.enabledModules = enabledModules == null
@@ -63,6 +70,10 @@ public final class HeartbeatEvent {
         return serverName;
     }
 
+    public AdapterType getAdapterType() {
+        return adapterType;
+    }
+
     public String getAdapterVersion() {
         return adapterVersion;
     }
@@ -82,6 +93,7 @@ public final class HeartbeatEvent {
                 .serverId(serverId)
                 .serverSlug(serverSlug)
                 .serverName(serverName)
+                .adapterType(adapterType)
                 .adapterVersion(adapterVersion)
                 .uptime(uptime)
                 .enabledModules(enabledModules);
@@ -102,6 +114,7 @@ public final class HeartbeatEvent {
                 && Objects.equals(serverId, that.serverId)
                 && Objects.equals(serverSlug, that.serverSlug)
                 && Objects.equals(serverName, that.serverName)
+                && adapterType == that.adapterType
                 && Objects.equals(adapterVersion, that.adapterVersion)
                 && Objects.equals(enabledModules, that.enabledModules);
     }
@@ -109,7 +122,15 @@ public final class HeartbeatEvent {
     @Override
     public int hashCode() {
         return Objects.hash(
-                tenantId, tenantSlug, serverId, serverSlug, serverName, adapterVersion, uptime, enabledModules);
+                tenantId,
+                tenantSlug,
+                serverId,
+                serverSlug,
+                serverName,
+                adapterType,
+                adapterVersion,
+                uptime,
+                enabledModules);
     }
 
     @Override
@@ -119,6 +140,7 @@ public final class HeartbeatEvent {
                 + ", serverId=" + serverId
                 + ", serverSlug=" + serverSlug
                 + ", serverName=" + serverName
+                + ", adapterType=" + adapterType
                 + ", adapterVersion=" + adapterVersion
                 + ", uptime=" + uptime
                 + ", enabledModules=" + enabledModules + "]";
@@ -130,6 +152,7 @@ public final class HeartbeatEvent {
         private String serverId;
         private String serverSlug;
         private String serverName;
+        private AdapterType adapterType;
         private String adapterVersion;
         private Duration uptime;
         private List<ModuleStatus> enabledModules;
@@ -159,6 +182,11 @@ public final class HeartbeatEvent {
             return this;
         }
 
+        public Builder adapterType(AdapterType adapterType) {
+            this.adapterType = adapterType;
+            return this;
+        }
+
         public Builder adapterVersion(String adapterVersion) {
             this.adapterVersion = adapterVersion;
             return this;
@@ -176,7 +204,15 @@ public final class HeartbeatEvent {
 
         public HeartbeatEvent build() {
             return new HeartbeatEvent(
-                    tenantId, tenantSlug, serverId, serverSlug, serverName, adapterVersion, uptime, enabledModules);
+                    tenantId,
+                    tenantSlug,
+                    serverId,
+                    serverSlug,
+                    serverName,
+                    adapterType,
+                    adapterVersion,
+                    uptime,
+                    enabledModules);
         }
     }
 }

@@ -1,6 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.sync.db.character;
 
-import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
@@ -8,9 +8,9 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Wire DTO for one player character. Only {@code id} and {@code name} are required; every other field is
- * null when the tenant does not surface it, including zero sentinels (no clan, not pending deletion).
- * Tick-frequency state (hp/mp/position/lastAccess) is absent: hashing it would storm UPDATEs each cycle.
+ * Only {@code id} and {@code name} are required; every other field is null when the tenant does not surface it,
+ * including zero sentinels. Tick-frequency state (hp/mp/position/lastAccess) is absent: hashing it would storm UPDATEs
+ * each cycle.
  */
 public final class CharacterDbDto {
 
@@ -20,13 +20,13 @@ public final class CharacterDbDto {
     private final @Nullable String title;
     private final @Nullable Integer level;
     private final @Nullable CharacterDisplayDbDto display;
-    private final @Nullable CharacterClass classId;
-    private final @Nullable CharacterClass baseClassId;
+    private final @Nullable CharacterClassRef classId;
+    private final @Nullable CharacterClassRef baseClassId;
     private final @Nullable List<CharacterClassDbDto> classes;
     private final @Nullable Long clanId;
     private final @Nullable Integer pvpCounter;
     private final @Nullable Integer pkCounter;
-    private final @Nullable Integer karma;
+    private final @Nullable Integer reputation;
     private final @Nullable Boolean noblesse;
     private final @Nullable Instant scheduledDeletionAt;
     private final @Nullable Boolean online;
@@ -46,13 +46,13 @@ public final class CharacterDbDto {
             @Nullable String title,
             @Nullable Integer level,
             @Nullable CharacterDisplayDbDto display,
-            @Nullable CharacterClass classId,
-            @Nullable CharacterClass baseClassId,
+            @Nullable CharacterClassRef classId,
+            @Nullable CharacterClassRef baseClassId,
             @Nullable List<CharacterClassDbDto> classes,
             @Nullable Long clanId,
             @Nullable Integer pvpCounter,
             @Nullable Integer pkCounter,
-            @Nullable Integer karma,
+            @Nullable Integer reputation,
             @Nullable Boolean noblesse,
             @Nullable Instant scheduledDeletionAt,
             @Nullable Boolean online,
@@ -76,7 +76,7 @@ public final class CharacterDbDto {
         this.clanId = clanId;
         this.pvpCounter = pvpCounter;
         this.pkCounter = pkCounter;
-        this.karma = karma;
+        this.reputation = reputation;
         this.noblesse = noblesse;
         this.scheduledDeletionAt = scheduledDeletionAt;
         this.online = online;
@@ -117,13 +117,13 @@ public final class CharacterDbDto {
         return display;
     }
 
-    /** Null when the source id is not in the canonical {@link CharacterClass} set. */
-    public @Nullable CharacterClass getClassId() {
+    /** The class being played. Null when the host cannot map the source class id. */
+    public @Nullable CharacterClassRef getClassId() {
         return classId;
     }
 
     /** Equals {@link #getClassId()} when no subclass slot was used. */
-    public @Nullable CharacterClass getBaseClassId() {
+    public @Nullable CharacterClassRef getBaseClassId() {
         return baseClassId;
     }
 
@@ -148,8 +148,12 @@ public final class CharacterDbDto {
         return pkCounter;
     }
 
-    public @Nullable Integer getKarma() {
-        return karma;
+    /**
+     * Signed: negative is the PK penalty, positive is earned reputation. A build that keeps only a karma counter sends
+     * {@code -karma}.
+     */
+    public @Nullable Integer getReputation() {
+        return reputation;
     }
 
     public @Nullable Boolean getNoblesse() {
@@ -180,7 +184,10 @@ public final class CharacterDbDto {
         return expBlocked;
     }
 
-    /** Snapshot of the active class at the last character store, not live. */
+    /**
+     * Combat Power on Essence builds, a custom score on HighFive builds; {@code null} where the build has none. A
+     * snapshot of the active class at the last character store, not live.
+     */
     public @Nullable Integer getGearScore() {
         return gearScore;
     }
@@ -199,7 +206,7 @@ public final class CharacterDbDto {
         return instanceCooldowns;
     }
 
-    /** Each entry's {@code lockType} is a {@link WellKnownCharacterLockTypes} value. Null when the tenant does not sync locks. */
+    /** Null when the tenant does not sync locks. */
     public @Nullable List<CharacterLockDbDto> getLocks() {
         return locks;
     }
@@ -218,7 +225,7 @@ public final class CharacterDbDto {
                 .clanId(clanId)
                 .pvpCounter(pvpCounter)
                 .pkCounter(pkCounter)
-                .karma(karma)
+                .reputation(reputation)
                 .noblesse(noblesse)
                 .scheduledDeletionAt(scheduledDeletionAt)
                 .online(online)
@@ -247,13 +254,13 @@ public final class CharacterDbDto {
                 && Objects.equals(title, that.title)
                 && Objects.equals(level, that.level)
                 && Objects.equals(display, that.display)
-                && classId == that.classId
-                && baseClassId == that.baseClassId
+                && Objects.equals(classId, that.classId)
+                && Objects.equals(baseClassId, that.baseClassId)
                 && Objects.equals(classes, that.classes)
                 && Objects.equals(clanId, that.clanId)
                 && Objects.equals(pvpCounter, that.pvpCounter)
                 && Objects.equals(pkCounter, that.pkCounter)
-                && Objects.equals(karma, that.karma)
+                && Objects.equals(reputation, that.reputation)
                 && Objects.equals(noblesse, that.noblesse)
                 && Objects.equals(scheduledDeletionAt, that.scheduledDeletionAt)
                 && Objects.equals(online, that.online)
@@ -282,7 +289,7 @@ public final class CharacterDbDto {
                 clanId,
                 pvpCounter,
                 pkCounter,
-                karma,
+                reputation,
                 noblesse,
                 scheduledDeletionAt,
                 online,
@@ -310,7 +317,7 @@ public final class CharacterDbDto {
                 + ", clanId=" + clanId
                 + ", pvpCounter=" + pvpCounter
                 + ", pkCounter=" + pkCounter
-                + ", karma=" + karma
+                + ", reputation=" + reputation
                 + ", noblesse=" + noblesse
                 + ", scheduledDeletionAt=" + scheduledDeletionAt
                 + ", online=" + online
@@ -331,13 +338,13 @@ public final class CharacterDbDto {
         private @Nullable String title;
         private @Nullable Integer level;
         private @Nullable CharacterDisplayDbDto display;
-        private @Nullable CharacterClass classId;
-        private @Nullable CharacterClass baseClassId;
+        private @Nullable CharacterClassRef classId;
+        private @Nullable CharacterClassRef baseClassId;
         private @Nullable List<CharacterClassDbDto> classes;
         private @Nullable Long clanId;
         private @Nullable Integer pvpCounter;
         private @Nullable Integer pkCounter;
-        private @Nullable Integer karma;
+        private @Nullable Integer reputation;
         private @Nullable Boolean noblesse;
         private @Nullable Instant scheduledDeletionAt;
         private @Nullable Boolean online;
@@ -380,12 +387,12 @@ public final class CharacterDbDto {
             return this;
         }
 
-        public Builder classId(@Nullable CharacterClass classId) {
+        public Builder classId(@Nullable CharacterClassRef classId) {
             this.classId = classId;
             return this;
         }
 
-        public Builder baseClassId(@Nullable CharacterClass baseClassId) {
+        public Builder baseClassId(@Nullable CharacterClassRef baseClassId) {
             this.baseClassId = baseClassId;
             return this;
         }
@@ -410,8 +417,8 @@ public final class CharacterDbDto {
             return this;
         }
 
-        public Builder karma(@Nullable Integer karma) {
-            this.karma = karma;
+        public Builder reputation(@Nullable Integer reputation) {
+            this.reputation = reputation;
             return this;
         }
 
@@ -484,7 +491,7 @@ public final class CharacterDbDto {
                     clanId,
                     pvpCounter,
                     pkCounter,
-                    karma,
+                    reputation,
                     noblesse,
                     scheduledDeletionAt,
                     online,

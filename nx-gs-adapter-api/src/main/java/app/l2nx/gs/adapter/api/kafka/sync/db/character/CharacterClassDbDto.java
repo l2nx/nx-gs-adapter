@@ -1,26 +1,24 @@
 package app.l2nx.gs.adapter.api.kafka.sync.db.character;
 
-import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassKind;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Wire DTO for one class a character owns, carried in {@link CharacterDbDto#getClasses()}.
- *
- * Roster shape is normalized by the schema provider (builds differ on where the main class is
- * stored). The class currently played is {@link CharacterDbDto#getClassId()}, not a flag here.
+ * One class a character owns, an element of {@link CharacterDbDto#getClasses()}. The class currently played is
+ * {@link CharacterDbDto#getClassId()}, not a flag here.
  */
 public final class CharacterClassDbDto {
 
-    private final CharacterClass classId;
+    private final CharacterClassRef classId;
     private final CharacterClassKind kind;
     private final @Nullable Integer level;
     private final @Nullable Long exp;
     private final @Nullable Long sp;
 
     public CharacterClassDbDto(
-            CharacterClass classId,
+            CharacterClassRef classId,
             CharacterClassKind kind,
             @Nullable Integer level,
             @Nullable Long exp,
@@ -33,7 +31,7 @@ public final class CharacterClassDbDto {
     }
 
     /** Non-null on the wire: entries with unknown source class ids are dropped by the provider. */
-    public CharacterClass getClassId() {
+    public CharacterClassRef getClassId() {
         return classId;
     }
 
@@ -68,7 +66,7 @@ public final class CharacterClassDbDto {
         if (this == o) return true;
         if (!(o instanceof CharacterClassDbDto)) return false;
         CharacterClassDbDto that = (CharacterClassDbDto) o;
-        return classId == that.classId
+        return Objects.equals(classId, that.classId)
                 && kind == that.kind
                 && Objects.equals(level, that.level)
                 && Objects.equals(exp, that.exp)
@@ -90,13 +88,13 @@ public final class CharacterClassDbDto {
     }
 
     public static final class Builder {
-        private @Nullable CharacterClass classId;
+        private @Nullable CharacterClassRef classId;
         private @Nullable CharacterClassKind kind;
         private @Nullable Integer level;
         private @Nullable Long exp;
         private @Nullable Long sp;
 
-        public Builder classId(CharacterClass classId) {
+        public Builder classId(CharacterClassRef classId) {
             this.classId = classId;
             return this;
         }

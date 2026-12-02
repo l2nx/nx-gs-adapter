@@ -3,10 +3,14 @@ package app.l2nx.gs.adapter.api.kafka.sync.runtime.character;
 import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import app.l2nx.gs.adapter.api.domain.skill.effect.SkillEffectCategory;
 import app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model.CharacterEffect;
 import app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model.CharacterEffectOffline;
+import app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model.Intention;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Stream;
@@ -73,8 +77,8 @@ class CharacterRuntimeDtoTest {
                 600,
                 -700,
                 Boolean.TRUE,
-                "attack",
-                CharacterClass.SOULTAKER,
+                Intention.ATTACK,
+                new CharacterClassRef(CharacterClass.SOULTAKER, CharacterClassTier.THIRD),
                 76,
                 4_500_000_000L,
                 12_345L,
@@ -104,8 +108,8 @@ class CharacterRuntimeDtoTest {
         assertEquals(Integer.valueOf(600), actual.getY());
         assertEquals(Integer.valueOf(-700), actual.getZ());
         assertEquals(Boolean.TRUE, actual.getOnline());
-        assertEquals("attack", actual.getAiStatus());
-        assertEquals(CharacterClass.SOULTAKER, actual.getClassId());
+        assertEquals(Intention.ATTACK, actual.getIntention());
+        assertEquals(new CharacterClassRef(CharacterClass.SOULTAKER, CharacterClassTier.THIRD), actual.getClassId());
         assertEquals(Integer.valueOf(76), actual.getLevel());
         assertEquals(Long.valueOf(4_500_000_000L), actual.getExp());
         assertEquals(Long.valueOf(12_345L), actual.getSp());
@@ -167,13 +171,16 @@ class CharacterRuntimeDtoTest {
                 Arguments.of("y", CharacterRuntimeDto.builder().id(1L).y(1).build()),
                 Arguments.of("z", CharacterRuntimeDto.builder().id(1L).z(1).build()),
                 Arguments.of(
-                        "aiStatus",
-                        CharacterRuntimeDto.builder().id(1L).aiStatus("idle").build()),
+                        "intention",
+                        CharacterRuntimeDto.builder()
+                                .id(1L)
+                                .intention(Intention.IDLE)
+                                .build()),
                 Arguments.of(
                         "classId",
                         CharacterRuntimeDto.builder()
                                 .id(1L)
-                                .classId(CharacterClass.DUELIST)
+                                .classId(new CharacterClassRef(CharacterClass.DUELIST, CharacterClassTier.THIRD))
                                 .build()),
                 Arguments.of(
                         "level", CharacterRuntimeDto.builder().id(1L).level(1).build()),
@@ -246,7 +253,7 @@ class CharacterRuntimeDtoTest {
         assertNull(dto.getY());
         assertNull(dto.getZ());
         assertNull(dto.getOnline());
-        assertNull(dto.getAiStatus());
+        assertNull(dto.getIntention());
         assertNull(dto.getClassId());
         assertNull(dto.getLevel());
         assertNull(dto.getExp());
@@ -301,7 +308,7 @@ class CharacterRuntimeDtoTest {
         assertNotEquals(
                 empty,
                 empty.toBuilder()
-                        .classId(CharacterClass.SOULTAKER)
+                        .classId(new CharacterClassRef(CharacterClass.SOULTAKER, CharacterClassTier.THIRD))
                         .level(76)
                         .exp(4_500_000_000L)
                         .sp(12_345L)
@@ -318,5 +325,12 @@ class CharacterRuntimeDtoTest {
 
         assertEquals(Collections.singletonList(haste()), dto.getEffects());
         assertThrows(UnsupportedOperationException.class, () -> dto.getEffects().add(haste()));
+    }
+
+    @Test
+    void intention_shouldBeTheClosedSetOfBothLines() {
+        assertArrayEquals(
+                new String[] {"IDLE", "ACTIVE", "SIT", "ATTACK", "CAST", "MOVE_TO", "FOLLOW", "PICK_UP", "INTERACT"},
+                Arrays.stream(Intention.values()).map(Enum::name).toArray(String[]::new));
     }
 }

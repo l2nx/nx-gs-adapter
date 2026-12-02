@@ -11,74 +11,62 @@ import org.jspecify.annotations.Nullable;
  * The game side of app sessions, discovered via {@link ServiceLoader}. Exactly one implementation may be registered:
  * none leaves the engine disabled, two put it into {@code FAILED}.
  *
- * <p>The engine calls every method from an adapter IO thread and waits for the result. An implementation hops to its
- * game thread itself and blocks until the work is done, or runs inline when already on it. Calls for one session never
- * overlap; calls for different sessions may. See {@link NxAppSessions#updateTypeState} for calling back in.</p>
+ * <p>The engine calls every method from an adapter IO thread and waits; the host hops to its game thread itself (inline
+ * when already on it). Calls for one session never overlap, for different sessions they may.</p>
  *
- * <p>The host checks its rules before {@link NxAppSessions#start} and again in {@link #placeInWorld} (a spot may be
- * taken after a restart). {@link NxAppSessions#check} never calls this interface, so its {@code ALLOWED} does not
- * rule out a {@link #placeInWorld} refusal of the start that follows. A method that throws is logged; what the engine does then is stated per method.</p>
+ * <p>{@link NxAppSessions#check} never calls this interface, so its {@code ALLOWED} does not rule out a
+ * {@link #placeInWorld} refusal of the start that follows. A throw is logged; the effect is stated per method.</p>
  */
 public interface OfflineSessionHost {
 
     /**
-     * Loads the character without a client and puts it on the session's spot, marked as app-loaded. On a restore the
-     * spot may be taken; the host may then use another free spot of the same pool. The character must not get the
-     * client-session presence event of the normal enter-world path; the engine publishes the session's own.
+     * Puts the character on the session's spot without a client, marked app-loaded and without the client-session
+     * presence event (the engine publishes its own). A restore may use another free spot of the pool.
      *
-     * <p>Refused or thrown: the character is not in the world. A start is rolled back (no row, no event); a restore
-     * closes the session with {@code APP_RESTORE_FAILED}, or tries again later on
-     * {@link OfflineSessionPlacement#refusedForNow}. A type state the placement changed goes back in the answer, not
-     * through {@link NxAppSessions#updateTypeState}.</p>
-     *
-     * <p>On a restore the host seeds its recorder from {@link OfflineSession#getCarriedResult()}, so the end carries the
-     * whole session; the same view reaches {@link #startAction}.</p>
+     * <p>Refused or thrown: a start rolls back, a restore closes with {@code RESTORE_FAILED}. A changed type state goes
+     * in the answer, not through {@link NxAppSessions#updateTypeState}.</p>
      */
     OfflineSessionPlacement placeInWorld(OfflineSession session);
 
     /**
-     * Starts the session's action for a character {@link #placeInWorld} placed, reading what it needs from
-     * {@link OfflineSession#getTypeState()}, already including what the placement returned. When the action ends on its
-     * own the host reports it through {@link NxAppSessions#onActionEnded}.
+     * Starts the action for a placed character; {@link OfflineSession#getTypeState()} already includes what
+     * {@link #placeInWorld} returned. When the action ends on its own the host calls
+     * {@link NxAppSessions#onActionEnded}.
      *
-     * <p>Thrown: a start removes the character again ({@link #removeFromWorld} with return) and is rolled back; a restore
-     * closes the session with {@code APP_RESTORE_FAILED}.</p>
+     * <p>Thrown: a start removes the character ({@link #removeFromWorld} with return) and rolls back; a restore
+     * closes with {@code RESTORE_FAILED}.</p>
      */
     void startAction(OfflineSession session);
 
     /**
-     * Stops the session's action. Also called after the host reported {@link NxAppSessions#onActionEnded}, so it must
-     * tolerate an action that already stopped. A throw is logged and the end continues.
+     * Also called after the host reported {@link NxAppSessions#onActionEnded}, so it must tolerate an action that
+     * already stopped. A throw is logged and the end continues.
      */
     void stopAction(OfflineSession session);
 
     /**
-     * Ends the character's presence for a closing session, after {@link #stopAction}. {@code returnToOrigin} is true
-     * when the session's {@code activeMs} is below its {@link OfflineSession#getReturnThresholdMs()}; the character then
-     * goes back to the session's origin, otherwise it stays where it is.
+     * Runs after {@link #stopAction}. {@code returnToOrigin} is true when {@code activeMs} is below
+     * {@link OfflineSession#getReturnThresholdMs()}.
      *
      * <ul>
-     *   <li>App-loaded character in the world: move it to the origin when asked, store it and take it out of the
-     *   world.</li>
-     *   <li>Character not in the world (restore never reached it, placement failed, or a login came first): only the
+     *   <li>App-loaded character in the world: move to the origin when asked, store, remove from the world.</li>
+     *   <li>Character not in the world (restore never reached it, placement failed, a login came first): only the
      *   stored location changes, to the origin when asked.</li>
-     *   <li>Character played with a client is never touched. On an {@code APP_LOGIN} end this runs before the
-     *   host loads the live character, so the stored location is already right when the client enters.</li>
+     *   <li>Character played with a client is never touched. On a {@code CLIENT_LOGIN} end this runs before the host
+     *   loads the live character, so the stored location is right when the client enters.</li>
      * </ul>
      *
-     * <p>A throw is logged and the end continues: the row closes and the end event is published.</p>
+     * <p>A throw is logged and the end continues.</p>
      */
     void removeFromWorld(OfflineSession session, boolean returnToOrigin);
 
     /**
-     * The result of a session, or {@code null} when there is none. Called once after every {@link #removeFromWorld} and
-     * on a graceful stop for a session left open; the engine owns the answer, so the host can free its recorder.
+     * {@code null} when there is no result. Called once after every {@link #removeFromWorld} and on a graceful stop for
+     * a session left open; the host can free its recorder. The character is out of the world by then, so this neither
+     * hops to the game thread nor waits.
      *
-     * <p>The character is out of the world by then: the host parks the recorder by session id when it settles the
-     * character, and this method neither hops to the game thread nor waits.</p>
-     *
-     * <p>The answer is dropped for a start that rolls back and for a character {@link #placeInWorld} did not place in
-     * this JVM; the end then carries the block the last graceful stop stored. A throw, or a block over
+     * <p>The answer is dropped for a rolled-back start and for a character {@link #placeInWorld} did not place in this
+     * JVM (the end then carries the last graceful stop's block). A throw, or a block over
      * {@link SessionResult#MAX_JSON_BYTES}, ends the session with {@code result = null}.</p>
      */
     default @Nullable SessionResult takeSessionResult(OfflineSession session) {

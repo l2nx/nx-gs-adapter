@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 public final class StartPrivateStoreSellCommand extends StartPrivateStoreSellingCommand {
 
     public StartPrivateStoreSellCommand(
-            int characterId,
+            long characterId,
             @Nullable String title,
             List<SellLine> lines,
             @Nullable Integer sellerFeePercent,
@@ -49,7 +49,7 @@ public final class StartPrivateStoreSellCommand extends StartPrivateStoreSelling
     }
 
     public static final class Builder {
-        private int characterId;
+        private long characterId;
         private @Nullable String title;
         private @Nullable List<SellLine> lines;
         private @Nullable Integer sellerFeePercent;
@@ -59,7 +59,7 @@ public final class StartPrivateStoreSellCommand extends StartPrivateStoreSelling
         private @Nullable UUID idempotencyKey;
         private CommandInitiator initiator;
 
-        public Builder characterId(int characterId) {
+        public Builder characterId(long characterId) {
             this.characterId = characterId;
             return this;
         }

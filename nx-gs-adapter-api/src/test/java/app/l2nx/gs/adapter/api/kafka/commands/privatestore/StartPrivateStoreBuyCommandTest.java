@@ -42,7 +42,7 @@ class StartPrivateStoreBuyCommandTest {
 
     private static StartPrivateStoreBuyCommand.Builder valid() {
         return StartPrivateStoreBuyCommand.builder()
-                .characterId(1)
+                .characterId(5_000_000_000L)
                 .title("WTB")
                 .lines(Arrays.asList(LINE_1, LINE_2))
                 .buyerFeePercent(5)
@@ -117,14 +117,14 @@ class StartPrivateStoreBuyCommandTest {
     void roundtrip_shouldKeepAllFieldsAndUseTheWireFieldNames() {
         StartPrivateStoreBuyCommand original = valid().build();
         StartPrivateStoreBuyCommand copy = original.toBuilder().build();
-        String expected = "{\"characterId\":1,\"title\":\"WTB\","
+        String expected = "{\"characterId\":5000000000,\"title\":\"WTB\","
                 + "\"lines\":[{\"itemTemplateId\":57,\"count\":10,\"priceAdena\":100},"
                 + "{\"itemTemplateId\":58,\"count\":1,\"priceAdena\":5000}],\"buyerFeePercent\":5,"
                 + "\"offlineAllowed\":true,\"ownerVerified\":true,\"deadline\":\"2026-10-22T12:00:00Z\","
                 + "\"idempotencyKey\":\"5b1f3c2e-0000-4000-8000-000000000001\",\"initiator\":"
                 + TestInitiators.USER_JSON + "}";
 
-        assertEquals(1, original.getCharacterId());
+        assertEquals(5_000_000_000L, original.getCharacterId());
         assertEquals("WTB", original.getTitle());
         assertEquals(Arrays.asList(LINE_1, LINE_2), original.getLines());
         assertEquals(Integer.valueOf(5), original.getBuyerFeePercent());

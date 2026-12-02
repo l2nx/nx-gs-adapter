@@ -9,14 +9,14 @@ public final class AppSessionSettings {
     private final int returnThresholdMinutes;
     private final int restartWindowMinutes;
     private final FishingSessionSettings fishing;
-    private final PrivateStoreSessionSettings privateStore;
+    private final TradeSessionSettings trade;
 
     public AppSessionSettings(
             int recentlyLeftGameMinutes,
             int returnThresholdMinutes,
             int restartWindowMinutes,
             FishingSessionSettings fishing,
-            PrivateStoreSessionSettings privateStore) {
+            TradeSessionSettings trade) {
         if (recentlyLeftGameMinutes < 0 || returnThresholdMinutes < 0 || restartWindowMinutes < 0) {
             throw new IllegalArgumentException("AppSessionSettings minute values must not be negative");
         }
@@ -24,7 +24,7 @@ public final class AppSessionSettings {
         this.returnThresholdMinutes = returnThresholdMinutes;
         this.restartWindowMinutes = restartWindowMinutes;
         this.fishing = Objects.requireNonNull(fishing, "AppSessionSettings.fishing is required");
-        this.privateStore = Objects.requireNonNull(privateStore, "AppSessionSettings.privateStore is required");
+        this.trade = Objects.requireNonNull(trade, "AppSessionSettings.trade is required");
     }
 
     /** A start is refused for this long after the character left the game with a client; {@code 0}: no rule. */
@@ -46,8 +46,8 @@ public final class AppSessionSettings {
         return fishing;
     }
 
-    public PrivateStoreSessionSettings getPrivateStore() {
-        return privateStore;
+    public TradeSessionSettings getTrade() {
+        return trade;
     }
 
     public Builder toBuilder() {
@@ -56,7 +56,7 @@ public final class AppSessionSettings {
                 .returnThresholdMinutes(returnThresholdMinutes)
                 .restartWindowMinutes(restartWindowMinutes)
                 .fishing(fishing)
-                .privateStore(privateStore);
+                .trade(trade);
     }
 
     public static Builder builder() {
@@ -72,13 +72,12 @@ public final class AppSessionSettings {
                 && returnThresholdMinutes == that.returnThresholdMinutes
                 && restartWindowMinutes == that.restartWindowMinutes
                 && Objects.equals(fishing, that.fishing)
-                && Objects.equals(privateStore, that.privateStore);
+                && Objects.equals(trade, that.trade);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(
-                recentlyLeftGameMinutes, returnThresholdMinutes, restartWindowMinutes, fishing, privateStore);
+        return Objects.hash(recentlyLeftGameMinutes, returnThresholdMinutes, restartWindowMinutes, fishing, trade);
     }
 
     @Override
@@ -87,7 +86,7 @@ public final class AppSessionSettings {
                 + ", returnThresholdMinutes=" + returnThresholdMinutes
                 + ", restartWindowMinutes=" + restartWindowMinutes
                 + ", fishing=" + fishing
-                + ", privateStore=" + privateStore + "]";
+                + ", trade=" + trade + "]";
     }
 
     public static final class Builder {
@@ -95,7 +94,7 @@ public final class AppSessionSettings {
         private int returnThresholdMinutes;
         private int restartWindowMinutes;
         private @Nullable FishingSessionSettings fishing;
-        private @Nullable PrivateStoreSessionSettings privateStore;
+        private @Nullable TradeSessionSettings trade;
 
         public Builder recentlyLeftGameMinutes(int recentlyLeftGameMinutes) {
             this.recentlyLeftGameMinutes = recentlyLeftGameMinutes;
@@ -117,14 +116,14 @@ public final class AppSessionSettings {
             return this;
         }
 
-        public Builder privateStore(PrivateStoreSessionSettings privateStore) {
-            this.privateStore = privateStore;
+        public Builder trade(TradeSessionSettings trade) {
+            this.trade = trade;
             return this;
         }
 
         public AppSessionSettings build() {
             return new AppSessionSettings(
-                    recentlyLeftGameMinutes, returnThresholdMinutes, restartWindowMinutes, fishing, privateStore);
+                    recentlyLeftGameMinutes, returnThresholdMinutes, restartWindowMinutes, fishing, trade);
         }
     }
 }

@@ -1,46 +1,42 @@
 package app.l2nx.gs.adapter.api.kafka.sync.gd.classtemplate;
 
 import app.l2nx.gs.adapter.api.domain.character.CharacterRace;
-import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
-import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassType;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Wire DTO for one playable-class node of the profession tree, payload of {@code GameDataSyncEvent} on the
- * {@code classtemplate} topic; identity is the {@link CharacterClass} token only, no numeric id. {@link #getClazz()} is
- * non-null (non-canonical fork classes extend {@link CharacterClass}); {@link #getParentClazz()} is null for a base class.
+ * One node of the profession tree. Identity is {@link #getClazz()} (token + tier) plus {@link #getRace()}, no numeric id;
+ * {@link #getParentClazz()} is null for a base class.
  */
 public final class ClassTemplate {
 
-    private final @Nullable CharacterClass clazz;
-    private final @Nullable CharacterClass parentClazz;
+    private final @Nullable CharacterClassRef clazz;
+    private final @Nullable CharacterClassRef parentClazz;
     private final @Nullable CharacterRace race;
     private final @Nullable CharacterClassType type;
-    private final @Nullable CharacterClassTier tier;
 
     public ClassTemplate(
-            @Nullable CharacterClass clazz,
-            @Nullable CharacterClass parentClazz,
+            @Nullable CharacterClassRef clazz,
+            @Nullable CharacterClassRef parentClazz,
             @Nullable CharacterRace race,
-            @Nullable CharacterClassType type,
-            @Nullable CharacterClassTier tier) {
+            @Nullable CharacterClassType type) {
         this.clazz = clazz;
         this.parentClazz = parentClazz;
         this.race = race;
         this.type = type;
-        this.tier = tier;
     }
 
-    public @Nullable CharacterClass getClazz() {
+    public @Nullable CharacterClassRef getClazz() {
         return clazz;
     }
 
-    public @Nullable CharacterClass getParentClazz() {
+    public @Nullable CharacterClassRef getParentClazz() {
         return parentClazz;
     }
 
+    /** Null unless a branch of one profession differs by race. */
     public @Nullable CharacterRace getRace() {
         return race;
     }
@@ -49,17 +45,8 @@ public final class ClassTemplate {
         return type;
     }
 
-    public @Nullable CharacterClassTier getTier() {
-        return tier;
-    }
-
     public Builder toBuilder() {
-        return new Builder()
-                .clazz(clazz)
-                .parentClazz(parentClazz)
-                .race(race)
-                .type(type)
-                .tier(tier);
+        return new Builder().clazz(clazz).parentClazz(parentClazz).race(race).type(type);
     }
 
     public static Builder builder() {
@@ -71,36 +58,34 @@ public final class ClassTemplate {
         if (this == o) return true;
         if (!(o instanceof ClassTemplate)) return false;
         ClassTemplate that = (ClassTemplate) o;
-        return clazz == that.clazz
-                && parentClazz == that.parentClazz
+        return Objects.equals(clazz, that.clazz)
+                && Objects.equals(parentClazz, that.parentClazz)
                 && race == that.race
-                && type == that.type
-                && tier == that.tier;
+                && type == that.type;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(clazz, parentClazz, race, type, tier);
+        return Objects.hash(clazz, parentClazz, race, type);
     }
 
     @Override
     public String toString() {
-        return "ClassTemplate[clazz=" + clazz + ", race=" + race + ", tier=" + tier + "]";
+        return "ClassTemplate[clazz=" + clazz + ", race=" + race + ", parentClazz=" + parentClazz + "]";
     }
 
     public static final class Builder {
-        private @Nullable CharacterClass clazz;
-        private @Nullable CharacterClass parentClazz;
+        private @Nullable CharacterClassRef clazz;
+        private @Nullable CharacterClassRef parentClazz;
         private @Nullable CharacterRace race;
         private @Nullable CharacterClassType type;
-        private @Nullable CharacterClassTier tier;
 
-        public Builder clazz(@Nullable CharacterClass clazz) {
+        public Builder clazz(@Nullable CharacterClassRef clazz) {
             this.clazz = clazz;
             return this;
         }
 
-        public Builder parentClazz(@Nullable CharacterClass parentClazz) {
+        public Builder parentClazz(@Nullable CharacterClassRef parentClazz) {
             this.parentClazz = parentClazz;
             return this;
         }
@@ -115,13 +100,8 @@ public final class ClassTemplate {
             return this;
         }
 
-        public Builder tier(@Nullable CharacterClassTier tier) {
-            this.tier = tier;
-            return this;
-        }
-
         public ClassTemplate build() {
-            return new ClassTemplate(clazz, parentClazz, race, type, tier);
+            return new ClassTemplate(clazz, parentClazz, race, type);
         }
     }
 }

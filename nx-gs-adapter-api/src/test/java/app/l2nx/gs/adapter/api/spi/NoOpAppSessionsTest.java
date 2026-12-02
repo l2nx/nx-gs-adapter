@@ -40,7 +40,7 @@ class NoOpAppSessionsTest {
                 () -> NoOpAppSessions.INSTANCE.findLastStartedByMasterAccount(
                         UUID.randomUUID(), ActivityType.OFFLINE_FISHING);
         Supplier<CompletableFuture<Optional<OfflineSession>>> byCharacter =
-                () -> NoOpAppSessions.INSTANCE.findLastStartedByCharacter(7, ActivityType.OFFLINE_PRIVATE_STORE);
+                () -> NoOpAppSessions.INSTANCE.findLastStartedByCharacter(7, ActivityType.OFFLINE_TRADE);
         return Stream.of(
                 Arguments.of("findLastStartedByMasterAccount", byMasterAccount),
                 Arguments.of("findLastStartedByCharacter", byCharacter));

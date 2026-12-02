@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import app.l2nx.gs.adapter.api.domain.Attribute;
 import app.l2nx.gs.adapter.api.domain.character.CharacterRace;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import app.l2nx.gs.adapter.api.domain.clan.SocialClass;
 import app.l2nx.gs.adapter.api.domain.skill.SkillRewardKind;
 import app.l2nx.gs.adapter.api.domain.skill.SkillTreeKind;
@@ -192,7 +194,7 @@ class SkillTest {
                 .treeKind(SkillTreeKind.TRANSFER)
                 .treeKindRaw("engineTree")
                 .treeName("engineTreeName")
-                .clazz(CharacterClass.ELVEN_MAGE)
+                .clazz(new CharacterClassRef(CharacterClass.ELVEN_MAGE, CharacterClassTier.BASE))
                 .skillLevel(2)
                 .requiredLevel(20)
                 .requiredClanLevel(5)
@@ -256,7 +258,8 @@ class SkillTest {
         return GearScoreContribution.builder()
                 .kind("engineKind")
                 .value(8)
-                .classIds(Collections.singletonList(12))
+                .classIds(Collections.singletonList(
+                        new CharacterClassRef(CharacterClass.WARG, CharacterClassTier.SECOND)))
                 .build();
     }
 
@@ -545,7 +548,7 @@ class SkillTest {
             assertEquals(SkillTreeKind.TRANSFER, actual.getTreeKind());
             assertEquals("engineTree", actual.getTreeKindRaw());
             assertEquals("engineTreeName", actual.getTreeName());
-            assertEquals(CharacterClass.ELVEN_MAGE, actual.getClazz());
+            assertEquals(new CharacterClassRef(CharacterClass.ELVEN_MAGE, CharacterClassTier.BASE), actual.getClazz());
             assertEquals(2, actual.getSkillLevel());
             assertEquals(20, actual.getRequiredLevel());
             assertEquals(5, actual.getRequiredClanLevel());
@@ -605,7 +608,9 @@ class SkillTest {
             assertEquals(gearScoreContribution(), actual);
             assertEquals("engineKind", actual.getKind());
             assertEquals(8, actual.getValue());
-            assertEquals(Collections.singletonList(12), actual.getClassIds());
+            assertEquals(
+                    Collections.singletonList(new CharacterClassRef(CharacterClass.WARG, CharacterClassTier.SECOND)),
+                    actual.getClassIds());
         }
 
         @Test

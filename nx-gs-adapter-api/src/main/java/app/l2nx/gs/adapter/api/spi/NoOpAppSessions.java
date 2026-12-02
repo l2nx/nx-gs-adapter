@@ -27,12 +27,12 @@ final class NoOpAppSessions implements NxAppSessions {
     }
 
     @Override
-    public CompletableFuture<AppSessionCheckOutcome> check(int characterId, String spotPool, int spotId) {
+    public CompletableFuture<AppSessionCheckOutcome> check(long characterId, String spotPool, int spotId) {
         return CompletableFuture.completedFuture(AppSessionCheckOutcome.unavailable("app sessions are not wired"));
     }
 
     @Override
-    public CompletableFuture<Optional<OfflineSession>> stop(int characterId, ActivityType activity) {
+    public CompletableFuture<Optional<OfflineSession>> stop(long characterId, ActivityType activity) {
         return CompletableFuture.completedFuture(Optional.<OfflineSession>empty());
     }
 
@@ -43,12 +43,12 @@ final class NoOpAppSessions implements NxAppSessions {
     public void hostReady() {}
 
     @Override
-    public ClientLoginOutcome onClientLogin(int characterId) {
+    public ClientLoginOutcome onClientLogin(long characterId) {
         return ClientLoginOutcome.none();
     }
 
     @Override
-    public Optional<OfflineSession> findActive(int characterId) {
+    public Optional<OfflineSession> findActive(long characterId) {
         return Optional.empty();
     }
 
@@ -75,7 +75,7 @@ final class NoOpAppSessions implements NxAppSessions {
 
     @Override
     public CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(
-            int characterId, ActivityType activity) {
+            long characterId, ActivityType activity) {
         return notWired();
     }
 

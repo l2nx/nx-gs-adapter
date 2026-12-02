@@ -33,8 +33,8 @@ class SellToPrivateStoreCommandTest {
 
     private static SellToPrivateStoreCommand.Builder valid() {
         return SellToPrivateStoreCommand.builder()
-                .sellerCharacterId(1)
-                .buyerCharacterId(2)
+                .sellerCharacterId(5_000_000_001L)
+                .buyerCharacterId(5_000_000_002L)
                 .lines(Collections.singletonList(line(1)))
                 .sellerFeePercent(5)
                 .deadline(DEADLINE)
@@ -46,14 +46,14 @@ class SellToPrivateStoreCommandTest {
 
     @ParameterizedTest(name = "sellerCharacterId={0}")
     @CsvSource({"0", "-1"})
-    void constructor_shouldReject_whenSellerCharacterIdNotPositive(int sellerCharacterId) {
+    void constructor_shouldReject_whenSellerCharacterIdNotPositive(long sellerCharacterId) {
         SellToPrivateStoreCommand.Builder builder = valid().sellerCharacterId(sellerCharacterId);
         assertThrows(IllegalArgumentException.class, builder::build);
     }
 
     @ParameterizedTest(name = "buyerCharacterId={0}")
     @CsvSource({"0", "-1"})
-    void constructor_shouldReject_whenBuyerCharacterIdNotPositive(int buyerCharacterId) {
+    void constructor_shouldReject_whenBuyerCharacterIdNotPositive(long buyerCharacterId) {
         SellToPrivateStoreCommand.Builder builder = valid().buyerCharacterId(buyerCharacterId);
         assertThrows(IllegalArgumentException.class, builder::build);
     }
@@ -155,8 +155,8 @@ class SellToPrivateStoreCommandTest {
         assertEquals(MAIL_SENDER, copy.getMailSender());
         assertEquals(MAIL_SUBJECT, copy.getMailSubject());
         assertEquals(MAIL_BODY, copy.getMailBody());
-        assertEquals(1, original.getSellerCharacterId());
-        assertEquals(2, original.getBuyerCharacterId());
+        assertEquals(5_000_000_001L, original.getSellerCharacterId());
+        assertEquals(5_000_000_002L, original.getBuyerCharacterId());
         assertEquals(DEADLINE, original.getDeadline());
         assertEquals(TestInitiators.USER, original.getInitiator());
     }

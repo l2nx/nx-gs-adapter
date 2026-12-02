@@ -86,7 +86,7 @@ final class InMemoryOfflineSessionStore implements OfflineSessionStore {
     }
 
     @Override
-    public synchronized Optional<OfflineSession> findOpenByCharacterId(int characterId) {
+    public synchronized Optional<OfflineSession> findOpenByCharacterId(long characterId) {
         for (OfflineSession row : rows.values()) {
             if (row.isOpen() && row.getCharacterId() == characterId) {
                 return Optional.of(row);
@@ -107,7 +107,7 @@ final class InMemoryOfflineSessionStore implements OfflineSessionStore {
     }
 
     @Override
-    public List<OfflineSession> findLatestStartedByCharacter(int characterId, ActivityType activity, int limit) {
+    public List<OfflineSession> findLatestStartedByCharacter(long characterId, ActivityType activity, int limit) {
         return latestStarted(row -> row.getCharacterId() == characterId, activity, limit);
     }
 
@@ -157,7 +157,7 @@ final class InMemoryOfflineSessionStore implements OfflineSessionStore {
     }
 
     @Override
-    public synchronized InsertResult probeInsert(int characterId, String spotPool, int spotId) {
+    public synchronized InsertResult probeInsert(long characterId, String spotPool, int spotId) {
         probes++;
         if (failReads) {
             throw new OfflineSessionStoreException("simulated read failure", new RuntimeException());

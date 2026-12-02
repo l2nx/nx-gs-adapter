@@ -908,7 +908,7 @@ fishing. There is no online start. Every store started by this command is an app
 
 **Start cooldown.** A start of a character whose previous app private-store session (sell, package sell or buy, open or
 closed) really started less than N minutes ago is refused with `COOLDOWN` (`INVALID_STATE`) plus `retryAt` (that start
-plus N), against dumping prices by restarting the store. N is `app.session.private-store.start-cooldown-minutes` of the host's
+plus N), against dumping prices by restarting the store. N is `app.session.trade.start-cooldown-minutes` of the host's
 app settings file (default 5, `0` turns the rule off). The scope is the character: another character of the same master
 account is not held back, and a store opened in the game does not count. The host reads the previous start through
 `NxAppSessions.findLastStartedByCharacter(characterId, OFFLINE_TRADE)` ([`038`](../038-app-offline-sessions.md) R21, R23);

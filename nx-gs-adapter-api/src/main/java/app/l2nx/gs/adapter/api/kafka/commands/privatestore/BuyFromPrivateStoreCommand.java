@@ -16,8 +16,8 @@ import java.util.Set;
  */
 public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxCommand<BuyFromPrivateStoreResult> {
 
-    private final int buyerCharacterId;
-    private final int sellerCharacterId;
+    private final long buyerCharacterId;
+    private final long sellerCharacterId;
     private final List<BuyLine> lines;
     private final Integer buyerFeePercent;
     private final Instant deadline;
@@ -28,8 +28,8 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
     private final CommandInitiator initiator;
 
     public BuyFromPrivateStoreCommand(
-            int buyerCharacterId,
-            int sellerCharacterId,
+            long buyerCharacterId,
+            long sellerCharacterId,
             List<BuyLine> lines,
             Integer buyerFeePercent,
             Instant deadline,
@@ -45,7 +45,8 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
             throw new IllegalArgumentException("sellerCharacterId must be positive (got " + sellerCharacterId + ")");
         }
         if (buyerCharacterId == sellerCharacterId) {
-            throw new IllegalArgumentException("buyerCharacterId must differ from sellerCharacterId (got " + buyerCharacterId + ")");
+            throw new IllegalArgumentException(
+                    "buyerCharacterId must differ from sellerCharacterId (got " + buyerCharacterId + ")");
         }
         if (lines == null || lines.isEmpty()) {
             throw new IllegalArgumentException("lines is required and must be non-empty");
@@ -86,12 +87,12 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
     }
 
     /** Need not be online, in range or in the seller's instance; the host loads an offline character. */
-    public int getBuyerCharacterId() {
+    public long getBuyerCharacterId() {
         return buyerCharacterId;
     }
 
     /** Must be in the world (online or offline-trading) with a sell-store open. */
-    public int getSellerCharacterId() {
+    public long getSellerCharacterId() {
         return sellerCharacterId;
     }
 
@@ -199,8 +200,8 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
     }
 
     public static final class Builder {
-        private int buyerCharacterId;
-        private int sellerCharacterId;
+        private long buyerCharacterId;
+        private long sellerCharacterId;
         private List<BuyLine> lines;
         private Integer buyerFeePercent;
         private Instant deadline;
@@ -210,12 +211,12 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
         private boolean ownerVerified;
         private CommandInitiator initiator;
 
-        public Builder buyerCharacterId(int buyerCharacterId) {
+        public Builder buyerCharacterId(long buyerCharacterId) {
             this.buyerCharacterId = buyerCharacterId;
             return this;
         }
 
-        public Builder sellerCharacterId(int sellerCharacterId) {
+        public Builder sellerCharacterId(long sellerCharacterId) {
             this.sellerCharacterId = sellerCharacterId;
             return this;
         }

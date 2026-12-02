@@ -95,10 +95,10 @@ bot), operators (server-status menu section), and platform-side consumers
   `WellKnownFarmModes` were removed in the same api release; the old-to-new value
   table is in [`044`](044-chronicle-agnostic-contract-delivery.md) §3.
 
-- [todo] R3. `nx-gs-adapter-core.events.EventTypeRegistry` MUST register
+- [done] R3. `nx-gs-adapter-core.events.EventTypeRegistry` MUST register
   `CharacterDeathEvent` → family `"character"`, message-type
-  `"CharacterDeathEvent"`, partition-key extractor returning `characterId` as 8-byte
-  big-endian (same extractor used for `CharacterPresenceEvent`). Host publishes
+  `"CharacterDeathEvent"`, partition-key extractor returning `character.characterId` as 8-byte
+  big-endian (the same key as `CharacterPresenceEvent`). Host publishes
   through the existing generic `NxEvents.publish(Object)` — no new SPI method.
 
 - [wip] R4. The host MUST publish a `CharacterDeathEvent` from the player

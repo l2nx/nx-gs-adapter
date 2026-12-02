@@ -6,17 +6,10 @@ import app.l2nx.gs.adapter.api.kafka.commands.session.AppSessionRefusal;
  * Stable {@code extensions.reason} of a refused app-session command; the wire value is the constant name and the host
  * never sends player-facing text. Extras travel under the keys of {@link AppSessionRefusal}.
  *
- * <p>The {@code CommandStatus} carrying each code:</p>
- * <table>
- *   <caption>Status per reason</caption>
- *   <tr><th>CommandStatus</th><th>Reasons</th></tr>
- *   <tr><td>{@code VALIDATION_FAILED}</td><td>{@link #INVALID_ROD}, {@link #INVALID_BAIT},
- *     {@link #BAIT_LEVEL_MISMATCH}, {@link #INVALID_DURATION}, {@link #INVALID_FISHING_SHOT},
- *     {@link #FISHING_SHOT_GRADE_MISMATCH}</td></tr>
- *   <tr><td>{@code FORBIDDEN}</td><td>{@link #CHARACTER_BANNED}, {@link #CHARACTER_JAILED}</td></tr>
- *   <tr><td>{@code INVALID_STATE}</td><td>{@link #NO_ROD}, {@link #NO_BAIT}, {@link #NO_FISHING_SHOT},
- *     {@link #NO_FISHING_EXPERTISE}, {@link #INVENTORY_FULL}, {@link #OVERWEIGHT} and every other reason</td></tr>
- * </table>
+ * <p>{@code CommandStatus} per reason: {@code VALIDATION_FAILED} for {@link #INVALID_ROD}, {@link #INVALID_BAIT},
+ * {@link #BAIT_LEVEL_MISMATCH}, {@link #INVALID_DURATION}, {@link #INVALID_FISHING_SHOT},
+ * {@link #FISHING_SHOT_GRADE_MISMATCH}; {@code FORBIDDEN} for {@link #CHARACTER_BANNED}, {@link #CHARACTER_JAILED};
+ * {@code INVALID_STATE} for every other reason.</p>
  */
 public enum AppSessionRefusalReason {
 
@@ -30,7 +23,7 @@ public enum AppSessionRefusalReason {
 
     DEAD,
 
-    KARMA,
+    NEGATIVE_REPUTATION,
 
     CHARACTER_JAILED,
 
@@ -39,7 +32,8 @@ public enum AppSessionRefusalReason {
     /** The character logged out where a session may not start (olympiad, event, instance, siege). */
     UNSAFE_LOGOUT_LOCATION,
 
-    IN_PRIVATE_STORE,
+    /** The character runs a private store. */
+    IN_TRADE,
 
     NO_ROD,
 
@@ -78,6 +72,6 @@ public enum AppSessionRefusalReason {
     /** No free slot for the first result of the action. Carries {@code requiredSlots} and {@code freeSlots}. */
     INVENTORY_FULL,
 
-    /** The first result of the action would overload the character. Carries {@code requiredWeight} and {@code freeWeight}. */
+    /** Carries {@code requiredWeight} and {@code freeWeight}. */
     OVERWEIGHT
 }

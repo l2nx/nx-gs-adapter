@@ -3,6 +3,8 @@ package app.l2nx.gs.adapter.api.kafka.events.olympiad;
 import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import java.util.Collections;
 import java.util.UUID;
 import nl.jqno.equalsverifier.EqualsVerifier;
@@ -21,7 +23,7 @@ class HeroGrantedEventTest {
     @Test
     void build_shouldThrowNpe_whenEventIdIsNull() {
         HeroGrantedEvent.Builder b =
-                HeroGrantedEvent.builder().characterId(268437521L).classId(88).olympiadCycle(7);
+                HeroGrantedEvent.builder().characterId(268437521L).olympiadCycle(7);
 
         assertThrows(NullPointerException.class, b::build);
     }
@@ -32,8 +34,7 @@ class HeroGrantedEventTest {
         HeroGrantedEvent original = HeroGrantedEvent.builder()
                 .eventId(eventId)
                 .characterId(268437521L)
-                .classId(88)
-                .clazz(CharacterClass.DUELIST)
+                .clazz(new CharacterClassRef(CharacterClass.DUELIST, CharacterClassTier.THIRD))
                 .clanId(101L)
                 .olympiadCycle(7)
                 .metadata(Collections.singletonMap("k", "v"))
@@ -44,8 +45,7 @@ class HeroGrantedEventTest {
         assertNotSame(original, copy);
         assertEquals(eventId, copy.getEventId());
         assertEquals(268437521L, copy.getCharacterId());
-        assertEquals(88, copy.getClassId());
-        assertEquals(CharacterClass.DUELIST, copy.getClazz());
+        assertEquals(new CharacterClassRef(CharacterClass.DUELIST, CharacterClassTier.THIRD), copy.getClazz());
         assertEquals(Long.valueOf(101L), copy.getClanId());
         assertEquals(7, copy.getOlympiadCycle());
         assertEquals(Collections.singletonMap("k", "v"), copy.getMetadata());
@@ -62,7 +62,6 @@ class HeroGrantedEventTest {
         return HeroGrantedEvent.builder()
                 .eventId(UUID.randomUUID())
                 .characterId(268437521L)
-                .classId(88)
                 .clanId(101L)
                 .olympiadCycle(7);
     }

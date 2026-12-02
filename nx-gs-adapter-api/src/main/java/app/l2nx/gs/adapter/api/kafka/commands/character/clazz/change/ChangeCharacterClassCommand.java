@@ -1,6 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.commands.character.clazz.change;
 
-import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.kafka.commands.CommandInitiator;
 import app.l2nx.gs.adapter.api.kafka.commands.NxCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.OwnerVerified;
@@ -10,16 +10,16 @@ import java.util.UUID;
 
 public final class ChangeCharacterClassCommand implements OwnerVerified, NxCommand<ChangeCharacterClassResult> {
 
-    private final int characterId;
-    private final CharacterClass clazz;
+    private final long characterId;
+    private final CharacterClassRef clazz;
     private final boolean ownerVerified;
     private final Instant deadline;
     private final UUID idempotencyKey;
     private final CommandInitiator initiator;
 
     public ChangeCharacterClassCommand(
-            int characterId,
-            CharacterClass clazz,
+            long characterId,
+            CharacterClassRef clazz,
             boolean ownerVerified,
             Instant deadline,
             UUID idempotencyKey,
@@ -35,15 +35,15 @@ public final class ChangeCharacterClassCommand implements OwnerVerified, NxComma
         this.initiator = Objects.requireNonNull(initiator, "initiator");
     }
 
-    public int getCharacterId() {
+    public long getCharacterId() {
         return characterId;
     }
 
     /**
-     * The target active class: the character's base class or one of its subclasses. Gson reads a token this api does
-     * not know as {@code null}, so the host re-validates.
+     * Gson reads a token this api does not know as {@code null}, in the ref or in either part; the host refuses a
+     * missing one with {@code VALIDATION_FAILED}.
      */
-    public CharacterClass getClazz() {
+    public CharacterClassRef getClazz() {
         return clazz;
     }
 
@@ -90,7 +90,7 @@ public final class ChangeCharacterClassCommand implements OwnerVerified, NxComma
         ChangeCharacterClassCommand that = (ChangeCharacterClassCommand) o;
         return characterId == that.characterId
                 && ownerVerified == that.ownerVerified
-                && clazz == that.clazz
+                && Objects.equals(clazz, that.clazz)
                 && Objects.equals(deadline, that.deadline)
                 && Objects.equals(idempotencyKey, that.idempotencyKey)
                 && Objects.equals(initiator, that.initiator);
@@ -111,19 +111,19 @@ public final class ChangeCharacterClassCommand implements OwnerVerified, NxComma
     }
 
     public static final class Builder {
-        private int characterId;
-        private CharacterClass clazz;
+        private long characterId;
+        private CharacterClassRef clazz;
         private boolean ownerVerified;
         private Instant deadline;
         private UUID idempotencyKey;
         private CommandInitiator initiator;
 
-        public Builder characterId(int characterId) {
+        public Builder characterId(long characterId) {
             this.characterId = characterId;
             return this;
         }
 
-        public Builder clazz(CharacterClass clazz) {
+        public Builder clazz(CharacterClassRef clazz) {
             this.clazz = clazz;
             return this;
         }

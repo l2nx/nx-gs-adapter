@@ -8,8 +8,8 @@ public final class ReceiptRow {
     private final String key;
     private final String command;
     private final ReceiptStatus status;
-    private final @Nullable Integer buyerCharacterId;
-    private final @Nullable Integer sellerCharacterId;
+    private final @Nullable Long buyerCharacterId;
+    private final @Nullable Long sellerCharacterId;
     private final @Nullable Long chargedAdena;
     private final @Nullable Integer mailId;
     private final @Nullable String claimJson;
@@ -41,11 +41,11 @@ public final class ReceiptRow {
         return status;
     }
 
-    public @Nullable Integer getBuyerCharacterId() {
+    public @Nullable Long getBuyerCharacterId() {
         return buyerCharacterId;
     }
 
-    public @Nullable Integer getSellerCharacterId() {
+    public @Nullable Long getSellerCharacterId() {
         return sellerCharacterId;
     }
 
@@ -98,8 +98,8 @@ public final class ReceiptRow {
         private @Nullable String key;
         private @Nullable String command;
         private @Nullable ReceiptStatus status;
-        private @Nullable Integer buyerCharacterId;
-        private @Nullable Integer sellerCharacterId;
+        private @Nullable Long buyerCharacterId;
+        private @Nullable Long sellerCharacterId;
         private @Nullable Long chargedAdena;
         private @Nullable Integer mailId;
         private @Nullable String claimJson;
@@ -121,12 +121,12 @@ public final class ReceiptRow {
             return this;
         }
 
-        public Builder buyerCharacterId(@Nullable Integer buyerCharacterId) {
+        public Builder buyerCharacterId(@Nullable Long buyerCharacterId) {
             this.buyerCharacterId = buyerCharacterId;
             return this;
         }
 
-        public Builder sellerCharacterId(@Nullable Integer sellerCharacterId) {
+        public Builder sellerCharacterId(@Nullable Long sellerCharacterId) {
             this.sellerCharacterId = sellerCharacterId;
             return this;
         }

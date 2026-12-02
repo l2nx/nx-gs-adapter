@@ -3,9 +3,9 @@ package app.l2nx.gs.adapter.api.kafka.events.premiumpurchase;
 import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.kafka.events.premiumpurchase.model.Payment;
+import app.l2nx.gs.adapter.api.kafka.events.premiumpurchase.model.PremiumService;
 import app.l2nx.gs.adapter.api.kafka.events.premiumpurchase.model.PurchaseItem;
 import app.l2nx.gs.adapter.api.kafka.events.premiumpurchase.model.PurchaseService;
-import app.l2nx.gs.adapter.api.kafka.events.premiumpurchase.model.WellKnownServices;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 
@@ -38,7 +38,7 @@ class PremiumPurchaseEventTest {
         List<PurchaseItem> items = new ArrayList<PurchaseItem>();
         items.add(item(1));
         List<PurchaseService> services = new ArrayList<PurchaseService>();
-        services.add(service(WellKnownServices.NOBLESSE));
+        services.add(service(PremiumService.NOBLESSE.key()));
 
         PremiumPurchaseEvent event = PremiumPurchaseEvent.builder()
                 .eventId(UUID.randomUUID())
@@ -48,7 +48,7 @@ class PremiumPurchaseEventTest {
                 .build();
 
         items.add(item(2));
-        services.add(service(WellKnownServices.SUBCLASS));
+        services.add(service(PremiumService.SUBCLASS.key()));
 
         assertEquals(1, event.getItems().size());
         assertEquals(1, event.getServices().size());
@@ -70,7 +70,7 @@ class PremiumPurchaseEventTest {
                         Payment.builder().currencyItemId(4037).qty(20).build()))
                 .build();
         PurchaseService service = PurchaseService.builder()
-                .code(WellKnownServices.NAME_COLOR_CHANGE)
+                .code(PremiumService.NAME_COLOR_CHANGE.key())
                 .params(serviceParams)
                 .payments(Collections.singletonList(
                         Payment.builder().currencyItemId(4037).qty(50).build()))
@@ -98,7 +98,7 @@ class PremiumPurchaseEventTest {
         assertEquals(Collections.singletonMap("k", "v"), copy.getMetadata());
         assertEquals(9627, item.getItemId());
         assertEquals(1, item.getQty());
-        assertEquals(WellKnownServices.NAME_COLOR_CHANGE, service.getCode());
+        assertEquals(PremiumService.NAME_COLOR_CHANGE, PremiumService.fromToken(service.getCode()));
         assertEquals(Collections.singletonMap("enchant", "3"), item.getParams());
         assertEquals(
                 Collections.singletonList(
@@ -126,7 +126,7 @@ class PremiumPurchaseEventTest {
     @Test
     void purchaseService_getParams_shouldBeEmpty_whenNull() {
         PurchaseService service = PurchaseService.builder()
-                .code(WellKnownServices.NOBLESSE)
+                .code(PremiumService.NOBLESSE.key())
                 .payments(Collections.singletonList(
                         Payment.builder().currencyItemId(4037).qty(50).build()))
                 .build();
@@ -146,35 +146,45 @@ class PremiumPurchaseEventTest {
     }
 
     @Test
-    void wellKnownServices_shouldMatchWireCodes() {
-        assertEquals("noblesse", WellKnownServices.NOBLESSE);
-        assertEquals("subclass", WellKnownServices.SUBCLASS);
-        assertEquals("sex_change", WellKnownServices.SEX_CHANGE);
-        assertEquals("name_change", WellKnownServices.NAME_CHANGE);
-        assertEquals("name_color_change", WellKnownServices.NAME_COLOR_CHANGE);
-        assertEquals("title_color_change", WellKnownServices.TITLE_COLOR_CHANGE);
-        assertEquals("hero_temporary", WellKnownServices.HERO_TEMPORARY);
-        assertEquals("clan_lvl_up", WellKnownServices.CLAN_LVL_UP);
-        assertEquals("clan_skill_buy", WellKnownServices.CLAN_SKILL_BUY);
-        assertEquals("clan_rep_buy", WellKnownServices.CLAN_REP_BUY);
-        assertEquals("clan_fame_buy", WellKnownServices.CLAN_FAME_BUY);
-        assertEquals("clan_create_penalty_remove", WellKnownServices.CLAN_CREATE_PENALTY_REMOVE);
-        assertEquals("clan_join_penalty_remove", WellKnownServices.CLAN_JOIN_PENALTY_REMOVE);
-        assertEquals("clan_invite_penalty_remove", WellKnownServices.CLAN_INVITE_PENALTY_REMOVE);
-        assertEquals("ally_penalty_remove", WellKnownServices.ALLY_PENALTY_REMOVE);
-        assertEquals("level_up", WellKnownServices.LEVEL_UP);
-        assertEquals("level_down", WellKnownServices.LEVEL_DOWN);
-        assertEquals("karma_recover", WellKnownServices.KARMA_RECOVER);
-        assertEquals("pk_recover", WellKnownServices.PK_RECOVER);
-        assertEquals("vitality_recover", WellKnownServices.VITALITY_RECOVER);
-        assertEquals("augmentation", WellKnownServices.AUGMENTATION);
-        assertEquals("olympiad_pts_buy", WellKnownServices.OLYMPIAD_PTS_BUY);
-        assertEquals("soul_cloak_transfer", WellKnownServices.SOUL_CLOAK_TRANSFER);
-        assertEquals("premium_account_1h", WellKnownServices.PREMIUM_ACCOUNT_1H);
-        assertEquals("premium_account_4h", WellKnownServices.PREMIUM_ACCOUNT_4H);
-        assertEquals("premium_account_1d", WellKnownServices.PREMIUM_ACCOUNT_1D);
-        assertEquals("premium_account_7d", WellKnownServices.PREMIUM_ACCOUNT_7D);
-        assertEquals("premium_account_30d", WellKnownServices.PREMIUM_ACCOUNT_30D);
+    void premiumService_shouldMatchWireCodes() {
+        assertEquals("noblesse", PremiumService.NOBLESSE.key());
+        assertEquals("subclass", PremiumService.SUBCLASS.key());
+        assertEquals("sex_change", PremiumService.SEX_CHANGE.key());
+        assertEquals("name_change", PremiumService.NAME_CHANGE.key());
+        assertEquals("name_color_change", PremiumService.NAME_COLOR_CHANGE.key());
+        assertEquals("title_color_change", PremiumService.TITLE_COLOR_CHANGE.key());
+        assertEquals("hero_temporary", PremiumService.HERO_TEMPORARY.key());
+        assertEquals("clan_lvl_up", PremiumService.CLAN_LVL_UP.key());
+        assertEquals("clan_skill_buy", PremiumService.CLAN_SKILL_BUY.key());
+        assertEquals("clan_rep_buy", PremiumService.CLAN_REP_BUY.key());
+        assertEquals("clan_fame_buy", PremiumService.CLAN_FAME_BUY.key());
+        assertEquals("clan_create_penalty_remove", PremiumService.CLAN_CREATE_PENALTY_REMOVE.key());
+        assertEquals("clan_join_penalty_remove", PremiumService.CLAN_JOIN_PENALTY_REMOVE.key());
+        assertEquals("clan_invite_penalty_remove", PremiumService.CLAN_INVITE_PENALTY_REMOVE.key());
+        assertEquals("ally_penalty_remove", PremiumService.ALLY_PENALTY_REMOVE.key());
+        assertEquals("level_up", PremiumService.LEVEL_UP.key());
+        assertEquals("level_down", PremiumService.LEVEL_DOWN.key());
+        assertEquals("reputation_recover", PremiumService.REPUTATION_RECOVER.key());
+        assertEquals("pk_recover", PremiumService.PK_RECOVER.key());
+        assertEquals("vitality_recover", PremiumService.VITALITY_RECOVER.key());
+        assertEquals("augmentation", PremiumService.AUGMENTATION.key());
+        assertEquals("olympiad_pts_buy", PremiumService.OLYMPIAD_PTS_BUY.key());
+        assertEquals("soul_cloak_transfer", PremiumService.SOUL_CLOAK_TRANSFER.key());
+        assertEquals("premium_account_1h", PremiumService.PREMIUM_ACCOUNT_1H.key());
+        assertEquals("premium_account_4h", PremiumService.PREMIUM_ACCOUNT_4H.key());
+        assertEquals("premium_account_1d", PremiumService.PREMIUM_ACCOUNT_1D.key());
+        assertEquals("premium_account_7d", PremiumService.PREMIUM_ACCOUNT_7D.key());
+        assertEquals("premium_account_30d", PremiumService.PREMIUM_ACCOUNT_30D.key());
+    }
+
+    @Test
+    void premiumService_fromToken_shouldReadEveryWireCodeAndNullForAPrivateOne() {
+        for (PremiumService service : PremiumService.values()) {
+            assertEquals(service, PremiumService.fromToken(service.key()));
+        }
+        assertNull(PremiumService.fromToken("myhost:my_custom_service"));
+        assertNull(PremiumService.fromToken("karma_recover"));
+        assertNull(PremiumService.fromToken(null));
     }
 
     private static PurchaseItem item(int itemId) {

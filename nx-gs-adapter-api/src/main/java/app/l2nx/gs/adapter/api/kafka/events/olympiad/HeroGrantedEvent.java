@@ -1,22 +1,21 @@
 package app.l2nx.gs.adapter.api.kafka.events.olympiad;
 
-import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Character crowned hero at the end of an Olympiad cycle; one event per hero, on the {@code olympiad} family topic.
- * <p>Partitioned by {@link #getCharacterId() characterId} (8-byte BE) like {@link OlympiadMatchResultEvent}, so a character's matches and crownings stay ordered.
+ * <p>Partitioned by {@link #getCharacterId() characterId} (8-byte BE) like {@link OlympiadMatchResultEvent}.
  * <p>{@link #getEventId() eventId} MUST be a UUIDv7 (upper 48 bits encode the timestamp); consumers dedupe on it (at-least-once).
- * <p>Names are not carried - join on characterId / clanId via CDC. Current hero state is CDC {@code CharacterDbDto.hero}; this event is the historical record.
- * <p>{@link #getMetadata() metadata} is an optional open string-to-string map; {@code null} when absent, consumers ignore unknown keys.
+ * <p>Names are not carried - join on characterId / clanId via CDC. Current hero state is CDC {@code CharacterDbDto.hero}.
+ * <p>{@link #getMetadata() metadata}: open map, {@code null} when absent; consumers ignore unknown keys.
  */
 public final class HeroGrantedEvent {
 
     private final UUID eventId;
     private final long characterId;
-    private final int classId;
-    private final @Nullable CharacterClass clazz;
+    private final @Nullable CharacterClassRef clazz;
     private final @Nullable Long clanId;
     private final int olympiadCycle;
     private final @Nullable Map<String, String> metadata;
@@ -24,14 +23,12 @@ public final class HeroGrantedEvent {
     public HeroGrantedEvent(
             UUID eventId,
             long characterId,
-            int classId,
-            @Nullable CharacterClass clazz,
+            @Nullable CharacterClassRef clazz,
             @Nullable Long clanId,
             int olympiadCycle,
             @Nullable Map<String, String> metadata) {
         this.eventId = Objects.requireNonNull(eventId, "HeroGrantedEvent.eventId is required");
         this.characterId = characterId;
-        this.classId = classId;
         this.clazz = clazz;
         this.clanId = clanId;
         this.olympiadCycle = olympiadCycle;
@@ -47,13 +44,8 @@ public final class HeroGrantedEvent {
         return characterId;
     }
 
-    /** Legacy host-numbered class id; consumers MUST prefer {@link #getClazz() clazz} when non-null. */
-    public int getClassId() {
-        return classId;
-    }
-
-    /** {@code null} from hosts not yet migrated (fall back to {@link #getClassId() classId}) or when the class is outside the canonical {@link CharacterClass} set. */
-    public @Nullable CharacterClass getClazz() {
+    /** Class at the crowning, token + tier; {@code null} when the host cannot map it. */
+    public @Nullable CharacterClassRef getClazz() {
         return clazz;
     }
 
@@ -74,7 +66,6 @@ public final class HeroGrantedEvent {
         return new Builder()
                 .eventId(eventId)
                 .characterId(characterId)
-                .classId(classId)
                 .clazz(clazz)
                 .clanId(clanId)
                 .olympiadCycle(olympiadCycle)
@@ -91,24 +82,22 @@ public final class HeroGrantedEvent {
         if (!(o instanceof HeroGrantedEvent)) return false;
         HeroGrantedEvent that = (HeroGrantedEvent) o;
         return characterId == that.characterId
-                && classId == that.classId
                 && olympiadCycle == that.olympiadCycle
                 && eventId.equals(that.eventId)
-                && clazz == that.clazz
+                && Objects.equals(clazz, that.clazz)
                 && Objects.equals(clanId, that.clanId)
                 && Objects.equals(metadata, that.metadata);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(eventId, characterId, classId, clazz, clanId, olympiadCycle, metadata);
+        return Objects.hash(eventId, characterId, clazz, clanId, olympiadCycle, metadata);
     }
 
     @Override
     public String toString() {
         return "HeroGrantedEvent[eventId=" + eventId
                 + ", characterId=" + characterId
-                + ", classId=" + classId
                 + ", clazz=" + clazz
                 + ", clanId=" + clanId
                 + ", olympiadCycle=" + olympiadCycle
@@ -118,8 +107,7 @@ public final class HeroGrantedEvent {
     public static final class Builder {
         private @Nullable UUID eventId;
         private long characterId;
-        private int classId;
-        private @Nullable CharacterClass clazz;
+        private @Nullable CharacterClassRef clazz;
         private @Nullable Long clanId;
         private int olympiadCycle;
         private @Nullable Map<String, String> metadata;
@@ -134,12 +122,7 @@ public final class HeroGrantedEvent {
             return this;
         }
 
-        public Builder classId(int classId) {
-            this.classId = classId;
-            return this;
-        }
-
-        public Builder clazz(@Nullable CharacterClass clazz) {
+        public Builder clazz(@Nullable CharacterClassRef clazz) {
             this.clazz = clazz;
             return this;
         }
@@ -160,7 +143,7 @@ public final class HeroGrantedEvent {
         }
 
         public HeroGrantedEvent build() {
-            return new HeroGrantedEvent(eventId, characterId, classId, clazz, clanId, olympiadCycle, metadata);
+            return new HeroGrantedEvent(eventId, characterId, clazz, clanId, olympiadCycle, metadata);
         }
     }
 }

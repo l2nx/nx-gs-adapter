@@ -65,7 +65,7 @@ flowchart TB
 | `ServerOnlineBucket.OFFLINE_TRADE`                                                         | [`011`](011-events-online-snapshot.md) R3                                                                                                     |
 | `AppSessionRefusalReason`: `IN_TRADE`, `NEGATIVE_REPUTATION`                               | [`009-commands/offline-fishing.md`](009-commands/offline-fishing.md)                                                                          |
 | `SkillEffectType.MODIFY_REPUTATION`                                                        | [`skill-contract.md`](030-gamedata-sync/skill-contract.md) §3.10                                                                              |
-| `CharacterDeathEvent`: `killerType`, `killerId`, `activity`, every death                   | [`019`](019-death-status-ratings-events.md) Milestone A                                                                                       |
+| `CharacterDeathEvent`: `character`, `killer`, `killerNpcId`, `killerType`, `pvpKillType`, `pvpKillContext`, `activity`, every death                | [`019`](019-death-status-ratings-events.md) Milestone A                                                                                       |
 | `reputation` replaces `karma`, `CharacterLockType` (also on `UpsertCharacterLockCommand`)  | [`013`](013-character-core-extension.md) «Shipped», [`009-commands/catalog.md`](009-commands/catalog.md)                                      |
 | vitality = Sayha's Grace                                                                   | [`006`](006-runtime-sync.md) R10                                                                                                              |
 | `HeartbeatEvent.adapterType` (`AdapterType`), optional `enabledModules`                    | [`001`](001-adapter-bootstrap.md) R7a, [`002`](002-adapter-modules/spec.md) R6                                                                |
@@ -99,8 +99,10 @@ Canon: root `CLAUDE.md` «Breaking wire changes» — one api release, the old m
    `CharacterClassRef` object. Stored values are migrated by Liquibase with CHECKs: activity values, close reasons,
    online buckets, refusal reasons, `karma` → `reputation` with the sign flipped, item sources; eternal aggregates
    (`*_15m`, `npc_drops_daily`) migrate their stored values by `UPDATE` in place. Platform → host commands
-   (`ChangeCharacterClassCommand`, `UpsertCharacterLockCommand`) keep the form the host understands now and switch
-   after the gate (the platform → host order of the straddle).
+   keep the form the host understands: `UpsertCharacterLockCommand` is the same on the wire in both forms (the lock
+   tokens and a JSON number id do not change); `ChangeCharacterClassCommand.clazz` changes its type (token string →
+   ref object), which neither host form reads in the other, so the platform picks the form per server from the adapter
+   version that server reports in its heartbeat, until the gate (owner, 2026-12-02).
    - nx-libs: `CharacterClassShortDto` carries the ref (`clazz` + `tier`); released before the services that use it.
    - nx-gameservers: the duplicate enums of api vocabularies go: `CharacterActivity` (mirror of `ActivityType`),
      `SessionSource` (its `isGameSession(activity)` rule becomes one function of the session domain), `SessionType`
@@ -117,7 +119,7 @@ Canon: root `CLAUDE.md` «Breaking wire changes» — one api release, the old m
      keys by `clazz` + `tier`; `gd_class_names` gets the `en` names of the 85 new tokens from client data
      (`ESSENCE_ASSASSIN`: «Assassin»).
    - nx-social: the death push reads `killerType` / `activity` and is sent only with `activity != null` (today's
-     behaviour); boss wording from the gd npc type via `killerId`; texts for `OFFLINE_AUTO_HUNT` come with the feature
+     behaviour); boss wording from the gd npc type via `killerNpcId`; a character killer's name from `killer.name`; texts for `OFFLINE_AUTO_HUNT` come with the feature
      that produces it.
    - nx-tenants: heartbeat `adapterType`, stored as `adapter_type` in `game_server_adapters`.
    - nx-ai: activity and close-reason values; the `karma` and `ai_status` columns in its sources.
@@ -294,8 +296,9 @@ Wire form: a token string becomes an object, `"WARG"` → `{"clazz": "WARG", "ti
 | `ChangeCharacterClassCommand`                                  | `clazz` (`CharacterClass`)                               | `clazz` (`CharacterClassRef`)                                           |
 | `ChangeCharacterClassResult`                                   | `previousClass`, `clazz` (`CharacterClass`)              | `previousClass`, `clazz` (`CharacterClassRef`)                          |
 | gd `SkillLearn`                                                | `clazz` (`CharacterClass`)                               | `clazz` (`CharacterClassRef`)                                           |
-| `OlympiadMatchResultEvent`                                     | `clazz`, `opponentClazz` (`CharacterClass`)              | `clazz`, `opponentClazz` (`CharacterClassRef`)                          |
-| `HeroGrantedEvent`                                             | `clazz` (`CharacterClass`)                               | `clazz` (`CharacterClassRef`)                                           |
+| gd `GearScoreContribution` (in `Skill`)                        | `classIds` (`List<Integer>`, host class ids)             | `classIds` (`List<CharacterClassRef>`)                                  |
+| `OlympiadMatchResultEvent`                                     | `clazz`, `opponentClazz` (`CharacterClass`), `classId`, `opponentClassId` (`int`) | `clazz`, `opponentClazz` (`CharacterClassRef`); the host class ids removed |
+| `HeroGrantedEvent`                                             | `clazz` (`CharacterClass`), `classId` (`int`)            | `clazz` (`CharacterClassRef`); the host class id removed                |
 | gd `ClassTemplate`                                             | `clazz`, `tier`, `parentClazz` (token), identity `clazz` | `clazz`, `parentClazz` (`CharacterClassRef`), identity `clazz` + `race` |
 | `classtemplate` envelope `pk`                                  | `clazz.ordinal()`                                        | packed token, tier and race ([`030`](030-gamedata-sync/spec.md) §1.1)   |
 | platform: `CharacterClassShortDto`, roster, `gd_skill_classes` | token                                                    | token + tier                                                            |
@@ -308,7 +311,7 @@ Wire form: a token string becomes an object, `"WARG"` → `{"clazz": "WARG", "ti
 | `HeartbeatEvent.adapterType`    | (absent)        | `AdapterType`: `GAME_SERVER` (inside the game server JVM), `HEADLESS` (nx-pulse) |
 | `HeartbeatEvent.enabledModules` | required list   | optional; a `HEADLESS` sender sends an empty list                                |
 
-### 3.5 `LogoutReason` (21 → 19)
+### 3.5 `LogoutReason` (20 → 19)
 
 | Old                          | New                      |
 | ---------------------------- | ------------------------ |
@@ -362,7 +365,7 @@ producer runs auto hunt ([l2nx/nx-pulse#6](https://github.com/l2nx/nx-pulse/issu
 | `ServerOnlineBucket`      | `OFFLINE_PRIVATE_STORE` | `OFFLINE_TRADE`       | #77   |
 | `AppSessionRefusalReason` | `IN_PRIVATE_STORE`      | `IN_TRADE`            | #77   |
 | `AppSessionRefusalReason` | `KARMA`                 | `NEGATIVE_REPUTATION` | #76   |
-| `WellKnownServices`       | `KARMA_RECOVER`         | `REPUTATION_RECOVER`  | #76   |
+| `PremiumService` (was the `WellKnownServices` constants) | `KARMA_RECOVER` (`karma_recover`) | `REPUTATION_RECOVER` (`reputation_recover`) | #76   |
 | `SkillEffectType`         | `MODIFY_KARMA`          | `MODIFY_REPUTATION`   | #76   |
 
 No `OFFLINE_AUTO_HUNT` online bucket is added until a producer of that activity exists. `MODIFY_REPUTATION` carries a reputation delta
@@ -390,14 +393,16 @@ sent as −N.
 | ---------------------------- | ---------------------------------------------------- |
 | `killer_type` = `player`     | `killerType` = `CHARACTER`                           |
 | `killer_type` = `monster`    | `killerType` = `NPC`                                 |
-| `killer_type` = `boss`       | `killerType` = `NPC` (boss resolved from `killerId`) |
+| `killer_type` = `boss`       | `killerType` = `NPC` (boss resolved from `killerNpcId`) |
 | `killer_type` = `self`       | `killerType` = `SELF`                                |
-| `killer_id` (decimal string) | `killerId` (`Long`)                                  |
+| `killer_id` (decimal string) | `killer` (`CharacterSnapshot`) for a character, `killerNpcId` (`Long`) for an NPC |
+| `characterId`                | `character` (`CharacterSnapshot`, [`045`](045-character-snapshot.md)); partition key `character.characterId` |
+| (absent)                     | `pvpKillType` (`PVP`, `PK`), `pvpKillContext` (`OPEN_WORLD`, `SIEGE`, `OLYMPIAD`, `DUEL`, `PVP_ZONE`, `EVENT`), only with `killer` |
 | `farm_mode` = `autofarm`     | `activity` = `AUTO_HUNT`                             |
 | `farm_mode` = `auto_macro`   | `activity` = `AUTO_MACRO`                            |
 | only unattended deaths       | every death                                          |
 
-`killerType` and `killerId` are nullable: a death the producer cannot attribute carries neither. Removed: `metadata`,
+`killerType`, `killer` and `killerNpcId` are nullable: a death the producer cannot attribute carries none of them; `killer` comes only with `CHARACTER`, `killerNpcId` only with `NPC` (spec [`019`](019-death-status-ratings-events.md), [`045`](045-character-snapshot.md)). Removed: `metadata`,
 `WellKnownDeathMetadata`, `WellKnownKillerTypes`, `WellKnownFarmModes`.
 
 ### 3.10 Character fields
@@ -408,8 +413,7 @@ sent as −N.
 | `CharacterLockDbDto.lockType` (`WellKnownCharacterLockTypes` string)     | `CharacterLockType`: `IP`, `HWID`, `ITEM`                                                |
 | `UpsertCharacterLockCommand.lockType` (`String`)                         | `CharacterLockType`                                                                      |
 | `CharacterLockState.lockType` (`String`, in `UpsertCharacterLockResult`) | `CharacterLockType`                                                                      |
-| `ChangeCharacterClassCommand.characterId` (`int`)                        | `long`                                                                                   |
-| `ReviveCharacterCommand.characterId` (`int`)                             | `long` (a JSON number either way; the old host reads it)                                 |
+| every character id of the api (`int`): commands (revive, class change, offline fishing, app private store, store buy / sell), `AppSessionCheckResult.blockedByCharacterId`, `CharacterActivityUsagesDto.characterId`, the app-session SPI | `long` (a JSON number either way; the old host reads it) |
 | `CharacterDbDto.gearScore`                                               | unchanged; Javadoc: Essence Combat Power, custom on HighFive builds, `null` where absent |
 | `CharacterRuntimeDto.curVit` / `maxVit`                                  | unchanged; Javadoc: vitality = Essence Sayha's Grace                                     |
 | `expBlocked`, `accessLevel`                                              | unchanged                                                                                |
@@ -420,6 +424,23 @@ sent as −N.
 | --------------- | ---------------- | ------------------------------- |
 | `TRADE`         | `EXCHANGE`       | `EXCHANGE`                      |
 | `PRIVATE_STORE` | `PRIVATE_STORE`  | `TRADE`                         |
+
+### 3.12 Host settings and stored host values
+
+| What                                                        | Old                                               | New                                       |
+| ----------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------- |
+| app settings keys (`l2nx-app.properties`, `appsettings`)    | `app.session.private-store.enabled`, `.start-cooldown-minutes` | `app.session.trade.enabled`, `.start-cooldown-minutes` |
+| app settings snapshot (`appsettings` sync, api types)       | field `privateStore`, `PrivateStoreSessionSettings`, `PrivateStoreSessionRules` | field `trade`, `TradeSessionSettings`, `TradeSessionRules`; the platform reads both fields until the gate |
+| host table `l2nx_offline_sessions.activity`, `end_reason`   | old `ActivityType` / `LogoutReason` names         | new names, migrated by a changeset of `nx-gs-db-migrations` with a CHECK |
+| host table `l2nx_offline_sessions.result` (session result JSON) | item `source` `TRADE`                          | `EXCHANGE`, rewritten by the same changeset; class-change receipts are not converted (below) |
+
+The host's settings file changes in the host release of D3, next to the host code that reads the new keys
+(the file ships with the tenant's game data). A host that kept an old key gets its whole app settings file rejected (one unknown key rejects the file):
+it starts on the defaults for every key, not only the trade group, so every app session type is off.
+
+A class-change receipt stored before the host restart keeps the old result form (bare tokens): a retry of that
+command with the same `idempotencyKey` after the restart cannot replay it and gets an error reply; the class is not
+changed twice. It is not converted, since the tier of a bare token is not known in SQL (owner, 2026-12-02).
 
 ## 4. Trade canon after the gate
 
@@ -449,10 +470,11 @@ legacy mapping dropped. Deferred: [l2nx/nx-gs-adapter#77](https://github.com/l2n
   (`OFFLINE_TRADE`, `OFFLINE_AUTO_HUNT`, since `OFFLINE` covers any offline activity); `HEADLESS` is `null` until
   auto hunt ([l2nx/nx-pulse#6](https://github.com/l2nx/nx-pulse/issues/6)). A headless session that only stands in
   the world is an ordinary game session.
-- **`killerType` / `killerId` nullable** (owner, 2026-12-02): the Essence `Die` packet carries no killer, so a
+- **`killerType` / `killer` / `killerNpcId` nullable** (owner, 2026-12-02): the Essence `Die` packet carries no killer, so a
   headless producer cannot attribute a death. Rejected: a placeholder killer type for "unknown".
 - **Character id is `long` on every command** (owner, 2026-12-02): "character id is long everywhere" covers
-  `ChangeCharacterClassCommand.characterId` as well as revive; a JSON number either way, so the old host reads it.
+  every command (class change, revive, offline fishing, app private store) and the app-session SPI; a JSON number
+  either way, so the old host reads it.
 - **One lock vocabulary** (owner, 2026-12-02): `CharacterLockState.lockType` in the upsert result is
   `CharacterLockType` too, no second string vocabulary for the same locks.
 - **`reputation` everywhere in code and on the wire, the chronicle's word for players** (owner, 2026-12-02): every api
@@ -463,7 +485,7 @@ legacy mapping dropped. Deferred: [l2nx/nx-gs-adapter#77](https://github.com/l2n
   name is wrong on Essence, where the positive part is earned reputation).
 - **`MODIFY_REPUTATION` is a delta with the reputation sign** (owner, 2026-12-02): one meaning per term, as
   `CharacterDbDto.reputation`. Rejected: keeping the karma sign under the reputation name.
-- **Names and shapes** (owner, 2026-12-02): the enum type of `adapterType` is `AdapterType`; `killerId` is `Long`;
+- **Names and shapes** (owner, 2026-12-02): the enum type of `adapterType` is `AdapterType`; `killerNpcId` is `Long`;
   `Intention`, `KillerType`, `CharacterLockType`, `AdapterType` and `CharacterClassRef` sit in the packages of
   [`034`](034-api-package-layout.md); `UpsertCharacterLockCommand.lockType` becomes `CharacterLockType`, the same type
   as the lock record.
@@ -481,6 +503,13 @@ legacy mapping dropped. Deferred: [l2nx/nx-gs-adapter#77](https://github.com/l2n
 - **Headless producer roles** (owner, 2026-12-02): a stop of a headless session by the player from the app is
   `STOPPED`, the producer's own logout is `LOGOUT`; `TIME_UP` stays unused until a session time limit exists.
 - **The headless producer joins without a straddle**: it is new, so no old form of it exists.
+- **The host class ids leave the olympiad events** (owner, 2026-12-02): `classId` / `opponentClassId` were the
+  host's numeric ids, a fallback for hosts without the token; the ref replaces them and no consumer reads them.
+- **App settings keys follow the trade canon** (owner, 2026-12-02): `app.session.private-store.*` becomes
+  `app.session.trade.*` in this release; the host's settings file switches in the same host release.
+- **Stored host values migrate with the release** (owner rule of §2 «stored values are migrated», applied to the host tables 2026-12-02): `l2nx_offline_sessions` keeps enum names, and an
+  adapter that cannot read a row skips it, so without the changeset an open offline store would not restore after the
+  host restart.
 
 ## Out of scope
 

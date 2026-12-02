@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
+import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import app.l2nx.gs.adapter.api.domain.item.ItemSnapshot;
 import app.l2nx.gs.adapter.api.kafka.commands.character.clazz.change.ChangeCharacterClassCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.character.revive.ReviveCharacterCommand;
@@ -155,7 +157,7 @@ class OwnerVerifiedTest {
                         .build()),
                 Arguments.of(ChangeCharacterClassCommand.builder()
                         .characterId(5)
-                        .clazz(CharacterClass.SPELLSINGER)
+                        .clazz(new CharacterClassRef(CharacterClass.SPELLSINGER, CharacterClassTier.SECOND))
                         .ownerVerified(true)
                         .deadline(Instant.parse("2026-11-29T12:00:00Z"))
                         .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000021"))

@@ -32,7 +32,6 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
-/** Not pluggable. TODO: graduate to an SPI once 3+ event families exist. */
 final class EventTypeRegistry {
 
     private final Map<Class<?>, EventTypeBinding> bindings;
@@ -81,7 +80,8 @@ final class EventTypeRegistry {
                 families,
                 CharacterDeathEvent.class,
                 "character",
-                evt -> LongBytes.bigEndian(((CharacterDeathEvent) evt).getCharacterId()));
+                evt -> LongBytes.bigEndian(
+                        ((CharacterDeathEvent) evt).getCharacter().getCharacterId()));
         if (perServerTypes) {
             // the platform reads the snapshots of one server in order, and an unkeyed one could overtake its successor
             byte[] serverKey = NxHeaders.encodeUuid(serverId);

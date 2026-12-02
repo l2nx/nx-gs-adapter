@@ -40,7 +40,7 @@ class OfflineFishingCommandsTest {
 
     private static StartOfflineFishingCommand.Builder start() {
         return StartOfflineFishingCommand.builder()
-                .characterId(5)
+                .characterId(5_000_000_000L)
                 .durationMs(3_600_000L)
                 .rodItemId(100)
                 .baitItemId(200)
@@ -53,7 +53,7 @@ class OfflineFishingCommandsTest {
 
     private static CheckOfflineFishingCommand.Builder check() {
         return CheckOfflineFishingCommand.builder()
-                .characterId(5)
+                .characterId(5_000_000_000L)
                 .durationMs(3_600_000L)
                 .rodItemId(100)
                 .baitItemId(200)
@@ -65,7 +65,7 @@ class OfflineFishingCommandsTest {
 
     private static StopOfflineFishingCommand.Builder stop() {
         return StopOfflineFishingCommand.builder()
-                .characterId(5)
+                .characterId(5_000_000_000L)
                 .ownerVerified(true)
                 .deadline(DEADLINE)
                 .idempotencyKey(KEY)
@@ -141,7 +141,7 @@ class OfflineFishingCommandsTest {
         void gson_shouldRoundtripAllFields() {
             StartOfflineFishingCommand cmd = start().build();
 
-            assertEquals(5, cmd.getCharacterId());
+            assertEquals(5_000_000_000L, cmd.getCharacterId());
             assertEquals(TestInitiators.USER, cmd.getInitiator());
             assertEquals(3_600_000L, cmd.getDurationMs());
             assertEquals(100, cmd.getRodItemId());
@@ -187,7 +187,7 @@ class OfflineFishingCommandsTest {
         void gson_shouldRoundtripAllFields() {
             CheckOfflineFishingCommand cmd = check().build();
 
-            assertEquals(5, cmd.getCharacterId());
+            assertEquals(5_000_000_000L, cmd.getCharacterId());
             assertEquals(Long.valueOf(3_600_000L), cmd.getDurationMs());
             assertEquals(Integer.valueOf(100), cmd.getRodItemId());
             assertEquals(Integer.valueOf(200), cmd.getBaitItemId());
@@ -227,7 +227,7 @@ class OfflineFishingCommandsTest {
         void build_shouldRoundtripFields() {
             StopOfflineFishingCommand cmd = stop().build();
 
-            assertEquals(5, cmd.getCharacterId());
+            assertEquals(5_000_000_000L, cmd.getCharacterId());
             assertEquals(TestInitiators.USER, cmd.getInitiator());
             assertEquals(KEY, cmd.getIdempotencyKey());
             assertEquals(cmd, cmd.toBuilder().build());
@@ -262,11 +262,11 @@ class OfflineFishingCommandsTest {
                     "COOLDOWN",
                     "CHARACTER_ONLINE",
                     "DEAD",
-                    "KARMA",
+                    "NEGATIVE_REPUTATION",
                     "CHARACTER_JAILED",
                     "CHARACTER_BANNED",
                     "UNSAFE_LOGOUT_LOCATION",
-                    "IN_PRIVATE_STORE",
+                    "IN_TRADE",
                     "NO_ROD",
                     "NO_BAIT",
                     "INVALID_ROD",
