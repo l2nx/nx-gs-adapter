@@ -98,5 +98,5 @@ producer simply never sets them. Ships in the same `api/vX.Y.Z` release as the o
 - `nx-gameservers/docs/specs/054-package-sell-offer-flag.md` — read-side filtering and package
   identity (`trader_id`-keyed) built on top of `Offer.packaged`.
 - `nx-gamedata/docs/specs/020-item-template-consumable-column.md` — thin spec for the
-  `gd_item_templates.consumable` column (adapter-owned `EXCLUDED` semantics), cross-linking back to
+  `gd.item_templates.consumable` column (adapter-owned `EXCLUDED` semantics), cross-linking back to
   `nx-gameservers` spec 051.
