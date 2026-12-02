@@ -14,7 +14,7 @@ here are drop-in: bump the version and restart.
   what changed, and what to do.
 - The documentation always describes the current version.
 
-## nx-gs-adapter-api, core, db-sync, gd-sync and db-migrations, next release: chronicle-agnostic contract
+## nx-gs-adapter-api 0.142.0, core 0.59.0, db-sync 0.16.0, gd-sync 0.19.0, db-migrations 0.7.0: chronicle-agnostic contract
 
 - **Breaking (source, binary and wire).** The character contract no longer assumes one game line: classes and races
   cover every chronicle, a class is a `CharacterClassRef` everywhere, and several vocabularies are renamed to the
