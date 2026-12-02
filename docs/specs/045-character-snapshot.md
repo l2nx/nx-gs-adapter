@@ -50,7 +50,8 @@ alone resolves to today's clan, and a disbanded clan or a deleted character leav
   `@Nullable AllianceSnapshot alliance`; `null` = no alliance) and `domain.alliance.AllianceSnapshot`
   (`long allianceId`, `@Nullable String name`).
 - [todo] R3. `null` in a snapshot field means "the source does not know", never "erase": the snapshot is a fact, not a
-  sync row.
+  sync row. A blank name becomes `null` in the constructor (null over blank); an id (`characterId`, `clanId`,
+  `allianceId`) of zero or below is rejected, as in `ItemSnapshot`.
 - [todo] R4. `CharacterDeathEvent` MUST carry `CharacterSnapshot character` (the victim, replaces `characterId`),
   `@Nullable CharacterSnapshot killer` (only with `killerType = CHARACTER`; a kill by a pet or summon carries the
   owner), `@Nullable Long killerNpcId` (only with `killerType = NPC`; replaces `killerId`), `@Nullable PvpKillType
