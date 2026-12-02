@@ -11,9 +11,11 @@ event shape plus its platform consumers.
 ## Summary
 
 Milestone A: the host publishes a `CharacterDeathEvent` on the `character` events family for every death of a player
-character, with a typed killer (`killerType`: `CHARACTER`, `NPC`, `SELF`; `killerId`) and the activity the character was
-in (`activity`, an `ActivityType`, `null` when none). Consumers decide what to notify (nx-social: the death
-push, boss wording from the gd npc type of `killerId`). Milestone B adds the
+character: the victim as a `CharacterSnapshot` ([`045`](045-character-snapshot.md)), a typed killer (`killerType`:
+`CHARACTER`, `NPC`, `SELF`; the killer character as a second snapshot `killer`, an NPC as `killerNpcId`), how the server
+counted a kill by a character (`pvpKillType`, `pvpKillContext`) and the activity the character was in (`activity`, an
+`ActivityType`, `null` when none). Consumers decide what to do (nx-social: the death push, boss wording from the gd npc
+type of `killerNpcId`; nx-gameservers: stores kills by a character). Milestone B adds the
 server start / stop facts, Milestone C the ratings family, Milestone D the store owner's adena on a purchase. A death
 that the publisher fails to send is logged and lost; nothing retries it.
 
@@ -63,24 +65,30 @@ bot), operators (server-status menu section), and platform-side consumers
   family dispatched by `Message-Type`. Fields:
   - `UUID eventId` — REQUIRED. UUIDv7; upper 48 bits encode the death
     occurrence timestamp. Platform consumers dedupe on this id.
-  - `long characterId` — REQUIRED. The character that died. Partition key
-    (8-byte big-endian) so a character's presence + death history land in one
+  - `CharacterSnapshot character` — REQUIRED. The character that died, as it was at
+    death ([`045`](045-character-snapshot.md)). `character.characterId` is the partition
+    key (8-byte big-endian) so a character's presence + death history land in one
     partition in occurrence order, identical to `CharacterPresenceEvent`.
   - `@Nullable KillerType killerType` — who killed the character (closed enum,
     constant name on the wire): `CHARACTER` (another character; a kill by its pet
     or summon counts for the owner), `NPC` (any NPC; whether it is a raid or epic
-    boss consumers resolve from `killerId` against the gd npc template), `SELF`
-    (own skill, fall, environment). `null` when the host cannot attribute the
+    boss consumers resolve from `killerNpcId` against the gd npc template), `SELF`
+    (own skill, fall, environment). `null` when the source cannot attribute the
     death.
-  - `@Nullable Long killerId` — character id for `CHARACTER`, NPC template id for
-    `NPC`; `null` for `SELF` and an unattributed death. No killer name on the
-    wire: the platform resolves it from `killerId`.
+  - `@Nullable CharacterSnapshot killer` — the killer character at the moment of
+    death; set only with `killerType = CHARACTER`.
+  - `@Nullable Long killerNpcId` — NPC template id; set only with
+    `killerType = NPC`. No killer name on the wire for an NPC: the platform resolves
+    it from the template.
+  - `@Nullable PvpKillType pvpKillType`, `@Nullable PvpKillContext pvpKillContext` —
+    how the server counted a kill by a character and where it happened
+    ([`045`](045-character-snapshot.md) R5); set only with `killer`.
   - `@Nullable ActivityType activity` — the activity the character was in at
     death ([`017`](017-character-runtime-activity.md)); `null` when none.
 
   POJO + hand-written Builder + `equals`/`hashCode`/`toString` + Java-8 source,
   constructor parameter names preserved for Gson `-parameters` deserialization.
-  No location field — deliberately omitted (see Non-goals).
+  The position lives in each snapshot; the event carries no location of its own.
 
 - [wip] R2. `KillerType` ships as a closed enum next to the event. The open
   `metadata` map, `WellKnownDeathMetadata`, `WellKnownKillerTypes` and
@@ -97,15 +105,14 @@ bot), operators (server-status menu section), and platform-side consumers
   death path for **every** death of a player character, with or without a client,
   on any activity or none. A death publisher is bound in the host events module's
   `onConnect` / released in `onDisconnect`, alongside the existing character
-  presence publisher. `killerType`, `killerId` and `activity` are resolved on the
-  game thread. Any uncaught `Throwable` is logged at DEBUG and swallowed
+  presence publisher. The snapshots, `killerType`, `killerNpcId`, the PvP kill type and
+  context, and `activity` are resolved on the game thread. Any uncaught `Throwable` is logged at DEBUG and swallowed
   (game-loop safety, identical to the other publishers).
 
 - [todo] R5. `nx-gameservers` `CharacterPresenceEventConsumer` (topic
-  `*.gs.events.character`) MUST dispatch on `Message-Type` and **skip**
-  `CharacterDeathEvent` records (no-op, not an error) so the new message type
-  does not break the existing presence ingest. nx-gameservers stores nothing for
-  deaths in this milestone (Non-goal: death history).
+  `*.gs.events.character`) MUST dispatch on `Message-Type`: a death with
+  `killerType = CHARACTER` is stored as a PvP kill (`nx-gameservers/docs/specs/096-pvp-kills.md`),
+  every other death is skipped (no-op, not an error).
 
 - [todo] R6. `nx-social` MUST deliver a death notification to the linked
   character's owners, gated by a new per-linked-character toggle:
@@ -119,8 +126,8 @@ bot), operators (server-status menu section), and platform-side consumers
   - The consumer decides which deaths to push: a death on an activity (the
     `activity` field) is the case players asked for; an attended death in the
     client is the consumer's choice, not filtered by the host.
-  - The consumer resolves the killer NAME from `killerId`: `CHARACTER` → char
-    name via `CharacterRepository`; `NPC` → NPC name via the wiki npc-name
+  - The consumer takes the killer NAME from `killer.name` for `CHARACTER` (falling
+    back to `CharacterRepository` by `killer.characterId`); `NPC` → NPC name from `killerNpcId` via the wiki npc-name
     resolver (per subscriber language, inside the render function), and the
     boss wording from the gd npc type of that template. `notifications.yml`
     ru + en + uk templates; PvP/PvE line when the killer resolves, HTML-escaped;
@@ -334,17 +341,15 @@ bot), operators (server-status menu section), and platform-side consumers
 
 **Could:**
 
-- [todo] R21. Per-character death _history_ storage in nx-gameservers (a
-  `gs_character_deaths` table) — useful for analytics, out of scope here.
+- [todo] R21. Death history beyond kills by a character (deaths by an NPC, `SELF`)
+  in nx-gameservers — no consumer yet; kills by a character are stored
+  (`nx-gameservers/docs/specs/096-pvp-kills.md`).
 - [todo] R22. Additional rating types (PvP, raid contribution) on the same
   `ratings` family / `gs_ratings` table — the schema is built for it; no further
   api changes needed beyond a new `WellKnownRatingTypes` constant.
 
 **Non-goals:**
 
-- **Death location / coordinates.** Deliberately omitted from
-  `CharacterDeathEvent` — the notification value is "your fishing character
-  died", not where. Adding a location field later is a non-breaking change.
 - **Filtering deaths in the host.** The host reports every death; which ones
   reach a player is the consumer's rule. "Only unattended deaths" was the first
   contract and was reversed (owner, 2026-12-02): it baked one consumer's rule into
@@ -400,8 +405,9 @@ bot), operators (server-status menu section), and platform-side consumers
   confirmed.]
 - [resolved, reversed 2026-12-02: killer info lived in `CharacterDeathEvent.metadata`
   (`killer_type` monster/player/boss/self + `killer_id`); it is typed again as
-  `killerType` (`CHARACTER` / `NPC` / `SELF`) + `killerId`, the boss distinction
-  moved to consumers via the gd npc type of `killerId`.]
+  `killerType` (`CHARACTER` / `NPC` / `SELF`), the boss distinction moved to consumers
+  via the gd npc type. The same day `killerId` split into the killer snapshot `killer`
+  and `killerNpcId`, so the character id is not carried twice ([`045`](045-character-snapshot.md)).]
 - [resolved: private-store trade notifications carry the store-opener's post-deal
   adena in `PrivateStorePurchaseEvent.metadata` (`store_owner_adena`) so the bot
   can show current balance ahead of the lagging CDC sync — user requested
