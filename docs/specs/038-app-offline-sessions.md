@@ -73,7 +73,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   pace, retention) come from the adapter's app settings file (R20), not from the SPI. Shapes in
   [Key components](#key-components).
 - [done] R3. A session's type is its `ActivityType` (see [`017`](017-character-runtime-activity.md)), a closed set: this
-  spec defines `OFFLINE_FISHING` and `OFFLINE_PRIVATE_STORE` (the app private store). Further types (offline mail-style actions,
+  spec defines `OFFLINE_FISHING` and `OFFLINE_TRADE` (the app private store). Further types (offline mail-style actions,
   attribute, enchant work) reuse the same engine and each first adds its `ActivityType` value in the api (the
   `OFFLINE_<ACTION>` naming also names its online bucket, see [`011`](011-events-online-snapshot.md)).
 - [done] R4. A session MUST be a game session with `source = APP`: its `sessionId` is the session row's `id` (UUIDv7),
@@ -91,7 +91,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   [`offline-fishing.md`](009-commands/offline-fishing.md)). The time a character left the game MUST be recorded on every
   disconnect of a game client, including the in-game command that leaves the character as an offline trader: that
   command only works in a trade zone, which is a peaceful town zone, so no special case or bypass exists.
-- [done] R9. A character logging in with a client MUST close its own session with reason `APP_LOGIN`, under the character's
+- [done] R9. A character logging in with a client MUST close its own session with reason `CLIENT_LOGIN`, under the character's
   mutation lock and before the character is loaded, so the last action cycle finishes before the character leaves
   the world; login is never blocked by the session. Logging in with another character of the same account MUST NOT close
   the session (that character's own game fishing start is then a host limit). A login before the post-restart restore
@@ -99,7 +99,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
 - [done] R10. Login is never blocked by a session for good: at worst the engine's bounded wait runs out and the host
   refuses that one attempt with "try again" (`ClientLoginOutcome.PENDING`) while the close finishes in the background.
 - [done] R11. A session survives a restart as open: the engine restores it on the schedule below with the same `id`.
-  Restore that cannot happen ends the session with `APP_RESTORE_FAILED`. The platform's server-generation close does not
+  Restore that cannot happen ends the session with `RESTORE_FAILED`. The platform's server-generation close does not
   touch `APP` sessions, and `SUPERSEDED` for an `APP` session has no generation boundary (a session lives across
   restarts). Its running result survives a graceful stop in the row's `result` column and a restore hands it
   back to the host; a crash loses it and the end carries `partial = true` (R27). [planned] The platform reconciles `APP` sessions left open by mistake against the open-sessions snapshot
@@ -127,7 +127,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
 - [host rule] R23. A new app private-store start (sell, package sell or buy) of a character MUST be refused with
   `COOLDOWN` plus `retryAt` while less than `app.session.private-store.start-cooldown-minutes` passed since the real start of
   that character's previous app private-store session (owner decision 2026-10-23, against fast price dumping). The
-  scope is the character, not the master account; only app sessions count (`OFFLINE_PRIVATE_STORE`; a store opened in
+  scope is the character, not the master account; only app sessions count (`OFFLINE_TRADE`; a store opened in
   the game does not); stopping a store is never refused. The host enforces it; the adapter carries the key (R20) and
   the read (R21). Released in api 0.112.0, core 0.46.0, db-migrations 0.4.0.
 - [done] R24. **A session end reaches the platform.** The end event is no longer fire-and-forget: the row records
@@ -176,8 +176,8 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   [`043-session-results`](043-session-results.md). A failed read or clear of the column is logged and counted and never
   ends a session.
 - [done] R28. **Capacity ends.** An action that stops because the character has no free slot ends with
-  `APP_INVENTORY_FULL`; one that stops because of weight ends with the new `APP_OVERWEIGHT`, which
-  `onActionEnded` accepts. `APP_INVENTORY_FULL` no longer covers weight.
+  `INVENTORY_FULL`; one that stops because of weight ends with the new `OVERWEIGHT`, which
+  `onActionEnded` accepts. `INVENTORY_FULL` no longer covers weight.
 
 **Out of scope:**
 
@@ -208,9 +208,9 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
 - **Restart mid-session:** the session row stays open; downtime is not counted in `active_ms` (R7); on restore the engine
   emits the presence event with `resumed = true` (R12), the remainder continues.
 - **Restored spot is taken, a free one exists:** the host places the character on a free spot of the same pool.
-- **Restored spot is taken and none is free:** `APP_RESTORE_FAILED`, the session ends and the return rule below applies.
+- **Restored spot is taken and none is free:** `RESTORE_FAILED`, the session ends and the return rule below applies.
 - **Stop while the session is open but the post-restart restore has not reached the character yet:** the engine cancels
-  the restore and closes the session with `APP_STOPPED_BEFORE_RESTORE` (the character never re-entered the world); the
+  the restore and closes the session with `STOPPED_BEFORE_RESTORE` (the character never re-entered the world); the
   return rule applies.
 - **Stop while the server is down:** the stop never reaches the host (the platform answers `409 SERVER_OFFLINE` before
   dispatch), nothing changes, the session stays open and is restored after the start.
@@ -277,13 +277,13 @@ default @Nullable SessionResult takeSessionResult(OfflineSession session) { retu
   hopped to it is queued, so that thread must not wait for it.
 - `placeInWorld` places on the session's spot; on a restore the spot may be taken and the host may choose another free
   spot of the same pool (the engine moves `spot_id` / `active_spot_key`; a conflict there ends the restore with
-  `APP_RESTORE_FAILED`).
+  `RESTORE_FAILED`).
 - What the placement changed in the type state (a spot taken, a fee paid, lots gone during the downtime) comes back as
   `placed(spotId, typeState)`. The engine stores it in the same write as the spot, so `startAction` already sees it and
   a restart in between cannot lose it; `null` keeps the stored type state.
 - `refusedForNow` is a refusal expected to pass within seconds (another operation holds the character). A start reports
   it like `refused`; a restore puts the session back at the end of the queue and tries again with a later batch, at
-  most `RESTORE_ATTEMPTS` (5) times, then ends it with `APP_RESTORE_FAILED`.
+  most `RESTORE_ATTEMPTS` (5) times, then ends it with `RESTORE_FAILED`.
 - `removeFromWorld` covers three cases: the app-loaded character in the world (move to the origin when asked, store, take
   out); a character that is not in the world (restore failed or never happened, login before the restore: only the
   stored location changes, to the origin when asked); a character played with a client is never touched.
@@ -304,7 +304,7 @@ one instance, usable from JVM start; a context built without it gets a no-op. No
 ```java
 CompletableFuture<AppSessionStartOutcome> start(AppSessionStartRequest request);
 CompletableFuture<Optional<OfflineSession>> stop(int characterId, ActivityType activity);
-void onActionEnded(UUID sessionId, LogoutReason reason);   // async; APP_TIME_UP (row without plan only), APP_OUT_OF_BAIT, APP_BAIT_LEVEL_MISMATCH, APP_NO_ROD, APP_DAILY_LIMIT, APP_INVENTORY_FULL, APP_OVERWEIGHT, APP_SOLD_OUT, APP_INTERRUPTED, BANNED, KICKED
+void onActionEnded(UUID sessionId, LogoutReason reason);   // async; TIME_UP (row without plan only), OUT_OF_BAIT, BAIT_LEVEL_MISMATCH, NO_ROD, DAILY_LIMIT, INVENTORY_FULL, OVERWEIGHT, SOLD_OUT, INTERRUPTED, BANNED, KICKED
 void hostReady();                                          // the world is loaded; releases the restore, idempotent
 ClientLoginOutcome onClientLogin(int characterId);         // synchronous, bounded wait: CLOSED(session) | NONE | PENDING
 Optional<OfflineSession> findActive(int characterId);      // in-memory, game-thread safe
@@ -327,7 +327,7 @@ method. The R21 reads are specified in [Session-history read](#session-history-r
   back to its origin, and its row is deleted. A delete that fails is retried in the background (see Engine); until it
   succeeds the character counts as busy, and if the JVM stops first the row is restored as an open session at the next
   start.
-- `AppSessionStartRequest` checks the columns' lengths, requires a session activity (`OFFLINE_FISHING`, `OFFLINE_PRIVATE_STORE`;
+- `AppSessionStartRequest` checks the columns' lengths, requires a session activity (`OFFLINE_FISHING`, `OFFLINE_TRADE`;
   a new session type adds its value there), turns blank optional strings into `null`. Business rules stay in the host.
 - `stop` takes the activity so the stop command of one session type cannot close another; no open session of that
   activity is an empty result (the handler answers `{sessionId: null, stopped: false}`).
@@ -409,7 +409,7 @@ Table `l2nx_offline_sessions`, owned by the adapter and created by the changelog
 | `character_id`         | `int` NOT NULL                | character; history and rollback                                                                                                                                                                                                                                                                                  |
 | `active_character_id`  | `int` NULL UNIQUE             | equals `character_id` while the session runs, `NULL` once closed: at most one active session per character (all three engines allow many `NULL` in a unique index)                                                                                                                                               |
 | `master_account_id`    | `uuid` NULL                   | master-account limit (host rule, read through R21); taken from the command's `initiator.userId`                                                                                                                                                                                                                  |
-| `activity`             | `varchar(32)` NOT NULL        | the session's `ActivityType`: `OFFLINE_FISHING`, `OFFLINE_PRIVATE_STORE` (app private store)                                                                                                                                                                                                                     |
+| `activity`             | `varchar(32)` NOT NULL        | the session's `ActivityType`: `OFFLINE_FISHING`, `OFFLINE_TRADE` (app private store)                                                                                                                                                                                                                     |
 | `account_name`         | `varchar(45)` NOT NULL        | per-account limit                                                                                                                                                                                                                                                                                                |
 | `hwid`                 | `varchar(300)` NULL           | snapshot of the character's hwid for the host's one-fishing-per-device limit; a placeholder or empty value is stored as `NULL` (R22); `NULL` means no per-device limit; kept for investigations                                                                                                                  |
 | `initiator_ip`         | `varchar(45)` NULL            | IP of the app request that sent the start command (`initiator.ip`), a placeholder stored as `NULL` (R22); for investigations and the host's per-IP fishing limit                                                                                                                                                 |
@@ -435,12 +435,12 @@ private-store cooldown read, see [Session-history read](#session-history-read); 
 changeset; no adapter query needs it since `0010`, kept because dropping it is a separate decision), `(ended_at)` (the
 retention delete at engine start).
 
-The seller fee of an app private store lives in `type_state` of its `OFFLINE_PRIVATE_STORE` session: the host's trade list asks the
+The seller fee of an app private store lives in `type_state` of its `OFFLINE_TRADE` session: the host's trade list asks the
 seller's session for the percent, so a sale pays the fee to any buyer, including a buyer in the game (stores opened in
 the game pay no fee, as before). The host keeps no separate per-character copy of the fee or of the app-store origin.
 
 - [done] R19. A buy store started from the app (`StartPrivateStoreBuyCommand`, see [`catalog.md`](009-commands/catalog.md))
-  is an `OFFLINE_PRIVATE_STORE` session like the sell stores. Its `type_state` carries store kind `BUY`, the lots by
+  is an `OFFLINE_TRADE` session like the sell stores. Its `type_state` carries store kind `BUY`, the lots by
   template (`itemTemplateId`, `count`, `priceAdena`; a buy lot has no item instance) and
   `buyerFeePercent`. The buyer fee lives in `type_state` for the same reason as the seller fee: the host's trade list
   asks the owner's session, so every fill pays it, a seller in the game included. `count` is
@@ -448,7 +448,7 @@ the game pay no fee, as before). The host keeps no separate per-character copy o
   the store is sold out when the buy list is empty after a fill (not "sell list empty"); the fee lookup, the `type_state`
   validity check, the slot limit at start and restore (the buy-store limit for `BUY`) and the store-type token are per kind
   too. The restore re-creates the buy list from `type_state` with the remaining counts, all-or-nothing like a sell store,
-  and does not re-check adena. When every wanted count is filled the host reports `APP_SOLD_OUT` through `onActionEnded`
+  and does not re-check adena. When every wanted count is filled the host reports `SOLD_OUT` through `onActionEnded`
   and the session ends, as a fully sold sell store does. Adena is not reserved: every fill re-checks the owner's adena
   (price plus fee), a fill the owner cannot cover is refused and the store stays open. A fill of an app buy store is
   reported with the purchase-event `source` `CLIENT`: there is no app command that sells into a store.
@@ -456,11 +456,11 @@ the game pay no fee, as before). The host keeps no separate per-character copy o
 Decision 2026-10-15: starting a private store from the app is allowed ONLY for a character that is NOT in the game. A
 character online with a client is refused with `CHARACTER_ONLINE`; the recently-left-the-game rule (minutes from the
 app settings file, default 2; `RECENTLY_LOGGED_OUT` plus `retryAt`) applies to the store start exactly as to
-fishing. There is no online start path for app stores, so every app-started store is an app `OFFLINE_PRIVATE_STORE` session and
+fishing. There is no online start path for app stores, so every app-started store is an app `OFFLINE_TRADE` session and
 the seller fee always has a session to live in. The stop command closes ANY private store of the player's own character:
-for an app session it closes the session (reason `APP_STOPPED`) and applies the return rule; the store of a player in the game is just
+for an app session it closes the session (reason `STOPPED`) and applies the return rule; the store of a player in the game is just
 closed, as today, and [planned] a native `.offline` store ends its store session with `KICKED`. An app private store and a
-`.offline` store share the activity `OFFLINE_PRIVATE_STORE`; `source` tells them apart (`APP` and `CLIENT`). [planned] A
+`.offline` store share the activity `OFFLINE_TRADE`; `source` tells them apart (`APP` and `CLIENT`). [planned] A
 `.offline` store is a client presence session, not a row of this table: the engine does not own it
 ([`043`](043-session-results.md#native-offline-store)).
 
@@ -474,7 +474,7 @@ activity, sessionId, ip = initiator.ip, hwid, accountName`.
 2. Running: `active_ms` counts while the action runs, flushed every minute (a write never lowers the stored value and
    never touches a closed row) and on stop and shutdown (R7); a timer ends the session when `active_ms >= planned_ms`
    (`planned_ms` null: no time limit).
-3. End: by time (`APP_TIME_UP`), by stop command (`APP_STOPPED`), by `APP_LOGIN`, or by a host callback (action ended; `APP_TIME_UP` from
+3. End: by time (`TIME_UP`), by stop command (`STOPPED`), by `CLIENT_LOGIN`, or by a host callback (action ended; `TIME_UP` from
    the host only for a row without `planned_ms`). The engine
    calls `stopAction` (when the action ran), `removeFromWorld(returnToOrigin = active_ms < return_threshold_ms)` and
    `takeSessionResult`, fills `ended_at`, `end_reason` and `result`, clears `active_character_id` and `active_spot_key`, publishes `online = false, source = APP,
@@ -489,27 +489,27 @@ logoutReason`. A failed close in the table is logged and retried until the table
    at the engine's share of the IO pool, every `app.session.restore.batch-pause-millis`; the start of the restore logs the effective pace):
    `placeInWorld` (+ the new spot and type state when the host changed them), `startAction`, then `online = true,
 resumed = true` with the same `sessionId`. A placement refused for now goes back to the queue (see the SPI). Any
-   other refused or failed placement or action ends the session with `APP_RESTORE_FAILED` (return rule applies, `removeFromWorld` of a
-   character that never re-entered the world). A row whose `active_ms` already reached `planned_ms` ends with `APP_TIME_UP`
-   without being placed. A stop before the restore reached it ends with `APP_STOPPED_BEFORE_RESTORE`, a login with `APP_LOGIN`;
+   other refused or failed placement or action ends the session with `RESTORE_FAILED` (return rule applies, `removeFromWorld` of a
+   character that never re-entered the world). A row whose `active_ms` already reached `planned_ms` ends with `TIME_UP`
+   without being placed. A stop before the restore reached it ends with `STOPPED_BEFORE_RESTORE`, a login with `CLIENT_LOGIN`;
    either cancels its restore. Until `hostReady` every pending session stays in that state, with no timeout; stops and
    logins keep closing them this way. Ends still queued for a retry are written before the next restore batch, and a
    character with such an end is never restored.
 
 End reasons (the `LogoutReason` values of app sessions; the set is closed):
 
-- `OFFLINE_FISHING`: `APP_TIME_UP`, `APP_STOPPED`, `APP_STOPPED_BEFORE_RESTORE`, `APP_LOGIN`, `APP_OUT_OF_BAIT`,
-  `APP_BAIT_LEVEL_MISMATCH`, `APP_NO_ROD`, `APP_DAILY_LIMIT`, `APP_INVENTORY_FULL`, `APP_OVERWEIGHT`, `APP_INTERRUPTED`,
-  `BANNED`, `KICKED`, `APP_RESTORE_FAILED`.
-- `OFFLINE_PRIVATE_STORE` (app store): `APP_SOLD_OUT`, `APP_TIME_UP` (the host's paid offline time ran out; the row has
-  no `planned_ms`, so the host reports it through `onActionEnded`), `APP_STOPPED`, `APP_STOPPED_BEFORE_RESTORE`, `APP_LOGIN`,
-  `APP_INTERRUPTED`, `BANNED`, `KICKED`, `APP_RESTORE_FAILED`.
+- `OFFLINE_FISHING`: `TIME_UP`, `STOPPED`, `STOPPED_BEFORE_RESTORE`, `CLIENT_LOGIN`, `OUT_OF_BAIT`,
+  `BAIT_LEVEL_MISMATCH`, `NO_ROD`, `DAILY_LIMIT`, `INVENTORY_FULL`, `OVERWEIGHT`, `INTERRUPTED`,
+  `BANNED`, `KICKED`, `RESTORE_FAILED`.
+- `OFFLINE_TRADE` (app store): `SOLD_OUT`, `TIME_UP` (the host's paid offline time ran out; the row has
+  no `planned_ms`, so the host reports it through `onActionEnded`), `STOPPED`, `STOPPED_BEFORE_RESTORE`, `CLIENT_LOGIN`,
+  `INTERRUPTED`, `BANNED`, `KICKED`, `RESTORE_FAILED`.
 
-`APP_INTERRUPTED` is the game stopping the placed character's action on its own: the character was moved off its spot
+`INTERRUPTED` is the game stopping the placed character's action on its own: the character was moved off its spot
 (a teleport), the game closed the store, or the action failed to restart. It is neither a staff kick (`KICKED`) nor the
-player's stop command (`APP_STOPPED`): the session log and the player's notification name the game as the cause, not
-staff or the player. Gear the player can fix has its own reason: `APP_BAIT_LEVEL_MISMATCH` (the chosen bait left the
-hand because the character's level left its range) and `APP_NO_ROD` (the rod left the hands, its conditions failed or
+player's stop command (`STOPPED`): the session log and the player's notification name the game as the cause, not
+staff or the player. Gear the player can fix has its own reason: `BAIT_LEVEL_MISMATCH` (the chosen bait left the
+hand because the character's level left its range) and `NO_ROD` (the rod left the hands, its conditions failed or
 it is gone).
 
 On the wire each reason is the enum constant name in the required `logoutReason` field (R15).
@@ -521,11 +521,11 @@ breaking wire changes): the adapter keeps no `@Deprecated` copy. The straddle fo
 lives on the platform, in its own private legacy mapping (see Rollout).
 
 - R14. Three closed enums, constant name = wire value (`UPPER_SNAKE_CASE`):
-  - `ActivityType`: `FISHING`, `READING`, `AUTOFARMING`, `AUTOMACRO`, `PRIVATE_STORE`, `OFFLINE_PRIVATE_STORE`, `OFFLINE_FISHING`; used by
-    `characteractivityusage.type` and the presence `activity` (see [`017`](017-character-runtime-activity.md));
-  - `ServerOnlineBucket`: `TOTAL`, `UNIQUE`, `OFFLINE_PRIVATE_STORE`, `FISHING`, `APP`, `OFFLINE_FISHING` (see
+  - `ActivityType` (values in [`017`](017-character-runtime-activity.md) R11); used by `characteractivityusage.type`
+    and the presence `activity`;
+  - `ServerOnlineBucket`: `TOTAL`, `UNIQUE`, `OFFLINE_TRADE`, `FISHING`, `APP`, `OFFLINE_FISHING` (see
     [`011`](011-events-online-snapshot.md));
-  - `LogoutReason`: every reason of R15.
+  - `LogoutReason`: values in [`013`](013-character-core-extension.md) R15.
 
   Removed in the same release: `WellKnownActivities`, `CharacterRuntimeDto.activities`, the string-typed `Activity`
   model class, `WellKnownServerOnlineBuckets`, and the `logout_reason` constants of `WellKnownPresenceMetadata`.
@@ -533,21 +533,18 @@ lives on the platform, in its own private legacy mapping (see Rollout).
   CHECK, then the host.
 
 - R15. `CharacterPresenceEvent` gains:
-  - `source` (`CLIENT` / `APP`, read leniently with `SessionSource.fromToken`; the purchase-event `source` metadata uses the
-    same vocabulary and its change from `in_game` / `remote` is a breaking wire change the platform straddles until every
-    game server restarted), REQUIRED on every presence event; the host sets `CLIENT` for a client session, there
-    is no "null reads as CLIENT" in this contract;
-  - `activity` (`ActivityType`), required with `source = APP`: `OFFLINE_FISHING` or `OFFLINE_PRIVATE_STORE`; with
-    `source = CLIENT` absent, except `OFFLINE_PRIVATE_STORE` on a native store session
+  - `source` (`CLIENT` / `APP` / `HEADLESS`, read leniently with `SessionSource.fromToken`; the purchase-event `source`
+    metadata uses the same vocabulary and its change from `in_game` / `remote` is a breaking wire change the platform
+    straddles until every game server restarted), REQUIRED on every presence event; the host sets `CLIENT` for a client
+    session, there is no "null reads as CLIENT" in this contract;
+  - `activity` (`ActivityType`), required with `source = APP`: `OFFLINE_FISHING` or `OFFLINE_TRADE`; with
+    `source = CLIENT` absent, except the offline activity of a session opened by a client leaving the world
     ([`013`](013-character-core-extension.md) R17);
   - `sessionId` (with `source = APP` the app session's id);
   - `resumed` (`true` only on the `online = true` event of a session restored after a restart, same `sessionId`);
-  - `logoutReason` (`LogoutReason`), REQUIRED on every `online = false` event, a plain logout included:
-    - client: `LOGOUT`, `DISCONNECT` (involuntary connection loss: network drop, client crash, DDoS), `OFFLINE_PRIVATE_STORE`, `SERVER_STOP`, `SOLD_OUT`;
-    - common to client and app sessions: `BANNED`, `KICKED` (a client session reports a kick or a ban with them, not as `DISCONNECT`);
-    - app-only: `APP_TIME_UP`, `APP_STOPPED`, `APP_STOPPED_BEFORE_RESTORE`, `APP_LOGIN`, `APP_OUT_OF_BAIT`,
-      `APP_BAIT_LEVEL_MISMATCH`, `APP_NO_ROD`, `APP_DAILY_LIMIT`, `APP_INVENTORY_FULL`, `APP_OVERWEIGHT`, `APP_SOLD_OUT`,
-      `APP_INTERRUPTED`, `APP_RESTORE_FAILED`.
+  - `logoutReason` (`LogoutReason`, flat, no per-source prefix), REQUIRED on every `online = false` event, a plain
+    logout included; the full value list is in [`013`](013-character-core-extension.md) R15. App sessions end with
+    the reasons of «End reasons» above.
 
   `metadata.logout_reason` and its lower_snake tokens are gone. For an `APP` event `ip` is the `initiator.ip` of the
   start command (the app request IP) and `hwid` is the session's hwid snapshot (`null` when empty, never `""`);
@@ -613,7 +610,7 @@ snapshot carries, with its snapshot path.
 | `app.session.return-threshold-minutes`             | int     | >= 0                                                                              | `30`                          | one threshold for every session type, fixed per session at its real start: a session that ends with `active_ms` below it returns the character to its origin, at or above it leaves the character in place. Snapshot `appSession.returnThresholdMinutes`                                                                                 |
 | `app.session.phantom.title.text`                   | string  | 1-16 code points; blank = unset                                                   | `l2nx.app`                    | display-only title over a placed character; the platform's name by default, empty value: no override, the character shows its own title                                                                                                                                                                                                  |
 | `app.session.phantom.title.color`                  | string  | 6 hex digits, RGB                                                                 | `FFFF00`                      | colour of that title; used only when the text is set                                                                                                                                                                                                                                                                                     |
-| `app.session.private-store.enabled`                | boolean | `true` / `false`                                                                  | `false`                       | the app private store (`OFFLINE_PRIVATE_STORE`) on this server; off: `FEATURE_DISABLED`. Snapshot `appSession.privateStore.enabled`                                                                                                                                                                                                      |
+| `app.session.private-store.enabled`                | boolean | `true` / `false`                                                                  | `false`                       | the app private store (`OFFLINE_TRADE`) on this server; off: `FEATURE_DISABLED`. Snapshot `appSession.privateStore.enabled`                                                                                                                                                                                                      |
 | `app.session.private-store.start-cooldown-minutes` | int     | 0-1440; 0 turns the rule off                                                      | `5`                           | no new private-store start (sell, package sell, buy) of a character within this many minutes after the real start of that character's previous app private-store session (`COOLDOWN`, read through R21; R23). Stopping is never limited. Snapshot `appSession.privateStore.startCooldownMinutes`                                         |
 | `app.session.fishing.enabled`                      | boolean | `true` / `false`                                                                  | `false`                       | offline fishing (`OFFLINE_FISHING`) on this server; off: `FEATURE_DISABLED`. `true` requires `app.session.fishing.spot-pool`. Snapshot `appSession.fishing.enabled`                                                                                                                                                                      |
 | `app.session.fishing.start-cooldown-minutes`       | int     | 0-1440                                                                            | `15`                          | no new fishing start for any character of a master account within this many minutes after the real start of that master account's previous app fishing session (`COOLDOWN`, read through R21). Snapshot `appSession.fishing.startCooldownMinutes`                                                                                        |
@@ -809,7 +806,7 @@ CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(int chara
 
 **`findOpenByMasterAccount`** - the master-account limit ("one fishing per master account").
 
-- Input: a non-null master account id and a session activity (`OFFLINE_FISHING`, `OFFLINE_PRIVATE_STORE`).
+- Input: a non-null master account id and a session activity (`OFFLINE_FISHING`, `OFFLINE_TRADE`).
 - Output: every session of that activity whose `master_account_id` equals the input and that still holds its character:
   running, waiting for the post-restart restore, a start in flight (row written, placement not finished), or an end
   queued for a retry. Closed sessions are not in it; a row with a `NULL` master account never matches.
@@ -837,7 +834,7 @@ CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(int chara
   memory. After a restart the sessions awaiting the restore are not in the world yet, and the restore reaches them in
   batches, so the host does not see them for a while: without this read a new start could pass the limits those
   sessions already use, and a new start or the restore of another session could pick their spot (`spotPool`, `spotId`),
-  pushing their own restore to another spot or, with none free, to `APP_RESTORE_FAILED`. The host calls it right before
+  pushing their own restore to another spot or, with none free, to `RESTORE_FAILED`. The host calls it right before
   `hostReady`, reserves the limits of every listed session and excludes their spots from its pick; the booted engine
   already holds every open row, so the list is complete before the restore starts. The spot is the one the engine
   stored, which the restore may still replace (`OfflineSessionPlacement.placed(spotId, typeState)`).
@@ -864,7 +861,7 @@ after the real start of the master account's previous app fishing session.
 
 **`findLastStartedByCharacter`** - the private-store start cooldown (R23, `COOLDOWN`,
 `retryAt = startedAt + app.session.private-store.start-cooldown-minutes`). The cooldown is per character: a private-store start
-(sell, package sell or buy, all `OFFLINE_PRIVATE_STORE`) of a character waits for the cooldown after the real start of
+(sell, package sell or buy, all `OFFLINE_TRADE`) of a character waits for the cooldown after the real start of
 that character's previous app private-store session, open or closed. A `0` key turns the rule off and the host skips the
 read.
 
@@ -983,8 +980,8 @@ Phases across repos, in delivery order:
    both cooldown names until the gate "every GS of the tenant on core 0.46.0+", then drops the old one. Then the host
    enforces R23 in its private-store start path.
    **[done] Adapter release for the fishing host's restore and interrupt** (api 0.115.0, core 0.48.0): `NxAppSessions.findOpen(ActivityType)`
-   (R21) and the new `LogoutReason.APP_INTERRUPTED`, accepted by `onActionEnded`. Additive, no migration. Order (new
-   vocabulary value): this api release, then the platform enum and its CHECK learn `APP_INTERRUPTED`, then the host sends
+   (R21) and the new `LogoutReason.INTERRUPTED`, accepted by `onActionEnded`. Additive, no migration. Order (new
+   vocabulary value): this api release, then the platform enum and its CHECK learn `INTERRUPTED`, then the host sends
    it; a host that never sends it needs no change.
 4. **[done] Host, second restart: offline fishing** (2026-10-23; fishing enabled on one server first). The host switches in one release: it reads its rule values from
    `NxAppRules`, drops its own settings-file code, uses R21 for `COOLDOWN` and the master-account limit and
@@ -1000,7 +997,7 @@ Phases across repos, in delivery order:
    the tenant is on the phase-2 host; backlog by priority ([#40](https://github.com/l2nx/nx-gs-adapter/issues/40) first).
 6. **[done] Session results and capacity ends.** One adapter release with [`042`](042-item-snapshot.md) and
    [`043`](043-session-results.md): `takeSessionResult`, the `result` column (changeset `0014`, db-migrations),
-   `APP_OVERWEIGHT` and `SOLD_OUT`, which `AppSessionEngine.HOST_END_REASONS` learns for `APP_OVERWEIGHT` only. Order (new
+   `OVERWEIGHT` and `SOLD_OUT`, which `AppSessionEngine.HOST_END_REASONS` learns for `OVERWEIGHT` only. Order (new
    vocabulary value): this release, then the platform's `SessionCloseReason` and the `close_reason` CHECKs of
    `gs.sessions` and `gs.session_pending_ends`, then the host.
 7. **[done] App settings canon and class change** ([nx-platform#84](https://github.com/l2nx/nx-platform/issues/84),

@@ -45,7 +45,7 @@ crowning path.
   accumulated total online time in seconds. Additive + nullable; providers
   whose source lacks the column leave it `null`. Plain `Long` seconds (NOT
   `java.time.Duration`) — matches the existing plain-number fields
-  (`pvpCounter` / `karma`) and avoids forcing every consumer to register a
+  (`pvpCounter` / `reputation`) and avoids forcing every consumer to register a
   binder adapter.
 
 - [todo] R2. Host `CharacterMapping` MUST surface `onlinetime`:
@@ -94,7 +94,12 @@ crowning path.
       timestamp → consumers extract `occurredAt` from the id. No separate
       `crownedAt`. Null-checked in the constructor.
     - `long characterId` — REQUIRED.
-    - `int classId` — the class the character was crowned hero with.
+    - `int classId` — the class the character was crowned hero with (legacy
+      numeric id of the build; removal:
+      [#49](https://github.com/l2nx/nx-gs-adapter/issues/49)).
+    - `@Nullable CharacterClassRef clazz` — the same class as token + tier
+      ([`022`](022-class-canonicalization.md) §2.4); `null` when the host
+      cannot map it.
     - `@Nullable Long clanId` — clan affiliation snapshot at crowning, read
       from `characters.clanid` for every crowned hero (online + offline);
       `null` only when the character has no clan.

@@ -102,7 +102,7 @@ the fact and the platform UI warns the player from the published catalog and set
     again.
   - **Session end drops the attempt, never silently.** The engine drops a pending attempt with the player object on any
     logout; the client path loses a paid attempt on logout, restart or closing the window. The app path loses it in the
-    same cases and in no other: idle end (`APP_IDLE`), supersede, client login, kick or ban, and a restart (`SERVER_STOP`
+    same cases and in no other: idle end (`IDLE`), supersede, client login, kick or ban, and a restart (`SERVER_STOP`
     at boot) drop the pending attempt and the item keeps its current augmentation — the engine's `KEEP`. A pending attempt
     does not extend the session by itself: the player has `app.phantom.idle-seconds` from the last command to choose,
     and the platform shows that window from the published app settings. The drop is a logged host fact (the engine's
@@ -143,12 +143,18 @@ the fact and the platform UI warns the player from the published catalog and set
   current action is the activity usage's `subtype`: `ITEM_MODIFICATION` (later `SKILL_MODIFICATION`). A new value in
   `ServerOnlineBucket` (`OFFLINE_PHANTOM`) per [`../011-events-online-snapshot.md`](../011-events-online-snapshot.md).
   An activity row is published only while the character has an open session: a tick between the engine forgetting the
-  session and the character leaving the world publishes nothing.
+  session and the character leaving the world publishes nothing. The new vocabulary values of this spec
+  (`ActivityType.OFFLINE_PHANTOM`, the `OFFLINE_PHANTOM` bucket, `LogoutReason.IDLE` / `SUPERSEDED`) are planned names,
+  not approved values. The supersede end reason must differ from every platform close reason (the platform's own
+  `SUPERSEDED` shares the union `closeReason` with the host reasons), so its name is chosen with this feature's design.
+  The planned names follow the flat, no-`APP_` naming of the chronicle-agnostic contract
+  ([`../044-chronicle-agnostic-contract-delivery.md`](../044-chronicle-agnostic-contract-delivery.md)) and are approved
+  with this feature's design.
 - [planned] R9. There is no start or stop command. The first item-modification command of a character opens the session;
   every next command of any app-phantom action extends it. The handler never holds the character mutation lock across
   the session start or across any engine wait; the order is:
   1. without the lock: `deadline` → payload validation → state refusals (`app.item-modification.enabled`, a session of
-     another type → `IN_PRIVATE_STORE` / `IN_OFFLINE_FISHING`, a session that is ending → `CHARACTER_BUSY`) → data
+     another type → `IN_TRADE` / `IN_OFFLINE_FISHING`, a session that is ending → `CHARACTER_BUSY`) → data
      pre-checks (R6: on the live phantom when one stands, otherwise on the character loaded under a short offline lock
      and discarded again, as the fishing start checks the rod) → receipt `claim` (R12) → session: an open
      `OFFLINE_PHANTOM` session is extended with `NxAppSessions.touch(sessionId)`; no session: the shared start rules
@@ -171,18 +177,18 @@ the fact and the platform UI warns the player from the published catalog and set
 - [planned] R10. Idle end. `NxAppSessions.touch(sessionId)` moves the idle deadline to `now + app.phantom.idle-seconds`
   (read on every use, so a hot reload applies from the next `touch`) and returns whether it extended the session; it
   returns immediately from any thread and never queues behind a slot task (`false` once the session is ending). With no
-  command until the deadline the engine ends the session with `LogoutReason.APP_IDLE`. An `OFFLINE_PHANTOM` session
+  command until the deadline the engine ends the session with `LogoutReason.IDLE`. An `OFFLINE_PHANTOM` session
   always returns the character to its origin: the return threshold does not apply to the type. The session has no
   planned duration. The idle deadline lives in memory only (R13).
 - [planned] R11. The app-phantom yields. A start of another app session type (offline fishing, app private store) for a
   character with an open `OFFLINE_PHANTOM` session first calls `NxAppSessions.supersede(characterId)` — before it takes
   any character lock of its own — and waits, within its `deadline`, until the engine has ended that session with
-  `LogoutReason.APP_SUPERSEDED` and removed the character; only then it runs its own start checks, which see an offline
+  `LogoutReason.SUPERSEDED` and removed the character; only then it runs its own start checks, which see an offline
   character. The recent-logout rule does not apply, it is about a client logout. The yield is a property of the session
   type (`OFFLINE_PHANTOM` is preemptible), not a host rule. An item-modification command in flight when the supersede
   lands is serialized by the operation lock: the operation re-checks the session under the inventory write lock and
   refuses `CHARACTER_BUSY` instead of mutating a character that is leaving. A standing phantom seen by another type's
-  start is `CHARACTER_BUSY` (retryable), never `IN_PRIVATE_STORE`.
+  start is `CHARACTER_BUSY` (retryable), never `IN_TRADE`.
 - [planned] R12. Operation idempotency and receipts. A repeated command with the same `idempotencyKey` returns the stored
   result and spends nothing again: the handler claims a receipt ([`../040-command-receipts.md`](../040-command-receipts.md))
   before the session step and the engine call. `REPLAY_OK` neither opens nor extends a session. The platform derives the
@@ -336,24 +342,24 @@ bonusRatePercent + support bonus + character enchant stat`, capped at 100.
 Refusals carry a stable `reason` in `CommandProblem.extensions`; the host never sends player-facing text. The only
 extensions item-modification uses are `reason`, `retryAt` and `scope`.
 
-| Reason                                                                                                                           | Status           | When                                                                                                                                |
-| -------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `FEATURE_DISABLED`                                                                                                               | `INVALID_STATE`  | `app.item-modification.enabled = false`, or no spot pool is usable                                                                  |
-| `CHARACTER_ONLINE`, `RECENTLY_LOGGED_OUT` (+ `retryAt`), `RESTART_SOON`, `CHARACTER_BANNED`, `CHARACTER_JAILED`, `DEAD`, `KARMA` | `INVALID_STATE`  | shared start rules, only when the command opens the session                                                                         |
-| `ALREADY_ACTIVE` (+ `scope`)                                                                                                     | `INVALID_STATE`  | a phantom limit of R9 / R16 is hit when the command opens the session                                                               |
-| `IN_PRIVATE_STORE`, `IN_OFFLINE_FISHING`                                                                                         | `INVALID_STATE`  | the character runs another app session                                                                                              |
-| `NO_FREE_SPOT`                                                                                                                   | `INVALID_STATE`  | every spot of the shared pool is taken                                                                                              |
-| `CHARACTER_BUSY`                                                                                                                 | `INVALID_STATE`  | the session is ending or just ended, the operation lock timed out, or the session changed under the operation; retryable            |
-| `COMMAND_EXPIRED`                                                                                                                | `INVALID_STATE`  | `deadline` passed, at the first check or after a wait (rail)                                                                        |
-| `ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND`                                                                                           | `NOT_FOUND`      | the item or the material is not in the character's inventory or paperdoll                                                           |
-| `ITEM_CHANGED`                                                                                                                   | `INVALID_STATE`  | the live instance differs from what the app showed (`itemTemplateId`, `expectedEnchantLevel`, `expectedItemOptionIds`)              |
-| `ITEM_IN_STORE`, `ITEM_IN_USE`, `ITEM_LOCKED`                                                                                    | `INVALID_STATE`  | as for `DeleteItemCommand`; `ITEM_LOCKED` only with `ownerVerified = false` (R15)                                                   |
-| `ITEM_NOT_ENCHANTABLE`, `SCROLL_NOT_APPLICABLE`, `SUPPORT_NOT_APPLICABLE`, `ENCHANT_LIMIT`                                       | `INVALID_STATE`  | enchant checks of the engine (`ENCHANT_LIMIT`: the scroll's own `maxEnchantLevel` or the item's)                                    |
-| `ITEM_NOT_ATTRIBUTABLE`, `ATTRIBUTE_ITEM_NOT_APPLICABLE`, `ATTRIBUTE_CONFLICT`, `ATTRIBUTE_LIMIT`, `MAX_ARMOR_ATTRIBUTES`        | `INVALID_STATE`  | attribute checks of the engine                                                                                                      |
-| `ITEM_NOT_AUGMENTABLE`, `LIFE_STONE_NOT_APPLICABLE`, `LIFE_STONE_LEVEL`, `ALREADY_AUGMENTED`, `NOT_AUGMENTED`                    | `INVALID_STATE`  | augmentation checks of the engine                                                                                                   |
-| `ATTEMPT_PENDING`, `NO_PENDING_ATTEMPT`                                                                                          | `INVALID_STATE`  | a re-roll while one waits for a choice; a select without a pending attempt (R5)                                                     |
-| `NOT_ENOUGH_FEE_ITEMS`, `NOT_ENOUGH_ADENA`                                                                                       | `INVALID_STATE`  | the fee, the attempt price or the cancel price cannot be paid                                                                       |
-| `OUTCOME_UNKNOWN`                                                                                                                | `INTERNAL_ERROR` | the operation may have mutated and its receipt is still open (a timeout, a write the engine reported as failed); retry the same key |
+| Reason                                                                                                                                         | Status           | When                                                                                                                                |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `FEATURE_DISABLED`                                                                                                                             | `INVALID_STATE`  | `app.item-modification.enabled = false`, or no spot pool is usable                                                                  |
+| `CHARACTER_ONLINE`, `RECENTLY_LOGGED_OUT` (+ `retryAt`), `RESTART_SOON`, `CHARACTER_BANNED`, `CHARACTER_JAILED`, `DEAD`, `NEGATIVE_REPUTATION` | `INVALID_STATE`  | shared start rules, only when the command opens the session                                                                         |
+| `ALREADY_ACTIVE` (+ `scope`)                                                                                                                   | `INVALID_STATE`  | a phantom limit of R9 / R16 is hit when the command opens the session                                                               |
+| `IN_TRADE`, `IN_OFFLINE_FISHING`                                                                                                               | `INVALID_STATE`  | the character runs another app session                                                                                              |
+| `NO_FREE_SPOT`                                                                                                                                 | `INVALID_STATE`  | every spot of the shared pool is taken                                                                                              |
+| `CHARACTER_BUSY`                                                                                                                               | `INVALID_STATE`  | the session is ending or just ended, the operation lock timed out, or the session changed under the operation; retryable            |
+| `COMMAND_EXPIRED`                                                                                                                              | `INVALID_STATE`  | `deadline` passed, at the first check or after a wait (rail)                                                                        |
+| `ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND`                                                                                                         | `NOT_FOUND`      | the item or the material is not in the character's inventory or paperdoll                                                           |
+| `ITEM_CHANGED`                                                                                                                                 | `INVALID_STATE`  | the live instance differs from what the app showed (`itemTemplateId`, `expectedEnchantLevel`, `expectedItemOptionIds`)              |
+| `ITEM_IN_STORE`, `ITEM_IN_USE`, `ITEM_LOCKED`                                                                                                  | `INVALID_STATE`  | as for `DeleteItemCommand`; `ITEM_LOCKED` only with `ownerVerified = false` (R15)                                                   |
+| `ITEM_NOT_ENCHANTABLE`, `SCROLL_NOT_APPLICABLE`, `SUPPORT_NOT_APPLICABLE`, `ENCHANT_LIMIT`                                                     | `INVALID_STATE`  | enchant checks of the engine (`ENCHANT_LIMIT`: the scroll's own `maxEnchantLevel` or the item's)                                    |
+| `ITEM_NOT_ATTRIBUTABLE`, `ATTRIBUTE_ITEM_NOT_APPLICABLE`, `ATTRIBUTE_CONFLICT`, `ATTRIBUTE_LIMIT`, `MAX_ARMOR_ATTRIBUTES`                      | `INVALID_STATE`  | attribute checks of the engine                                                                                                      |
+| `ITEM_NOT_AUGMENTABLE`, `LIFE_STONE_NOT_APPLICABLE`, `LIFE_STONE_LEVEL`, `ALREADY_AUGMENTED`, `NOT_AUGMENTED`                                  | `INVALID_STATE`  | augmentation checks of the engine                                                                                                   |
+| `ATTEMPT_PENDING`, `NO_PENDING_ATTEMPT`                                                                                                        | `INVALID_STATE`  | a re-roll while one waits for a choice; a select without a pending attempt (R5)                                                     |
+| `NOT_ENOUGH_FEE_ITEMS`, `NOT_ENOUGH_ADENA`                                                                                                     | `INVALID_STATE`  | the fee, the attempt price or the cancel price cannot be paid                                                                       |
+| `OUTCOME_UNKNOWN`                                                                                                                              | `INTERNAL_ERROR` | the operation may have mutated and its receipt is still open (a timeout, a write the engine reported as failed); retry the same key |
 
 `VALIDATION_FAILED` carries no reason of this table (payload shape, the same instance named twice). New values join
 `AppSessionRefusalReason` (shared) or a new `ItemModificationRefusalReason` (operation checks). The full mapping from
@@ -370,11 +376,11 @@ engine checks to reasons is the host's, written with each command's design.
 | Command arrives while the session is ending by idle                                      | `touch` returns `false`; the command is refused `CHARACTER_BUSY`, its receipt is `FAILED`, the retry opens a new session (R9)                                                                    |
 | Command refused before the engine (`ITEM_NOT_FOUND`, `NOT_AUGMENTED`, `ATTEMPT_PENDING`) | no session is opened or extended; the receipt, if claimed, is `FAILED` (R6, R12)                                                                                                                 |
 | Second phantom of the same master account, game account or hwid                          | `ALREADY_ACTIVE` with the `scope` of the first limit hit (R9)                                                                                                                                    |
-| Start of offline fishing or an app store during an app-phantom                           | `supersede` before any lock ends the app-phantom with `APP_SUPERSEDED`, the new session starts (R11)                                                                                             |
-| Item-modification command during offline fishing or an app store                         | refused `IN_OFFLINE_FISHING` / `IN_PRIVATE_STORE`                                                                                                                                                |
+| Start of offline fishing or an app store during an app-phantom                           | `supersede` before any lock ends the app-phantom with `SUPERSEDED`, the new session starts (R11)                                                                                                 |
+| Item-modification command during offline fishing or an app store                         | refused `IN_OFFLINE_FISHING` / `IN_TRADE`                                                                                                                                                        |
 | Session ends (idle, supersede, login, kick) while an operation is on the game pool       | the operation sees the ending session under the inventory write lock before any mutation → `CHARACTER_BUSY`; or the exit waits for the lock the operation holds — no item row is lost or doubled |
-| The player logs in with the client, no command in flight                                 | the session ends with `APP_LOGIN`, as every app session                                                                                                                                          |
-| The player logs in during an in-flight command                                           | the client is refused once ("try again"), the next attempt closes the session with `APP_LOGIN`                                                                                                   |
+| The player logs in with the client, no command in flight                                 | the session ends with `CLIENT_LOGIN`, as every app session                                                                                                                                       |
+| The player logs in during an in-flight command                                           | the client is refused once ("try again"), the next attempt closes the session with `CLIENT_LOGIN`                                                                                                |
 | Session ends with a pending augmentation attempt                                         | the attempt is dropped (the engine's `KEEP`), the item keeps its augmentation, the drop is logged; the next select answers `NO_PENDING_ATTEMPT` (R5)                                             |
 | `app.item-modification.enabled = false` while a phantom stands                           | every command `FEATURE_DISABLED`; the phantom idles out, no forced end (R16)                                                                                                                     |
 | The server restarts with an open app-phantom                                             | the engine ends it with `SERVER_STOP` at boot, the character goes back to its origin, a pending attempt is dropped (R13)                                                                         |
@@ -412,7 +418,7 @@ spi/capability/NxAppSessions        + boolean touch(UUID sessionId), + Optional<
   deadline, `false` otherwise, immediately and from any thread. It never runs as a slot task: a slot task would queue
   behind a `close` that waits for the character lock, and the slots share one bounded executor, so one hanging close
   would stall every session of the server.
-- `supersede(characterId)` ends the character's preemptible session, if any, with `APP_SUPERSEDED` through an ordinary
+- `supersede(characterId)` ends the character's preemptible session, if any, with `SUPERSEDED` through an ordinary
   close (`removeFromWorld(session, true)`), queued on the session's slot so that it also catches a start still in flight
   (`STARTING` → it closes the session once `RUNNING`), and returns the closed session once it has landed, empty with no
   such session. The host calls it before it takes any character lock of its own (R11).
@@ -546,30 +552,30 @@ enforced where → test.
 
 **App-phantom session**
 
-| Vector                                                      | Expected behaviour                                                                                                                               | Enforced where       | Test         |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- | ------------ |
-| First command of a character                                | `engine.start` without the character lock; the placement takes its own offline lock                                                              | R9, Engine invariant | component    |
-| Two first commands at once (two devices)                    | one `STARTED`, the other `CHARACTER_BUSY` with the session → `touch` → both run                                                                  | R9                   | component    |
-| `touch == false` / `endedAt != null`                        | `CHARACTER_BUSY` at once, receipt `FAILED`, the retry opens a new session                                                                        | R9, R12              | component    |
-| `touch` while another session of the server closes          | returns immediately, never waits for a slot                                                                                                      | Engine changes       | engine unit  |
-| Fishing or store start while a phantom stands               | `supersede` before any lock, waits for the removal, then the start's own lock; a phantom in the world → `CHARACTER_BUSY`, not `IN_PRIVATE_STORE` | R11                  | component    |
-| `supersede` meets a slot in `STARTING`                      | the queued close ends the session once `RUNNING`                                                                                                 | Engine changes       | engine unit  |
-| Command refused before the operation                        | no session opened or extended                                                                                                                    | R6, R9               | component    |
-| Second phantom of one master account / account / hwid       | `ALREADY_ACTIVE` + `scope`; limits from R16, host-enforced                                                                                       | R9                   | component    |
-| `idle-seconds` without a command                            | `APP_IDLE`, return to origin, `active_ms` not published                                                                                          | R10                  | component    |
-| Hot reload of `app.phantom.idle-seconds`                    | applies from the next `touch`                                                                                                                    | R10                  | unit         |
-| Client login during an in-flight command                    | refused once, the next attempt → `APP_LOGIN`                                                                                                     | host login closer    | component    |
-| Client login without a command                              | the session closes with `APP_LOGIN` before the character loads                                                                                   | 038                  | holds        |
-| Kick / ban of the phantom                                   | `KICKED` / `BANNED`, the next command is refused by the start rules (sanction)                                                                   | 038                  | holds        |
-| Exit without the lock after its timeout during an operation | the exit takes the inventory write lock the operation holds; the operation reads `ending` under it → no item row lost                            | Host semantics       | component    |
-| Restart with an open phantom                                | `SERVER_STOP` at boot before commands, origin, `endedAt = startedAt + activeMs`, no loaded world                                                 | R13                  | integration  |
-| `enabled = false` while a phantom stands                    | `FEATURE_DISABLED` per command, idle end                                                                                                         | R16                  | component    |
-| Pool spot outside a peace zone                              | host pool validation error (`ERROR`, pool skipped): a stunned phantom could not act                                                              | host pool parser     | parser unit  |
-| Pool full                                                   | `NO_FREE_SPOT` + host log + platform metric                                                                                                      | R17, 088             | component    |
-| Pool name is the store pool or a fishing pool               | file validation error                                                                                                                            | R17                  | unit         |
-| Tick between the engine forgetting the session and the exit | no activity row                                                                                                                                  | R8                   | mapping unit |
-| Phantom as a target of trade, party, duel, summon           | refused, invulnerable, receives nothing                                                                                                          | 038 protections      | holds        |
-| Mail returned or expired to a phantom sender                | online branch under the sender's mail lock                                                                                                       | R14                  | holds        |
+| Vector                                                      | Expected behaviour                                                                                                                       | Enforced where       | Test         |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------ |
+| First command of a character                                | `engine.start` without the character lock; the placement takes its own offline lock                                                      | R9, Engine invariant | component    |
+| Two first commands at once (two devices)                    | one `STARTED`, the other `CHARACTER_BUSY` with the session → `touch` → both run                                                          | R9                   | component    |
+| `touch == false` / `endedAt != null`                        | `CHARACTER_BUSY` at once, receipt `FAILED`, the retry opens a new session                                                                | R9, R12              | component    |
+| `touch` while another session of the server closes          | returns immediately, never waits for a slot                                                                                              | Engine changes       | engine unit  |
+| Fishing or store start while a phantom stands               | `supersede` before any lock, waits for the removal, then the start's own lock; a phantom in the world → `CHARACTER_BUSY`, not `IN_TRADE` | R11                  | component    |
+| `supersede` meets a slot in `STARTING`                      | the queued close ends the session once `RUNNING`                                                                                         | Engine changes       | engine unit  |
+| Command refused before the operation                        | no session opened or extended                                                                                                            | R6, R9               | component    |
+| Second phantom of one master account / account / hwid       | `ALREADY_ACTIVE` + `scope`; limits from R16, host-enforced                                                                               | R9                   | component    |
+| `idle-seconds` without a command                            | `IDLE`, return to origin, `active_ms` not published                                                                                      | R10                  | component    |
+| Hot reload of `app.phantom.idle-seconds`                    | applies from the next `touch`                                                                                                            | R10                  | unit         |
+| Client login during an in-flight command                    | refused once, the next attempt → `CLIENT_LOGIN`                                                                                          | host login closer    | component    |
+| Client login without a command                              | the session closes with `CLIENT_LOGIN` before the character loads                                                                        | 038                  | holds        |
+| Kick / ban of the phantom                                   | `KICKED` / `BANNED`, the next command is refused by the start rules (sanction)                                                           | 038                  | holds        |
+| Exit without the lock after its timeout during an operation | the exit takes the inventory write lock the operation holds; the operation reads `ending` under it → no item row lost                    | Host semantics       | component    |
+| Restart with an open phantom                                | `SERVER_STOP` at boot before commands, origin, `endedAt = startedAt + activeMs`, no loaded world                                         | R13                  | integration  |
+| `enabled = false` while a phantom stands                    | `FEATURE_DISABLED` per command, idle end                                                                                                 | R16                  | component    |
+| Pool spot outside a peace zone                              | host pool validation error (`ERROR`, pool skipped): a stunned phantom could not act                                                      | host pool parser     | parser unit  |
+| Pool full                                                   | `NO_FREE_SPOT` + host log + platform metric                                                                                              | R17, 088             | component    |
+| Pool name is the store pool or a fishing pool               | file validation error                                                                                                                    | R17                  | unit         |
+| Tick between the engine forgetting the session and the exit | no activity row                                                                                                                          | R8                   | mapping unit |
+| Phantom as a target of trade, party, duel, summon           | refused, invulnerable, receives nothing                                                                                                  | 038 protections      | holds        |
+| Mail returned or expired to a phantom sender                | online branch under the sender's mail lock                                                                                               | R14                  | holds        |
 
 **gd-sync catalog**
 
@@ -669,7 +675,7 @@ unique key with `REPLAY_OK` for `OK`, `IN_FLIGHT` for an open row, `FAILED` reop
 executes nothing. The consumer's at-most-once (commit before dispatch) rules out a Kafka redelivery. Two commands of one
 character with different `requestId`s are serialized by the host's character lock: the second is `CHARACTER_BUSY` or
 runs after — two legitimate attempts, not a duplicate. A login under a phantom without a command closes the session with
-`APP_LOGIN` before the character loads. Kick or ban of a phantom ends the session `KICKED` / `BANNED`. A crash
+`CLIENT_LOGIN` before the character loads. Kick or ban of a phantom ends the session `KICKED` / `BANNED`. A crash
 mid-placement or mid-removal is closed by `SERVER_STOP` at boot with an idempotent position update; pending writes keep
 the character busy until the end is written. `supersede` on a `STARTING` slot is not lost (serial slot queue). The
 engine writes levels, counts, augmentation and element rows synchronously, so the database is authoritative at boot and
@@ -693,7 +699,7 @@ and retention do not concern the phantom.
 ## Rollout
 
 1. API release: commands and results (five), refusal reasons, `AugmentationChoice`, `ActivityType.OFFLINE_PHANTOM`,
-   `ServerOnlineBucket`, `LogoutReason.APP_IDLE` / `APP_SUPERSEDED`, gd entities with numeric `pk`, `ItemSkillRef.minEnchantLevel` (030-gamedata-sync §8.2), `ItemTemplate.upgrade.{maxEnchantLevel, enchantGrade, augmentable}`,
+   `ServerOnlineBucket`, `LogoutReason.IDLE` / `SUPERSEDED`, gd entities with numeric `pk`, `ItemSkillRef.minEnchantLevel` (030-gamedata-sync §8.2), `ItemTemplate.upgrade.{maxEnchantLevel, enchantGrade, augmentable}`,
    `AugmentationOutcome.slot = 3` (ordinal), `ItemAugmentation.{option3Id, lifeStoneItemTemplateId}`, engine
    `touch` / `supersede`, idle end, boot end of non-restorable sessions, list-valued pool keys, the app settings keys of
    R16 (reference file, `configuration.md` en / ru). SPI break: `AppRules.fishingSpotPool` becomes `fishingSpotPools`; a

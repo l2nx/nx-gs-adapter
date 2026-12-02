@@ -1,194 +1,184 @@
 # Class / race / type canonicalization
 
+> Owner: @n1rmata
+
 - Date: 2026-06-13
-- Status: **implemented** (full migration per D5; D4 = global seeded `gd_class_names`)
-- Primary repo: `nx-gs-adapter` (contract). Cross-repo impact: host integration, `nx-gamedata`, `nx-wiki`.
+- Issues: [l2nx/nx-gs-adapter#74](https://github.com/l2nx/nx-gs-adapter/issues/74) (classes of every chronicle),
+  [l2nx/nx-gs-adapter#76](https://github.com/l2nx/nx-gs-adapter/issues/76) (contract slice), epic
+  [l2nx/nx-platform#90](https://github.com/l2nx/nx-platform/issues/90).
+- Counterparts: `nx-gamedata/docs/specs/031-classes.md` (`gd_class_templates`, `gd_class_names`,
+  `gd_skill_classes`), `nx-gameservers/docs/specs/009-characters.md` (class roster),
+  `nx-wiki/docs/specs/014-classes-page-design.md` and
+  `nx-wiki/docs/specs/044-class-tree-inspector-root-design.md` (class tree), host integration (class id mapping).
+- Delivery of the every-chronicle model: [`044`](044-chronicle-agnostic-contract-delivery.md) (one-time).
 
-## 1. Goal
+## Summary
 
-Make the playable-class vocabulary (class, race, fighter/mystic) **canonical and
-source-agnostic** in `nx-gs-adapter-api`, and keep the adapter free of any
-host/source-specific detail or human display text. **The gs contract carries only enum
-values; display names and i18n live consumer-side** (nx-gamedata / nx-wiki — DB or config).
+The playable-class vocabulary of `nx-gs-adapter-api` is a set of closed enums with no numeric ids and no display text.
+`CharacterClass` names a profession by its client name, once for every chronicle (Interlude, HighFive, Classic, Main
+with Ertheia and Awakening, Essence); race, sex and tier are separate fields, so one token can stand on several tiers
+or races (§2). `CharacterClassTier` is the depth in the profession tree, `CharacterRace` the race,
+`CharacterClassType` fighter or mystic. A node of the profession tree travels as one value object, `CharacterClassRef`
+(`clazz` + `tier`), in every record that names a character's class (§2.4). A host maps its engine's numeric class id to
+a `CharacterClassRef`; the numeric id never crosses the wire, because it differs even between builds of one chronicle
+(§3).
 
-## 2. Guiding principle (per review direction)
+The gd entity `classtemplate` is one node of the profession tree, keyed by its `CharacterClassRef` + race and pointing
+at its parent by a `CharacterClassRef` (§4). Display names and translations live on the platform, keyed by the token (§5). The failure
+path: a playable class the host cannot map is a contract gap; the host logs a WARN and the fix is a new constant, never
+a `null` token.
 
-- `nx-gs-adapter-api` = closed canonical enums only. No numeric source ids baked into the
-  enum, no display strings, no localization.
-- The source-id → enum translation is a **host detail** → lives in the host provider,
-  not in the shared contract.
-- Display names (EN) and translations (RU/UK) are **platform data** → live in
-  nx-gamedata / nx-wiki (DB table or config bundle), keyed by the canonical enum token.
+## 1. Principle
 
-## 3. Current state
+- `nx-gs-adapter-api` carries closed canonical enums only: no numeric source ids, no display strings, no localization.
+- The source-id → token translation is a host detail and lives in the host provider.
+- Display names (EN) and translations are platform data in nx-gamedata, keyed by the token.
 
-- ✅ Already done: race / type / tier are canonical enums on `ClassTemplate` — `race` →
-  `CharacterRace`, `type` → `CharacterClassType {FIGHTER, MYSTIC}`, `tier` →
-  `CharacterClassTier {BASE, FIRST, SECOND, THIRD}` (renamed from `classType`/`classLevel`; tier
-  was an `Integer 0..3`). Wire serializes by name; nx-gamedata stores tokens (VARCHAR columns
-  `type`/`tier`); nx-wiki DTOs use the enums (Swagger derives `allowableValues`).
-- `CharacterClass` enum exists in `domain/character` — 103 constants, **each carrying a
-  numeric `id` + `byId(int)` + `getId()`**. Used by:
-    - `CharacterDbDto` / `CharacterSubclassDbDto` (character db-sync wire) — as a **field type**
-      (`classId` / `baseClassId`), serialized by name.
-    - Host `CharacterMapping` — maps source DB `classid`/`base_class`/subclass `class_id` →
-      enum via `CharacterClass.byId(int)` (the **only** functional `byId` caller).
-    - `CharacterClassTest` (asserts id uniqueness + `byId` round-trip).
-    - Olympiad events carry a **raw `int classId`** (not the enum) — unaffected.
-- **Token spelling is already canonical** (verified against the fandom Classes page:
-  `SORCERER`, `SWORDSINGER`, `BLADEDANCER`, `SPELLHOWLER`, `EVA_TEMPLAR`→"Eva's Templar",
-  etc.). The "grammatical errors" the wiki shows come from the host's runtime `getName("en")`
-  client strings (e.g. host `ClassId` is literally misspelled `sorceror`, `shillenElder`),
-  **not** from this enum. → No constant renames needed; the fix is to stop using the client
-  strings and resolve names from the canonical token consumer-side.
+## 2. Model
 
-## 4. Decisions
+| Enum                 | Values                                                                               | Package                  |
+| -------------------- | ------------------------------------------------------------------------------------ | ------------------------ |
+| `CharacterClass`     | 188 professions of every chronicle (below)                                           | `domain.character.clazz` |
+| `CharacterClassTier` | `BASE`, `FIRST`, `SECOND`, `THIRD`, `FOURTH`                                         | `domain.character.clazz` |
+| `CharacterClassRef`  | value object `clazz` + `tier` (§2.4)                                                 | `domain.character.clazz` |
+| `CharacterClassType` | `FIGHTER`, `MYSTIC`                                                                  | `domain.character.clazz` |
+| `CharacterClassKind` | `MAIN`, `SUB` (slot, [`029`](029-character-class-state-sync.md))                     | `domain.character.clazz` |
+| `CharacterRace`      | `HUMAN`, `ELF`, `DARK_ELF`, `ORC`, `DWARF`, `KAMAEL`, `ERTHEIA`, `SYLPH`, `HIGH_ELF` | `domain.character`       |
+| `CharacterSex`       | unchanged                                                                            | `domain.character`       |
 
-### D1 — `CharacterClass` becomes id-less
+### 2.1 `CharacterClass`: token = profession by its client name
 
-Remove `id`, `byId(int)`, `getId()`, and the `BY_ID` table. Constants stay (tokens already
-canonical). The enum is now a pure agnostic vocabulary.
+- **One closed enum of every chronicle.** 188 tokens: the 103 HighFive tokens plus 85 for Classic, Main (Ertheia,
+  Awakening, Death Knight, Shine Maker, Warg, Samurai lines) and Essence. The 85 tokens with their client names and the
+  chronicles that have them are listed in [`044`](044-chronicle-agnostic-contract-delivery.md) §3.1.
+- **The token is the profession's name in the game client**, upper-snake. Race, sex and tier are not in the token: the
+  tier travels with the token in `CharacterClassRef` (§2.4), race and sex are separate fields (`ClassTemplate.race`,
+  `CharacterDisplayDbDto.race` / `.sex`).
+- **One profession present in several chronicles is one token** (`DEATH_KNIGHT`, `SAMURAI`); one profession whose
+  client name stays the same across tiers is one token with several tiers (`WARG`, `ELEMENT_WEAVER`).
+- **Spelling follows the existing tokens**: `SOULBREAKER`, `SOULHOUND` (one word), `EVA_` without the apostrophe,
+  `DOOMCRYER`, `SAYHAS_SEER`. A build that spells a profession differently (Classic / Essence `Warden` for `WARDER`,
+  `Beserker` for `BERSERKER`) maps to the existing token.
+- **The only exception to "token = client name" is `ESSENCE_ASSASSIN`**: the Essence Assassin line shares its client
+  name with the HighFive `ASSASSIN`, the dark-elf second profession, which is a different profession.
+- **The 103 HighFive tokens did not change.** The HighFive Kamael tokens that carry sex (`MALE_SOULBREAKER` /
+  `FEMALE_SOULBREAKER`, `MALE_SOULHOUND` / `FEMALE_SOULHOUND`, `KAMAEL_MALE_SOLDIER` / `KAMAEL_FEMALE_SOLDIER`) stay
+  next to the Classic / Essence `SOULBREAKER` / `SOULHOUND`: they are different client classes with their own names and
+  skill trees, not one profession spelled twice.
 
-### D2 — source-id → enum mapping moves to the host
+### 2.2 `CharacterClassTier`
 
-Because `byId` is gone, the numeric-id → `CharacterClass` translation lives in **the host**
-(the source detail belongs to the host). One shared helper, e.g.
-`CharacterClasses.fromClassId(ClassId)` — a `switch` over the
-host `ClassId` enum returning the matching `CharacterClass` (103 cases; dummy/unknown → null).
-Reused by:
+Depth of a class in the profession tree: `BASE`, `FIRST`, `SECOND`, `THIRD`, `FOURTH`. `FOURTH` is the stage past the
+third profession: Main Awakening, Sigel Death Knight, Shine Maker, the fifth Warg stage. A tier never travels alone:
+it is the `tier` of a `CharacterClassRef` (§2.4).
 
-- `CharacterMapping` (character-sync) — replaces `CharacterClass.byId(code)`
-  (`ClassId.getClassId(code)` → `fromClassId`).
-- Host `ClassTemplateProvider` (this feature) — `fromClassId(cid)`.
+### 2.3 `CharacterRace`
 
-### D3 — class template is token-keyed, no numeric id
+Every playable race of every chronicle: the six HighFive races plus `ERTHEIA`, `SYLPH`, `HIGH_ELF`. A source race
+outside the enum is `null`.
 
-`ClassTemplate` (gd wire) carries canonical `CharacterClass` values only — no source ints. The
-free-text English `name` is removed (it was the misspelled client string).
+### 2.4 `CharacterClassRef`: a node of the profession tree
 
 ```
-ClassTemplate {
-  CharacterClass clazz;          // canonical class identity (always present for a playable class — §7.3)
-  CharacterClass parentClazz;    // parent class it advances from (null for a base class)
-  CharacterRace race;            // canonical
-  CharacterClassType type;       // FIGHTER / MYSTIC
-  CharacterClassTier tier;       // BASE / FIRST / SECOND / THIRD
+CharacterClassRef {
+  CharacterClass     clazz;  // non-null
+  CharacterClassTier tier;   // non-null
 }
 ```
 
-- No `int id` / `parentClassId` (§7.2). Storage is token-keyed: `gd_class_templates` PK
-  `(tenant_id, server_id, clazz)`, `parent_clazz` nullable. `clazz` =
-  `CharacterClass.name()`.
-- gd-sync envelope `pk` is a framework `long`; use `clazz.ordinal()` as the synthetic, diagnostic
-  pk (the consumer keys by the payload token, not by `pk`; reconciliation keys by `sync_id`).
-- `clazz` is also the key for display-name / i18n resolution downstream (D4).
+One value object names a node of the profession tree wherever a record carries a character's class, because the token
+alone does not fix the node once one token spans several tiers. JSON shape: `{"clazz": "WARG", "tier": "SECOND"}`. Both
+parts are required; a record that may lack a class has a nullable `CharacterClassRef`, never a ref with a `null` part.
+Carriers (the field names stay, the type becomes `CharacterClassRef`):
 
-### D5 — class→skills join is token-based; column naming synchronized to `clazz`
+| Record                        | Field(s)                                      | Spec                                                                               |
+| ----------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `CharacterDbDto`              | `classId` (active class), `baseClassId`       | [`029`](029-character-class-state-sync.md)                                         |
+| `CharacterClassDbDto`         | `classId` (roster entry)                      | [`029`](029-character-class-state-sync.md)                                         |
+| `CharacterRuntimeDto`         | `classId`                                     | [`029`](029-character-class-state-sync.md), [`006`](006-runtime-sync.md)           |
+| `ChangeCharacterClassCommand` | `clazz`                                       | [`009-commands/change-character-class.md`](009-commands/change-character-class.md) |
+| `ChangeCharacterClassResult`  | `previousClass`, `clazz`                      | [`009-commands/change-character-class.md`](009-commands/change-character-class.md) |
+| gd `SkillLearn`               | `clazz` (nullable: a tree not keyed by class) | [`030`](030-gamedata-sync/skill-contract.md)                                       |
+| `OlympiadMatchResultEvent`    | `clazz`, `opponentClazz`                      | [`015`](015-olympiad-events.md)                                                    |
+| `HeroGrantedEvent`            | `clazz`                                       | [`015`](015-olympiad-events.md)                                                    |
+| gd `ClassTemplate`            | `clazz` (identity with `race`), `parentClazz` | §4                                                                                 |
 
-The classes page joins a class to its skills, so both gd_* tables must name the token column the
-same. We standardize on **`clazz`** (the value is a canonical machine token; the human name
-lives separately in `gd_class_names.name`, so `clazz` ≠ `name` is the clearer pairing — the
-existing `class_name` is a misnomer for a token).
+No separate tier field exists next to a token (`classTier`, `parentTier` of the first draft of this model): the ref
+replaces them. The platform mirrors the shape in `CharacterClassShortDto` (nx-libs), the character class roster
+(nx-gameservers) and `gd_skill_classes` (nx-gamedata). A field that names a profession rather than a node stays a
+bare `CharacterClass` token: the skill condition parameter `characterClasses` of `CASTER_CLASS` / `TARGET_CLASS`
+([`030`](030-gamedata-sync/skill-contract.md) §3.11) (Decisions).
 
-- `gd_class_templates.clazz` (new) and `gd_skill_template_classes.clazz` (**renamed**
-  from `class_name`) — join `gd_class_templates.clazz = gd_skill_template_classes.clazz`.
-- `SkillClassLearn` (skill wire) carries `CharacterClass clazz` instead of `int classId` +
-  `String className` — same enum-only principle as `ClassTemplate.clazz`. The skill provider fills
-  it via the shared `fromClassId(cid)` (was the misspelled `toUpperSnake(ClassId.name())` →
-  `SORCEROR`; now canonical `SORCERER`).
-- `gd_skill_template_classes`: drop `class_id` (int) + `class_name`; single `clazz` token
-  column; PK `(tenant_id, server_id, skill_template_id, clazz)`. **No numeric class id
-  remains anywhere.**
-- `fromClassId` is shared by **three** host providers: `CharacterMapping` (character-sync),
-  host `ClassTemplateProvider`, host `SkillTemplateProvider`.
+## 3. Host mapping: numeric id → `CharacterClassRef`
 
-**Lighter alternative** (smaller skill-side scope): rename only the DB column
-`gd_skill_template_classes.class_name → clazz` and canonicalize its value, but keep
-`SkillClassLearn.classId`/`className` on the skill wire untouched. Columns then match; the wire
-doesn't change. Recommendation: do the **full** enum migration — it applies the same principle you
-chose for the class template and removes the last numeric class id; the lighter option leaves the
-int `class_id` + `String className` redundancy on the skill stream.
+Numeric class ids are build data: they differ even between builds of one chronicle (Warg is 247–250 on one build and
+255–258 on another). The host (or a protocol adapter of the platform, for a headless producer) maps its
+engine's id to a `CharacterClassRef` in one shared helper used by every provider that emits a class: the character
+mapping (db-sync), the runtime mapping, the class template provider and the skill provider. A playable id with no
+mapping is logged at WARN; the fix is a constant in `CharacterClass`.
 
-### D4 — display names + translations live in gd_* (nx-gamedata) ✅ decided
+## 4. `ClassTemplate` (gd entity `classtemplate`)
 
-The adapter sends no names — only `clazz`. Class translations are stored in **gd_*
-(nx-gamedata)**, keyed by the canonical token.
+```
+ClassTemplate {
+  CharacterClassRef  clazz;        // the node (token + tier), non-null for a playable class
+  CharacterRace      race;         // part of the identity where a branch differs by race, else null
+  CharacterClassType type;         // FIGHTER / MYSTIC
+  CharacterClassRef  parentClazz;  // the parent node, null for a base class
+}
+```
 
-Proposed shape (confirm in review):
+- **Identity is `clazz` (the ref) + race.** Race takes part only where a branch of one profession differs by race;
+  elsewhere it is `null`. Platform storage keys `gd_class_templates` by `(tenant_id, server_id, clazz, tier, race)`.
+- **The parent reference is the parent's `CharacterClassRef`**: a parent token alone is ambiguous when the profession
+  spans several tiers.
+- The gd-sync envelope `pk` follows the identity ([`030`](030-gamedata-sync/spec.md) §1.1); it stays diagnostic,
+  consumers key by the payload.
 
-- A **global** lookup table `gd_class_names(clazz PK, name JSONB)` — `name` is a
-  `LocalizedText` (ru/en/uk). **Not** tenant/server-scoped: canonical class names are universal,
-  so one seeded row per class is enough (no per-server duplication).
-- **Seeded via Liquibase** from the canonical fandom names (EN + RU/UK), keyed by the
-  `CharacterClass` token. Static set (~103) — a seed, not a sync target; the adapter never writes
-  it.
-- `gd_class_templates` stores `clazz` (the token). nx-wiki resolves the display name by
-  joining `gd_class_templates.clazz → gd_class_names.name`, returning `LocalizedText` (same
-  shape as item/skill names; the frontend picks the locale).
+## 5. Display names (platform)
 
-Later, if per-tenant class renaming is ever needed, add a tenant/server-scoped override on top of
-the global seed (same pattern as item/skill localization overrides). Not now.
+The adapter sends no names. nx-gamedata keeps a global seeded table `gd_class_names(clazz PK, name JSONB)` with a
+`LocalizedText` per token (EN seeded from client data, other languages merged later); nx-wiki joins
+`gd_class_templates.clazz → gd_class_names.clazz` and returns `LocalizedText`. The 85 new tokens get their `en` names
+from client data in the delivery of [`044`](044-chronicle-agnostic-contract-delivery.md).
 
-## 5. Affected components
+## Decisions
 
-| Repo                     | Change                                                                                                                                                                                                                                                             |
-|--------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `nx-gs-adapter-api`      | `CharacterClass`: drop `id`/`byId`/`getId`/`BY_ID`. `ClassTemplate`: `clazz: CharacterClass`, drop `name`. Update `CharacterClassTest` (remove id/byId asserts; keep count/uniqueness-of-name).                                                                    |
-| Host integration         | New `CharacterClasses.fromClassId(ClassId)` switch. `CharacterMapping` uses it (replaces `byId`). Host `ClassTemplateProvider` emits `clazz` (drops `getName`-based `name`). CRLF. ⚠️ won't compile until adapter-api released + pinned (version lockstep). |
-| `nx-gamedata`            | `gd_class_templates`: `name` column → `clazz VARCHAR` (token). Domain/mapper/adapter: store `clazz.name()`; drop `name`. (Revise the not-yet-deployed `v2.5.0` migration.)                                                                                         |
-| `nx-wiki`                | Class DTOs: carry `clazz: CharacterClass` + resolved display `name` (from D4 source). Query service resolves the name. Skills/tree unchanged otherwise.                                                                                                            |
-| frontend (`nx-wiki-web`) | Out of scope; api-changelog updated (class identity now an enum + resolved name).                                                                                                                                                                                  |
+- **Token = profession by client name; race, sex and tier separate** (owner, 2026-12-01..02,
+  [#74](https://github.com/l2nx/nx-gs-adapter/issues/74)): later chronicles reuse one client name across tiers and
+  races (reconstructed, unconfirmed). It replaces "canonical Salvation/HighFive class set", which fit one line only.
+- **`ESSENCE_ASSASSIN` is the one name-rule exception**: it collides with the HighFive `ASSASSIN`, a different
+  profession.
+- **Existing tokens stay** (owner, 2026-12-02): the canon was already chosen for them; a build that spells the same
+  profession differently maps onto it.
+- **Numeric ids stay off the wire** (first decision of this spec, 2026-06-13): `CharacterClass` lost `id` / `byId`;
+  the mapping lives in the host because ids are build data.
+- **One value object `CharacterClassRef` for a node of the profession tree** (owner, 2026-12-02, Q21): every record that
+  names a character's class carries the ref (§2.4). Rejected: a tier field next to each token (the first draft:
+  `classTier`, `tier`, `parentTier`) — every carrier repeated the pair, and the records that lacked one
+  (`baseClassId`, `SkillLearn`, the olympiad events, the class-change command) stayed ambiguous.
+- **Ref where the token names a node, bare token where it names a profession** (owner, 2026-12-02): Q21 covers the
+  carriers that name a node of a character's profession tree; a skill condition (`CASTER_CLASS.characterClasses`)
+  names professions, whatever tier the character holds them at, so it stays a list of bare `CharacterClass` tokens.
+  Rejected: refs in conditions (a condition would have to list every tier of a profession).
+- **HighFive Kamael tokens with sex stay apart from `SOULBREAKER` / `SOULHOUND`** (owner, Q8): they are different
+  client classes with different names and skill trees. Rejected: one token with sex as a field (would change the fixed
+  103 tokens and merge two skill trees).
+- **Class template identity is `CharacterClassRef` + race, the parent a `CharacterClassRef`** (owner, 2026-12-02): it was
+  the token alone (`(tenant_id, server_id, clazz)`), which no longer identifies a node once one token spans several
+  tiers.
+- **Class → skills join on the ref**, columns `clazz` + `tier` on both platform tables (`gd_class_templates`,
+  `gd_skill_classes`); no numeric class id anywhere.
+- **Display names on the platform**, global and seeded, not per tenant. Rejected: names on the wire (the client strings
+  of a build are misspelled and per-language).
 
-> Per §7.1, nx-gamedata also adds the global seed table `gd_class_names(clazz PK, name JSONB)`
-> (Liquibase-seeded EN/RU/UK, not sync-written); nx-wiki resolves the localized display name by
-> joining `gd_class_templates.clazz → gd_class_names.name`.
+## Out of scope
 
-## 6. Breaking changes & migration
+- **Numeric class ids on the wire**: removed with `byId`; a consumer that needs the id of a build has no use for it
+  across builds.
+- **Per-tenant class renaming**: an override on top of the global seed, the same pattern as item and skill name
+  overrides, only when asked.
 
-- **`CharacterClass.byId`/`getId` removal** — breaks `CharacterMapping` (migrated in D2) and
-  `CharacterClassTest` (updated). No other functional caller. Olympiad unaffected (raw int).
-- **Wire**: `CharacterClass` constant **names are unchanged**, so the character-sync wire value
-  is unchanged — **not** a wire-breaking rename. The break is purely source-level (`byId` gone).
-- **Skill `class_name` value canonicalization** — Host `SkillTemplateProvider` switches from the
-  host token (`SORCEROR`) to the canonical token (`SORCERER`). On the next skill re-sync,
-  `gd_skill_template_classes.class_name` repopulates with canonical tokens. Any consumer
-  filtering/joining on the old host spelling must switch to the canonical token. (nx-wiki's
-  skill-detail "classes that learn this" just displays it — fine.) No schema change; value only.
-- **Class-template wire reshape** (`int id`/`parentClassId` → `clazz`/`parentClazz`) is
-  internal-only — the classes-page pipeline isn't released yet (canonicalization ships first, §7.4).
-- **Release order (version lockstep)**: publish `nx-gs-adapter-api` (+ `gd-sync-core` if its
-  ClassTemplate ref changes) → bump pins in the host integration → host compiles. Same gate already
-  noted for the classes-page feature.
-- **nx-gamedata migration**: `v2.5.0` not yet deployed → edit in place (token-keyed
-  `gd_class_templates` + new seeded `gd_class_names`), no forward migration needed.
+## Open questions
 
-## 7. Resolved (from review)
-
-1. **Display names → gd_* (nx-gamedata).** Global seeded `gd_class_names(clazz, name JSONB)`,
-   Liquibase-seeded EN/RU/UK; nx-wiki joins for the localized name. (See D4.)
-2. **No numeric id — classes are token-keyed.** Perf is not a constraint: at L2 scale (~103
-   classes; ~10²–10⁴ class-skill rows/server) an equality lookup/join on an indexed short
-   `VARCHAR` token vs `int4` is within noise (index traversal dominates, not the comparator). So
-   we drop the int entirely: `gd_class_templates` is keyed by `clazz`; the class→skills join
-   is token-based (D5). Only the skill provider's `class_name` value is canonicalized (via
-   `fromClassId`); the skill stream's `class_id` column stays untouched (out of scope).
-3. **`clazz` is never null for a playable class.** A non-canonical/custom class is a contract gap
-   fixed by **adding the constant** to `CharacterClass` (+ `fromClassId`), not by emitting null.
-   The host provider logs a WARN when a playable `ClassId` has no mapping (signal to add it).
-4. **Sequencing: canonicalization first**, then the classes-page pipeline release.
-
-## 8. Implementation notes
-
-- D4 implemented as the global seeded `gd_class_names(clazz PK, name JSONB)` table; the
-  Liquibase seed fills canonical **EN** for all 103 classes (`{"en":"…"}`); RU/UK are added later
-  by `UPDATE`/merge (the wiki returns `LocalizedText`, frontend falls back to `en`).
-- Full migration chosen (D5): `SkillClassLearn` → `CharacterClass clazz`,
-  `gd_skill_template_classes` collapsed to `clazz`, no numeric class id anywhere.
-- ⚠️ Touches the **live** skill-detail API ("classes that learn this skill"):
-  `SkillClassLearnDto` `classId`/`className` → `clazz`. Documented for the frontend.
-- Final naming: `ClassTemplate.classType`/`classLevel` → `type`/`tier`; tier is the
-  `CharacterClassTier {BASE, FIRST, SECOND, THIRD}` enum (was `Integer 0..3`). DB token columns are
-  `clazz` / `parent_clazz` (drop the `class_code` form) to match the wire field names.
-- The three class enums (`CharacterClass`, `CharacterClassType`, `CharacterClassTier`) live in
-  subpackage `app.l2nx.gs.adapter.api.domain.character.clazz`; `CharacterRace` stays in
-  `…domain.character`.
+None.

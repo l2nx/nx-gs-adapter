@@ -58,7 +58,8 @@ mapping. Flat `CharacterDbDto.sex` / `race` move into it in the same release (br
 ### Key components
 
 - `kafka/sync/db/character/CharacterDisplayDbDto` — appearance value object, all fields
-  `@Nullable`: `race` (`CharacterRace`), `sex` (`CharacterSex`), `face`, `hairStyle`, `hairColor`
+  `@Nullable`: `race` (`CharacterRace`: `HUMAN`, `ELF`, `DARK_ELF`, `ORC`, `DWARF`, `KAMAEL`,
+  `ERTHEIA`, `SYLPH`, `HIGH_ELF`; a source race outside it is `null`), `sex` (`CharacterSex`), `face`, `hairStyle`, `hairColor`
   (`Integer`, host creation indices), `nameColor`, `titleColor` (`Integer`, RGB `0xRRGGBB`). Builder +
   positional constructor, `equals` / `hashCode`, same shape rules as `CharacterClassDbDto`.
 - `CharacterDbDto.display` — `@Nullable CharacterDisplayDbDto`.
@@ -81,6 +82,10 @@ mapping. Flat `CharacterDbDto.sex` / `race` move into it in the same release (br
   creation); there is no universal enum across protocols. Their meaning is the preview asset key.
 - **RGB, not the host encoding.** L2 hosts store colors as BGR ints; the host mapping converts. The
   wire stays protocol-neutral and directly usable by web consumers.
+- **`CharacterRace` covers every playable race of every chronicle** (owner, 2026-12-02,
+  [l2nx/nx-gs-adapter#76](https://github.com/l2nx/nx-gs-adapter/issues/76)): `ERTHEIA`, `SYLPH` and
+  `HIGH_ELF` joined the six HighFive races. It reverses the first rule, "Ertheia is intentionally
+  absent", which fit only the HighFive line.
 - **Only persistent colors.** What the client renders is `persistent color` overridden by host rules
   that live in host config; mirroring those rules on the platform would be fork knowledge.
 

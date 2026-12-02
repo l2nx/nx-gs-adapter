@@ -45,13 +45,14 @@ from that data on the platform.
   carries the whole session. Nothing is written while a session runs. A stop whose host has nothing to give writes an empty block, so a restore that
   finds the column empty means the stop was not graceful: what ran before it is lost and the block carries `partial = true`, which later restores keep.
 - [done] R10. A close of a session whose character was not placed in this JVM MUST carry the block the last graceful stop
-  stored, and `result = null` when nothing was carried: a stop or a login before the restore, an `APP_TIME_UP` without
+  stored, and `result = null` when nothing was carried: a stop or a login before the restore, an `TIME_UP` without
   placement, a refused placement. The host's answer is dropped there. The reason does not decide it: a
-  restore that placed the character and failed in `startAction` ends with `APP_RESTORE_FAILED` and has a block.
+  restore that placed the character and failed in `startAction` ends with `RESTORE_FAILED` and has a block.
 - [done] R11. The `CharacterPresenceEvent` constructor MUST allow `activity` with `source = CLIENT`, for the native
   offline store ([Native offline store](#native-offline-store)). `activity` stays required with `APP`.
-- [done] R12. `LogoutReason` MUST gain `SOLD_OUT`, the end of a native offline store that sold out. `APP_SOLD_OUT`
-  stays with `APP`.
+- [done] R12. `LogoutReason` MUST carry `SOLD_OUT`, the end of an offline store that sold or bought everything, native
+  or app alike (the former `APP_SOLD_OUT` merged into it,
+  [`044`](044-chronicle-agnostic-contract-delivery.md)).
 
 **Non-goals:**
 
@@ -72,7 +73,7 @@ from that data on the platform.
 - **A restore that placed and failed in `startAction`, with a host that seeds there:** the carried block stands in for the
   host's empty answer.
 - **A failed read or clear of the column:** logged and counted, the session goes on. A failed read means `partial`; a
-  failed clear only risks a stale block. `APP_RESTORE_FAILED` never depends on the column.
+  failed clear only risks a stale block. `RESTORE_FAILED` never depends on the column.
 - **A graceful stop:** the seconds between the take and the exit of the JVM are not in the block.
 - **A stored `result` a later version cannot parse:** one ERROR, the end goes out with `result = null`, on every
   republish alike.
@@ -190,7 +191,7 @@ here. A consumer joins on it and never parses it. `null` when no such event exis
 
 | `source`        | `sourceRefId`                                                                                                  |
 | --------------- | -------------------------------------------------------------------------------------------------------------- |
-| `TRADE`         | `PrivateTradeFinishedEvent.tradeId`                                                                            |
+| `EXCHANGE`      | `PrivateTradeFinishedEvent.tradeId`                                                                            |
 | `PRIVATE_STORE` | `PrivateStorePurchaseEvent.eventId`                                                                            |
 | `MAIL`          | `mailId` of the mail lifecycle event; a host may reuse mail ids, so a join also needs the session's time range |
 | any other       | `null`, unless a build has a matching event to name                                                            |
@@ -216,7 +217,7 @@ A closed enum, constant name on the wire, read leniently with `fromToken`. Sign 
 | `NPC_BUY`          | The character bought from an NPC: goods gained, payment lost                          | `+` `-` | `sourceNpcId`                                                    |
 | `NPC_SELL`         | The character sold to an NPC: goods lost, payment gained                              | `+` `-` | `sourceNpcId`                                                    |
 | `MULTISELL`        | Exchange by an NPC list: product gained, ingredients lost                             | `+` `-` | `sourceNpcId` when known                                         |
-| `TRADE`            | Direct trade with a character                                                         | `+` `-` | `sourceCharacterId`, `sourceRefId`                               |
+| `EXCHANGE`         | Direct exchange with a character (the trade window)                                   | `+` `-` | `sourceCharacterId`, `sourceRefId`                               |
 | `PRIVATE_STORE`    | Deal in a private store, on either side                                               | `+` `-` | `sourceCharacterId`, `sourceRefId`                               |
 | `MAIL`             | Attachment received, sent, returned or paid for                                       | `+` `-` | `sourceCharacterId`, `sourceRefId`                               |
 | `PARTY_DISTRIBUTE` | Loot handed out by the party rule                                                     | `+`     | `sourceCharacterId` when another member's kill or pickup gave it |
@@ -226,6 +227,11 @@ A closed enum, constant name on the wire, read leniently with `fromToken`. Sign 
 | `ADMIN`            | Changed by staff in the game                                                          | `+` `-` |                                                                  |
 | `DONATE`           | Granted by a paid purchase                                                            | `+`     |                                                                  |
 | `PLATFORM`         | Changed by a platform command while the session ran                                   | `+` `-` |                                                                  |
+
+Trade canon: `EXCHANGE` is the direct exchange between two characters, a `trade` is a deal in a private store. In this
+api release the store deal still travels as `PRIVATE_STORE`; it becomes `TRADE` in a later api release, after every game
+server of the tenant restarted on the host that sends `EXCHANGE`, so `TRADE` never carries two meanings on the wire at
+once ([`044`](044-chronicle-agnostic-contract-delivery.md) §4).
 
 ### `ExperienceSource`
 
@@ -256,7 +262,7 @@ the event. Neither `source` is ever `null` on the wire: what no source explains 
   "source": "APP",
   "activity": "OFFLINE_FISHING",
   "resumed": false,
-  "logoutReason": "APP_OVERWEIGHT",
+  "logoutReason": "OVERWEIGHT",
   "sessionId": "01973a10-5e21-7c44-8f02-3b9d4e6a2c55",
   "accountName": "player1",
   "ip": "203.0.113.7",
@@ -295,7 +301,7 @@ the event. Neither `source` is ever `null` on the wire: what no source explains 
           "attributes": { "FIRE": 120 },
           "augmentation": { "option1Id": 14561, "option2Id": 16112 }
         },
-        "source": "TRADE",
+        "source": "EXCHANGE",
         "delta": 1,
         "sourceCharacterId": 268470002,
         "sourceRefId": "01973b1f-6d02-7b8e-a4c1-77e0d2f4a903"
@@ -385,10 +391,10 @@ The client command that leaves a character as an offline trader is two sessions,
 row of `l2nx_offline_sessions`. Source says who started a session, activity what it does, so no new `SessionSource`
 exists.
 
-1. The game session ends: `online = false`, `logoutReason = OFFLINE_PRIVATE_STORE`, with its `result`.
+1. The game session ends: `online = false`, `logoutReason = OFFLINE`, with its `result`.
 2. A new session opens at once, with its own `sessionId`: `online = true`, `source = CLIENT`,
-   `activity = OFFLINE_PRIVATE_STORE`.
-3. That session ends when the trader leaves the world, with `activity = OFFLINE_PRIVATE_STORE` and a `result` carrying
+   `activity = OFFLINE_TRADE`.
+3. That session ends when the trader leaves the world, with `activity = OFFLINE_TRADE` and a `result` carrying
    the sales.
 
 | The trader leaves because                     | `logoutReason` |
@@ -439,6 +445,10 @@ exists.
 - **Closed enums, not `WellKnown*`.** The set is a contract of the platform's storage. The raw token stays available
   in `untracked.process`, so a build-specific operation is not lost, per the rule that the wire carries the canonical
   vocabulary with the raw token alongside.
+- **`TRADE` became `EXCHANGE`; the store deal keeps `PRIVATE_STORE` until the gate** (owner, 2026-12-02,
+  [l2nx/nx-gs-adapter#77](https://github.com/l2nx/nx-gs-adapter/issues/77)): the platform trade canon names a store deal
+  `trade` and the window exchange `exchange`. `ItemSource.TRADE` first meant the window exchange; renaming both in one
+  release would give `TRADE` two meanings while old hosts still send it. Rejected: one release for both renames.
 - **The size is checked in the adapter as well.** A host's folding is one implementation among many; the end of a session
   cannot depend on each of them being right.
 
@@ -447,7 +457,7 @@ exists.
 Ships in the single adapter release of [`042`](042-item-snapshot.md), with `db-migrations` and `core`.
 
 1. **Adapter:** the event field, the enums, the SPI method, changeset `0014`, `SOLD_OUT`, the constructor change.
-2. **Platform and nx-social:** the `close_reason` CHECKs and `SessionCloseReason` learn `SOLD_OUT` and `APP_OVERWEIGHT`,
+2. **Platform and nx-social:** the `close_reason` CHECKs and `SessionCloseReason` learn `SOLD_OUT` and `OVERWEIGHT`,
    the result tables, the reader for both `charId` and `characterId`, the store-row conditions on `activity`. This step
    lands before the host: a new value and the `CLIENT` + `activity` pair must be accepted before they are sent.
 3. **Host:** the recorder, `takeSessionResult`, the native store sessions.

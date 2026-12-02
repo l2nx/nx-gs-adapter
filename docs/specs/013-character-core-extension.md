@@ -2,6 +2,19 @@
 
 > Owner: @n1rmata
 
+## Summary
+
+The character core rides three channels. db-sync carries `CharacterDbDto` (identity, account, noble mark, deletion
+mark, `reputation`, `gearScore`, typed locks, `accessLevel`); runtime-sync carries `CharacterRuntimeDto` with an
+`online` flag whose `false` is a one-shot tombstone; the discrete `CharacterPresenceEvent` is the session event: a
+login is `online = true`, a logout `online = false` with a required `logoutReason`, and every event names its `source`
+(`CLIENT`, `APP`, `HEADLESS`), its `sessionId` and, for a session that runs without a client, its `activity` (R12-R17).
+All three land in one platform `online` column, newest wins (R13).
+
+The failure path: a lost tombstone or an adapter restart leaves a stale `online = true`, which the platform's idle
+sweeper closes (R6); a client that bypasses the packet path sends no presence event, and the tombstones and the CDC
+`online` stand in for it.
+
 ## Problem
 
 The platform's `CharacterDbDto` (CDC) and `CharacterRuntimeDto` (runtime) carried only the basic identity, progression
@@ -57,43 +70,51 @@ online / offline mark, that drags in no build-specific extras (lock flags, block
 - [wip] R14. The logout event `CharacterPresenceEvent` (`online=false`) MUST carry why the session closed in the required
   enum field `logoutReason` (see R15). The metadata key `logout_reason` and its lower_snake tokens (`disconnect`,
   `offline_trade`, `server_stop`) are gone from the api. Client session values: `LOGOUT` (a normal player exit),
-  `DISCONNECT` (a lost connection; a kick is no longer in it and arrives as `KICKED`, a ban as `BANNED`),
-  `OFFLINE_PRIVATE_STORE` (the player left and the character stayed as an offline trader; the game session closes and
-  [planned] a store session opens, R17), `SERVER_STOP` (the host sends it for every player in the world at server
+  `DISCONNECT` (a lost connection; a kick is no longer in it and arrives as `KICKED`, a ban as `BANNED`), `OFFLINE`
+  (the client left and the character stayed in the world in an offline activity; the game session closes and a new
+  session opens with that activity, R17), `SERVER_STOP` (the host sends it for every player in the world at server
   stop). The platform builds the session log and "last login / logout" from this
   (`nx-gameservers/docs/specs/043-sessions/spec.md`); a logout notification goes out only on `DISCONNECT`.
 
-- [wip] R15. `CharacterPresenceEvent` MUST gain the fields below. Additive on the wire, but the API release that adds
-  them also removes the `metadata.logout_reason` constants of `WellKnownPresenceMetadata` (the adapter keeps no
-  `@Deprecated` copy; the platform and nx-social read the old form of not-yet-restarted hosts with their own legacy
-  mapping until every game server of the tenant restarted on the new host). There are no separate session-end or
-  session-resumed events: the presence event is the session event.
-  - `source` (`CLIENT` / `APP`), REQUIRED on every presence event. The host sets `CLIENT` for a client session; there is
-    no "null reads as `CLIENT`" in the adapter contract (only the platform maps the missing field of an old core to
-    `CLIENT`, in its own legacy mapping);
+- [wip] R15. `CharacterPresenceEvent` MUST carry the fields below. There are no separate session-end or session-resumed
+  events: the presence event is the session event.
+  - `source` (`SessionSource`: `CLIENT` / `APP` / `HEADLESS`), REQUIRED on every presence event. `CLIENT`: a session
+    of a game client; `APP`: a character placed in the world by an app command; `HEADLESS`: a session driven by a
+    headless client of the platform, without a game client
+    ([l2nx/nx-gs-adapter#73](https://github.com/l2nx/nx-gs-adapter/issues/73)). The host sets `CLIENT` for a client
+    session; there is no "null reads as `CLIENT`" in the adapter contract (only the platform maps the missing field of
+    an old host to `CLIENT`, in its own legacy mapping);
   - `activity` (`ActivityType`, see [`017`](017-character-runtime-activity.md)): REQUIRED with `source = APP`
-    (`OFFLINE_FISHING` or `OFFLINE_PRIVATE_STORE`, the app private store); with `source = CLIENT` absent on a session
-    played in the client and, [planned] per R17, `OFFLINE_PRIVATE_STORE` on a native offline store session;
+    (`OFFLINE_FISHING` or `OFFLINE_TRADE`, the app private store); with `source = CLIENT` `null` on a session played
+    in the client and, per R17, the offline activity of the native offline session a client opens by leaving the world
+    (`OFFLINE_TRADE` or `OFFLINE_AUTO_HUNT`); with `source = HEADLESS` `null` until the headless producer runs auto
+    hunt ([l2nx/nx-pulse#6](https://github.com/l2nx/nx-pulse/issues/6)), then that activity;
   - `sessionId`: a start and its matching end carry the same id, fresh per session; on `APP` the app session's id;
   - `resumed` flag (`true` only on the `online = true` event of a session restored after a restart, same `sessionId`,
     `APP` only);
   - `logoutReason` (`LogoutReason`, closed enum, constant name on the wire), REQUIRED on every `online = false` event,
-    a plain logout included. Client values: `LOGOUT`, `DISCONNECT` (involuntary connection loss: network drop, client
-    crash, DDoS), `OFFLINE_PRIVATE_STORE`, `SERVER_STOP`, `SOLD_OUT` (a native offline store sold everything,
-    R17). Common to client and app sessions: `BANNED`, `KICKED` (a client session reports a kick or a ban with them, not
-    as `DISCONNECT`). App-only values: `APP_TIME_UP` (also an app store whose paid offline time ran out, host-reported), `APP_STOPPED`, `APP_STOPPED_BEFORE_RESTORE`, `APP_LOGIN`,
-    `APP_OUT_OF_BAIT`, `APP_BAIT_LEVEL_MISMATCH` (the chosen bait left the hand because the character's level left its
-    range), `APP_NO_ROD` (the rod left the hands: its conditions failed or it is gone), `APP_DAILY_LIMIT`,
-    `APP_INVENTORY_FULL` (no free slot for the catch), `APP_OVERWEIGHT` (the catch would overload the character),
-    `APP_SOLD_OUT`, `APP_INTERRUPTED` (the game stopped the placed character's action: moved off its spot, an app store
-    closed by the game, the action failed to restart; not `KICKED`, not `APP_STOPPED`), `APP_RESTORE_FAILED`. A new value
-    lands in order: adapter enum (api release), then the platform enum and its CHECK, then the host; `APP_INTERRUPTED`
-    came in api 0.115.0, `APP_BAIT_LEVEL_MISMATCH` and `APP_NO_ROD` in api 0.125.0.
+    a plain logout included. One flat list of 19 values with no per-source prefix: `source` and `activity` of the
+    event say which session ended.
+    - Ordinary ends: `LOGOUT`, `DISCONNECT` (involuntary connection loss: network drop, client crash, DDoS),
+      `OFFLINE` (R14, R17), `SERVER_STOP`.
+    - Staff: `BANNED`, `KICKED` (a client session reports a kick or a ban with them, not as `DISCONNECT`).
+    - A session placed without a client or kept after it: `STOPPED` (the player's stop command), `TIME_UP` (the plan
+      ran out; also an app store whose paid offline time ran out, host-reported), `CLIENT_LOGIN` (the player logged in
+      with a client, which ends the session before the live character loads), `INTERRUPTED` (the game stopped the
+      placed character's action: moved off its spot, a store closed by the game, the action failed to restart; not
+      `KICKED`, not `STOPPED`), `STOPPED_BEFORE_RESTORE`, `RESTORE_FAILED`.
+    - Activity ends: `SOLD_OUT` (an offline store sold or bought everything, native or app), `DAILY_LIMIT`,
+      `INVENTORY_FULL` (no free slot for the catch), `OVERWEIGHT` (the catch would overload the character),
+      `OUT_OF_BAIT`, `BAIT_LEVEL_MISMATCH` (the chosen bait left the hand because the character's level left its
+      range), `NO_ROD` (the rod left the hands: its conditions failed or it is gone).
+
+    A new value lands in order: adapter enum (api release), then the platform enum and its CHECK, then the host. The
+    old-to-new table of the rename to this list is in [`044`](044-chronicle-agnostic-contract-delivery.md) §3.
 
   An `APP` event describes a character placed in the world by an app command
   ([`038-app-offline-sessions`](038-app-offline-sessions.md)):
   - `sessionId` is the app session's id;
-  - the end of a session is `online = false` with the app-session `logoutReason`;
+  - the end of a session is `online = false` with its `logoutReason`;
   - a session continued after a restart is `online = true` with the same `sessionId` and `resumed = true`;
   - `ip` is the IP of the app request that started the session (`initiator.ip` of the start command) and `hwid` is the
     hwid snapshot the engine used for the one-fishing-per-computer limit (`null` when empty, never `""`); `source = APP`
@@ -101,18 +122,20 @@ online / offline mark, that drags in no build-specific extras (lock flags, block
 
   The platform filters `APP` out of "entered game" / "disconnect" notifications. "Last login / logout", the last game
   IP / HWID (character card, account's last IP, unique counts, the referral HWID check) read only `CLIENT` events
-  [planned] with no `activity`: a native store session is not the player in the game. The session log shows every kind
-  with its mark.
+  [planned] with no `activity`: a session kept in an offline activity is not the player in the game. The session log
+  shows every kind with its mark.
 
 - [done] R16. **Session result.** An `online = false` event MAY carry `result` (`SessionResult`), on `CLIENT` and `APP`
   sessions alike, and never on `online = true`. `null` when the host has none or the character was not placed in this JVM.
   Shapes, enums and the byte budget are in [`043-session-results`](043-session-results.md).
 
-- [wip] R17. **Native offline store.** The client command that leaves a character as an offline trader ends the game
-  session with `OFFLINE_PRIVATE_STORE` and opens a separate session under a new `sessionId`, `source = CLIENT`,
-  `activity = OFFLINE_PRIVATE_STORE`, which ends when the trader leaves the world (`SOLD_OUT`, `KICKED`, `BANNED`,
-  `SERVER_STOP`). The constructor allows `CLIENT` with `OFFLINE_PRIVATE_STORE` and no other `activity`; `activity` stays required with `APP`, and
-  `resumed` stays `APP`-only, so a restore after a restart is a new session. Details in
+- [wip] R17. **Offline activity after the client leaves.** The client command that leaves a character in the world
+  without a client (an offline trader today) ends the game session with `OFFLINE` and opens a separate session under a
+  new `sessionId`, `source = CLIENT`, `activity` = the offline activity (`OFFLINE_TRADE` for a store), which ends when
+  the character leaves the world (`SOLD_OUT`, `KICKED`, `BANNED`, `SERVER_STOP`). `activity` stays required with
+  `APP`, and `resumed` stays `APP`-only, so a restore after a restart is a new session. With `CLIENT` the constructor
+  accepts `null` or one of the native offline activities `OFFLINE_TRADE`, `OFFLINE_AUTO_HUNT` (owner, 2026-12-02;
+  `OFFLINE` covers any offline activity a client can leave the character in). Store details in
   [`043`](043-session-results.md#native-offline-store).
 
 **Should:**
@@ -214,7 +237,7 @@ Wire (offline tombstone):
 ```java
 List.of("char_name", "account_name", "level", "sex", "race",
         "classid", "base_class", "clanid", "pvpkills", "pkkills",
-        "karma", "title", "nobless", "deletetime")
+        "karma", "title", "nobless", "deletetime")   // source columns; the wire carries reputation = -karma
 ```
 
 `mapRow` reads:
@@ -303,6 +326,20 @@ with a `LongOpenHashSet`. Not a bottleneck today.
   know-how of one entity and needs no engine API extension. A reset marker on the wire (a protocol-level signal from the
   adapter to the platform) would be less generic: it would need reset semantics in the engine. The platform's idle
   sweeper closes stale online after an adapter restart more cheaply.
+- **`logoutReason` is one flat list without an `APP_` prefix** (owner, 2026-12-02,
+  [l2nx/nx-gs-adapter#76](https://github.com/l2nx/nx-gs-adapter/issues/76)): the event's `source` and `activity`
+  already say which session ended, so a prefix repeated them and forced a second constant for the same fact
+  (`SOLD_OUT` / `APP_SOLD_OUT`). It replaced the prefixed set of 21 values; the old-to-new table is in
+  [`044`](044-chronicle-agnostic-contract-delivery.md) §3.
+- **`OFFLINE`, not `OFFLINE_PRIVATE_STORE`**: a client may leave a character in any offline activity, not only a store;
+  the new session's `activity` names which.
+- **Presence `activity` per source** (owner, 2026-12-02): `CLIENT` carries `null` or a native offline activity
+  (`OFFLINE_TRADE`, `OFFLINE_AUTO_HUNT`); `HEADLESS` carries `null` until the headless producer runs an activity of its
+  own (auto hunt, [l2nx/nx-pulse#6](https://github.com/l2nx/nx-pulse/issues/6)). A headless session that only stands in
+  the world is an ordinary game session, so it needs no activity. Rejected: a dedicated activity for a headless session
+  (it would describe the producer, which `source` already names).
+- **Signed `reputation` instead of `karma`**: one field covers the HighFive PK penalty and the reputation of later
+  chronicles.
 - **Tombstones are NOT carried forward after the first emit.** If the engine's ack of an OFFLINE tombstone failed, it is
   lost; the platform closes the gap with the idle sweeper (~1 min). A retry buffer in the mapping (recently offlined plus
   a TTL) is planned as a future option (R8, Could).
@@ -351,9 +388,15 @@ block matures it lands as a separate slice.
   (`"7"`) on int builds, the role name verbatim on string-role builds, `null` when the source has none. No parsing, no
   enum (read through JDBC `getString`).
 - Character locks (`lockIp` / `lockHwid` / `lockItem`): synced as `CharacterDbDto.locks: List<CharacterLockDbDto>`
-  (`lockType` in `WellKnownCharacterLockTypes` = IP / HWID / ITEM, `lockValue?`). One entry per **active** lock (the value
-  is present, non-blank, not `"0"`). Filters by lock flags (`lock-ip` / `lock-hwid` / `lock-items`) stay deferred: only
-  the list itself is synced.
+  (`lockType` is the closed enum `CharacterLockType` = `IP` / `HWID` / `ITEM`, `lockValue?`; it replaced the
+  `WellKnownCharacterLockTypes` strings). One entry per **active** lock (the value is present, non-blank, not `"0"`).
+  Filters by lock flags (`lock-ip` / `lock-hwid` / `lock-items`) stay deferred: only the list itself is synced.
+- `reputation` (`CharacterDbDto.reputation`, `@Nullable Integer`, signed) replaced `karma`: negative is the PK penalty,
+  positive is earned reputation. A build that keeps only a karma counter sends `-karma`; `null` when the source has
+  neither. One field fits both lines, where `karma` covered only the negative half (the glossary term is `reputation`;
+  `karma` is the HighFive name of its negative part).
+- `gearScore` (`CharacterDbDto.gearScore`, `@Nullable Integer`): the character's combat rating; Essence Combat Power
+  where the engine computes it, a custom rating on builds that add one, `null` where the build has none.
 
 ### Notes
 

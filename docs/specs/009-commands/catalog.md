@@ -287,18 +287,18 @@ state.
 
 **Inputs**
 
-| Field         | Type      | Required | Notes                                                                                                                                        |
-| ------------- | --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `characterId` | `Long`    | yes      | Target character's primary key                                                                                                               |
-| `lockType`    | `String`  | yes      | `WellKnownCharacterLockTypes` value: `IP`, `HWID`, or `ITEM`                                                                                 |
-| `value`       | `String?` | no       | A non-blank value sets/replaces the lock to that value; `null` or blank clears it (host writes the `"0"` sentinel, matching core convention) |
+| Field         | Type                | Required | Notes                                                                                                                                        |
+| ------------- | ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `characterId` | `Long`              | yes      | Target character's primary key                                                                                                               |
+| `lockType`    | `CharacterLockType` | yes      | `IP`, `HWID` or `ITEM`                                                                                                                       |
+| `value`       | `String?`           | no       | A non-blank value sets/replaces the lock to that value; `null` or blank clears it (host writes the `"0"` sentinel, matching core convention) |
 
 **Result** (`UpsertCharacterLockResult`)
 
-| Field         | Type                 | Notes                                                                                                                                                                                                                                     |
-| ------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `characterId` | `Long`               | Echo of the target character                                                                                                                                                                                                              |
-| `lock`        | `CharacterLockState` | Post-upsert state of the affected lock: `lockType` (`String`), `active` (`boolean` — in effect after the upsert), `value` (`String?` — bound datum: plaintext IP for `IP`, HWID hash for `HWID`/`ITEM`; `null` when cleared or valueless) |
+| Field         | Type                 | Notes                                                                                                                                                                                                                                                |
+| ------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `characterId` | `Long`               | Echo of the target character                                                                                                                                                                                                                         |
+| `lock`        | `CharacterLockState` | Post-upsert state of the affected lock: `lockType` (`CharacterLockType`), `active` (`boolean` — in effect after the upsert), `value` (`String?` — bound datum: plaintext IP for `IP`, HWID hash for `HWID`/`ITEM`; `null` when cleared or valueless) |
 
 **Errors**
 
@@ -394,7 +394,7 @@ refusal. Idempotent by `idempotencyKey` (command receipts, [`040`](../040-comman
 
 | Field              | Type      | Required | Notes                                                                                                                                                                |
 | ------------------ | --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `characterId`      | `int`     | yes      | Character to revive                                                                                                                                                  |
+| `characterId`      | `long`    | yes      | Character to revive                                                                                                                                                  |
 | `restartPoint`     | `String`  | yes      | `RestartPoint` token (open vocabulary, today `TOWN`); an unknown token is refused with `RESTART_POINT_UNSUPPORTED`                                                   |
 | `disconnectClient` | `boolean` | no       | Character in the world only: `true` closes the client and revives it out of the game, `false` revives it in the world; ignored out of the game; absent reads `false` |
 | `ownerVerified`    | `boolean` | no       | See Cross-cutting › Owner verification; absent reads as `false`                                                                                                      |
@@ -427,21 +427,21 @@ player is `initiator.userId`.
 
 **Inputs**
 
-| Field            | Type             | Required | Notes                                                                                                      |
-| ---------------- | ---------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| `characterId`    | `int`            | yes      | Character whose active class changes                                                                       |
-| `clazz`          | `CharacterClass` | yes      | Target class token, as in the class roster (no numeric id); the host resolves its id and the engine's slot |
-| `ownerVerified`  | `boolean`        | no       | See Cross-cutting › Owner verification; absent reads as `false`                                            |
-| `deadline`       | `Instant`        | yes      | Moment after which the host MUST refuse with `COMMAND_EXPIRED`; checked before anything is read or changed |
-| `idempotencyKey` | `UUID`           | yes      | Business identity of the change, stable across retries; a retry after success answers the recorded result  |
+| Field            | Type                | Required | Notes                                                                                                             |
+| ---------------- | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `characterId`    | `long`              | yes      | Character whose active class changes                                                                              |
+| `clazz`          | `CharacterClassRef` | yes      | Target class, token + tier as in the class roster (no numeric id); the host resolves its id and the engine's slot |
+| `ownerVerified`  | `boolean`           | no       | See Cross-cutting › Owner verification; absent reads as `false`                                                   |
+| `deadline`       | `Instant`           | yes      | Moment after which the host MUST refuse with `COMMAND_EXPIRED`; checked before anything is read or changed        |
+| `idempotencyKey` | `UUID`              | yes      | Business identity of the change, stable across retries; a retry after success answers the recorded result         |
 
 **Result** (`ChangeCharacterClassResult`)
 
-| Field             | Type             | Notes                          |
-| ----------------- | ---------------- | ------------------------------ |
-| `previousClass`   | `CharacterClass` | Active class before the change |
-| `clazz`           | `CharacterClass` | Active class now               |
-| `level`           | `int`            | Level of the new active class  |
+| Field           | Type                | Notes                          |
+| --------------- | ------------------- | ------------------------------ |
+| `previousClass` | `CharacterClassRef` | Active class before the change |
+| `clazz`         | `CharacterClassRef` | Active class now               |
+| `level`         | `int`               | Level of the new active class  |
 
 **Errors.** A missing character is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
 (`ClassChangeRefusal.REASON`) from the closed enum `ClassChangeRefusalReason`: `FEATURE_DISABLED`, `CHARACTER_ONLINE`,
@@ -813,7 +813,7 @@ bait. The host decides every rule; the reply carries a reason code from the shar
 | `effectiveDurationMs` | `long`   | The duration the host will actually run, possibly shorter than requested |
 
 **Errors.** A refusal carries `extensions.reason` from the shared enum: `RECENTLY_LOGGED_OUT` and `COOLDOWN` (with
-`retryAt`), `CHARACTER_ONLINE`, `DEAD`, `KARMA`, `CHARACTER_JAILED`, `CHARACTER_BANNED`, `UNSAFE_LOGOUT_LOCATION`, `IN_PRIVATE_STORE`,
+`retryAt`), `CHARACTER_ONLINE`, `DEAD`, `NEGATIVE_REPUTATION`, `CHARACTER_JAILED`, `CHARACTER_BANNED`, `UNSAFE_LOGOUT_LOCATION`, `IN_TRADE`,
 `NO_ROD`, `NO_BAIT`, `INVALID_ROD`, `INVALID_BAIT`, `INVALID_DURATION`, `FEATURE_DISABLED`, `DAILY_LIMIT` (with `retryAt` = the
 moment the daily allowance resets, when the host knows it), `RESTART_SOON`,
 `NO_FREE_SPOT`, `ALREADY_ACTIVE` (with `scope` `CHARACTER` / `MASTER_ACCOUNT` / `ACCOUNT` / `HWID`, `IP`, and an optional
@@ -869,7 +869,7 @@ initiator (`VALIDATION_FAILED`), a host timeout (`UNAVAILABLE`). A core without 
 
 ### `StopOfflineFishingCommand`
 
-**Purpose.** End the character's running offline fishing session (end reason `APP_STOPPED`). Stopping a character with no
+**Purpose.** End the character's running offline fishing session (end reason `STOPPED`). Stopping a character with no
 running session is an idempotent edge flow, see [`offline-fishing.md`](./offline-fishing.md).
 
 **Inputs.** `characterId`, `ownerVerified`, `deadline`, `idempotencyKey` (same meaning as on start; the session is
@@ -903,7 +903,7 @@ window would not list is not listable here either).
 **Offline-only start.** The command opens a store only for a character that is NOT in the game. A character online with
 a client is refused with `CHARACTER_ONLINE`; a character that left the game less than N minutes ago (N from the host's
 app settings file, default 2) is refused with `RECENTLY_LOGGED_OUT` plus `retryAt`, the same rule as for offline
-fishing. There is no online start. Every store started by this command is an app `OFFLINE_PRIVATE_STORE` session
+fishing. There is no online start. Every store started by this command is an app `OFFLINE_TRADE` session
 (see [`038`](../038-app-offline-sessions.md)), so the seller fee always lives in the session's `type_state`.
 
 **Start cooldown.** A start of a character whose previous app private-store session (sell, package sell or buy, open or
@@ -911,7 +911,7 @@ closed) really started less than N minutes ago is refused with `COOLDOWN` (`INVA
 plus N), against dumping prices by restarting the store. N is `app.session.private-store.start-cooldown-minutes` of the host's
 app settings file (default 5, `0` turns the rule off). The scope is the character: another character of the same master
 account is not held back, and a store opened in the game does not count. The host reads the previous start through
-`NxAppSessions.findLastStartedByCharacter(characterId, OFFLINE_PRIVATE_STORE)` ([`038`](../038-app-offline-sessions.md) R21, R23);
+`NxAppSessions.findLastStartedByCharacter(characterId, OFFLINE_TRADE)` ([`038`](../038-app-offline-sessions.md) R21, R23);
 a failed read refuses the start as temporarily unavailable, never as "no previous session". Every start command applies
 it (sell, package sell, buy); `StopPrivateStoreCommand` never waits for it.
 
@@ -935,7 +935,7 @@ The start commands also carry `idempotencyKey` (`UUID`, business identity of the
 
 | Field           | Type      | Notes                                                                                                                                                  |
 | --------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sessionId`     | `UUID`    | The app `OFFLINE_PRIVATE_STORE` session the store runs in; the platform writes it to its audit                                                         |
+| `sessionId`     | `UUID`    | The app `OFFLINE_TRADE` session the store runs in; the platform writes it to its audit                                                                 |
 | `storeType`     | `String`  | Open-string store-type token the host opened (e.g. `"SELL"` / `"PACKAGE_SELL"` / `"BUY"`); host-defined vocabulary, not a closed adapter enum          |
 | `acceptedCount` | `int`     | Number of requested lines the host actually listed                                                                                                     |
 | `offline`       | `boolean` | Always `true` for a successful start: the store is opened offline (it occupies an offline seat); there is no online start. Kept for wire compatibility |
@@ -1019,7 +1019,7 @@ proceeds would go negative), is rejected with `VALIDATION_FAILED`, never clamped
 **Purpose.** Open a buy store ("wanted" list) on behalf of a character: the owner states which item templates it buys, how
 many and at what price per unit; any seller, in the game or later from the app, fills the lines. Same rail as the sell
 starts: executed by the host's private-store subsystem on the character's game thread, offline-only start (see
-**Offline-only start** under `StartPrivateStoreSellCommand`), every store is an app `OFFLINE_PRIVATE_STORE` session
+**Offline-only start** under `StartPrivateStoreSellCommand`), every store is an app `OFFLINE_TRADE` session
 ([`038`](../038-app-offline-sessions.md)). **Strict all-or-nothing start**: if ANY line cannot be listed the host rejects the
 whole command with `LINES_REJECTED`, nothing is charged. The host judges each line with the same item rules as its native
 buy-store listing path.
@@ -1102,10 +1102,10 @@ the enum `DroppedLineReason` (lenient `fromToken`; the problem extension name is
 subsystem on the character's game thread. No separate stop exists for a buy store: the same command closes a buy store
 started by `StartPrivateStoreBuyCommand` (`previousStoreType = "BUY"`).
 
-The command closes ANY private store of the player's own character: an app `OFFLINE_PRIVATE_STORE` session, a native `.offline`
+The command closes ANY private store of the player's own character: an app `OFFLINE_TRADE` session, a native `.offline`
 store or the store of a player in the game. Only the start is offline-only and only the start waits for the start cooldown: a stop
 is never refused with `COOLDOWN`. For an app session the stop closes the session (reason
-`APP_STOPPED`) and applies the return rule (origin only if the session lasted less than the return threshold `app.session.return-threshold-minutes` of the app settings file, the same as for fishing; otherwise the character stays at the store spot); for a store not started from the app it just closes the store.
+`STOPPED`) and applies the return rule (origin only if the session lasted less than the return threshold `app.session.return-threshold-minutes` of the app settings file, the same as for fishing; otherwise the character stays at the store spot); for a store not started from the app it just closes the store.
 
 **Inputs**
 

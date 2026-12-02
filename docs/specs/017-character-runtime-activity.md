@@ -1,6 +1,19 @@
-# Character runtime activity (AI status + activity usage)
+# Character runtime activity (intention + activity usage)
 
 > Owner: @n1rmata
+
+## Summary
+
+Two orthogonal signals tell the platform what a character is doing. `CharacterRuntimeDto.intention` is what the
+character's AI is doing at this tick (the closed `Intention` enum: idle, sitting, attacking, casting, moving, ...),
+ticked by runtime-sync (R1, R2). The `characteractivityusage` entity is the sustained activities (fishing, trade, auto
+hunt, auto macro and their offline forms) with their consumption, one row per `(characterId, type, key)`, typed by the
+closed `ActivityType`, on runtime-sync for what runs now and on db-sync for the spend of a character not in the world
+(R11-R17). The same `ActivityType` types the presence `activity` of a session
+([`013`](013-character-core-extension.md)).
+
+The failure path: a host that does not report an intention sends `null`; an activity type the platform does not know is
+skipped with a WARN, never the partition; a tombstone clears only `activeSince`.
 
 ## Problem
 
@@ -8,15 +21,15 @@ The platform wants to show _"what is this character doing right now"_ on a live 
 app can send a character fishing without a client ([`038`](038-app-offline-sessions.md)), also _"how much of each
 activity has this character used and how much is left"_. Two distinct, **orthogonal** signals are wanted:
 
-- **AI status** - the engine-native control intention the core puts a player character in (idle / moving / attack / cast /
-  pick-up / interact / ...). Present in some form on essentially every L2 core.
-- **Activity usage** - sustained activities and their consumption (fishing and its penalty clock, private store,
-  auto-farm, ...) in one entity: what runs now, how much was used, how much is left, when it resets. Some servers do not
+- **Intention** - what the character's AI is doing now (idle / sitting / moving / attacking / casting / picking up /
+  interacting / ...). Present in some form on essentially every L2 core.
+- **Activity usage** - sustained activities and their consumption (fishing and its penalty clock, trade,
+  auto hunt, ...) in one entity: what runs now, how much was used, how much is left, when it resets. Some servers do not
   ship fishing at all.
 
 The design must stay **build-agnostic**: the activity vocabulary is a closed enum of generic L2 concepts
-(`ActivityType`), each host maps its engine onto it and omits what its build lacks; AI status stays an open string and
-tolerates cores whose intention set differs.
+(`ActivityType`), each host maps its engine onto it and omits what its build lacks; the intention is a closed enum
+too, of the states every L2 engine has.
 
 Audience: platform-side dashboard and command-flow consumers; host-side authors hooking the runtime character mapping.
 
@@ -33,25 +46,26 @@ Audience: platform-side dashboard and command-flow consumers; host-side authors 
 
 **Must:**
 
-- [done] R1. `CharacterRuntimeDto` MUST carry `@Nullable String aiStatus` - the engine AI control intention as an **open
-  string**. Additive + nullable; hosts that do not report it leave it `null`. Open string (not an enum) so a core with a
-  divergent intention set is not a breaking contract change.
-- [done] R2. `nx-gs-adapter-api` MUST ship `WellKnownAiStatuses` documenting the canonical lower_snake_case values - `idle` /
-  `active` / `rest` / `attack` / `cast` / `moving` / `follow` / `pick_up` / `interact` (the L2 `CtrlIntention` set, name
-  lower-cased). Hosts MAY emit additional values; consumers treat unknowns as opaque.
+- [wip] R1. `CharacterRuntimeDto` MUST carry `@Nullable Intention intention` - what the character's AI is doing at
+  this tick. Nullable: a host that does not report it, and a headless producer, sends `null`. It replaced the open
+  string `aiStatus` and its `WellKnownAiStatuses` constants in one api release
+  ([`044`](044-chronicle-agnostic-contract-delivery.md) §3 has the old-to-new table).
+- [wip] R2. `Intention` (api, closed, constant name on the wire): `IDLE`, `ACTIVE` (passive ready state, reacting to
+  events), `SIT`, `ATTACK`, `CAST`, `MOVE_TO`, `FOLLOW`, `PICK_UP`, `INTERACT`. The set is the engine AI intention of
+  both lines (L2J `CtrlIntention`, the Mobius `Intention`); the engine's `REST` (sit until attacked) is the game term
+  `SIT`.
 - [done] R3. Current activities were first a **list**: a character can be in several sustained activities at once
-  (autofarming while fishing), independent of `aiStatus` (any combination legal, no precedence on the wire). That list
+  (auto hunting while fishing), independent of the intention (any combination legal, no precedence on the wire). That list
   (`CharacterRuntimeDto.activities`, the string-typed `Activity` model class with its open `Map<String,String>`
   metadata, `WellKnownActivities`) is replaced by R11 and removed in the same api release (R12).
 - [done] R4. The raw-seconds keys (`elapsed_seconds`, `seconds_remaining`, `seconds_to_next_tier`) were removed in
   `api/v0.93.1`; metadata durations are ISO-8601.
-- [done] R5. The runtime mapping of the host MUST populate `aiStatus` and the current activities (from the switch on, the usage rows of R11) from live state, and the
+- [done] R5. The runtime mapping of the host MUST populate `intention` and the current activities (from the switch on, the usage rows of R11) from live state, and the
   FNV-1a hash of the DTO MUST mix both so a change triggers a diff/publish. A fishing character republishes every
   runtime tick because its elapsed time advances; accepted for the character population in scope. Offline tombstones carry
   neither.
-- [done] R6. `nx-gameservers` MUST persist both on `gs_characters` (`ai_status VARCHAR(32)`, activities as opaque `JSONB`),
-  written by the runtime-sync upsert (not timestamp-gated, newest tick wins); the read API forwards the JSON raw. The
-  platform never models per-activity keys.
+- [done] R6. `nx-gameservers` MUST persist the intention on `gs_characters`, written by the runtime-sync upsert (not
+  timestamp-gated, newest tick wins); activity usage is stored per R14. The platform never models per-activity keys.
 - [todo] R11. A new entity **`characteractivityusage`** MUST ship on the runtime channel and on db-sync. One row per
   `(characterId, type, key)`:
 
@@ -71,10 +85,23 @@ Audience: platform-side dashboard and command-flow consumers; host-side authors 
   | `steps`         | `List<{after, multiplier}>` | Tiers: after `after` of use the effect (e.g. catch chance) is scaled by `multiplier`; empty = no tiers |
   | `updatedAt`     | `Instant`                   | When the host last updated the row                                                                     |
 
-  `ActivityType` (api, closed): `FISHING`, `READING`, `AUTOFARMING`, `AUTOMACRO`, `PRIVATE_STORE`, `OFFLINE_PRIVATE_STORE`,
-  `OFFLINE_FISHING`. Hosts cannot invent tokens; a new activity is an api release first, then the platform enum and
-  CHECK, then the host. The same enum types the presence `activity` field ([`013`](013-character-core-extension.md)).
-  An app private store and a `.offline` store both use `OFFLINE_PRIVATE_STORE`; the presence `source` tells them apart.
+  `ActivityType` (api, closed):
+
+  | Value               | Meaning                                                                                                    |
+  | ------------------- | ---------------------------------------------------------------------------------------------------------- |
+  | `FISHING`           | Fishing by a character with a client attached                                                              |
+  | `OFFLINE_FISHING`   | Fishing without a client (an app session)                                                                  |
+  | `TRADE`             | A private store of a character with a client attached                                                      |
+  | `OFFLINE_TRADE`     | A private store without a client: left by a client, or opened as an app session                            |
+  | `AUTO_HUNT`         | The character picks targets and attacks by itself: the official Auto Play or a build's server-side autofarm |
+  | `OFFLINE_AUTO_HUNT` | Auto hunt without a client                                                                                 |
+  | `AUTO_MACRO`        | A macro run in a cycle without target picking; macros inside the official Auto Play are `AUTO_HUNT`        |
+
+  Hosts cannot invent tokens; a new activity is an api release first, then the platform enum and CHECK, then the host.
+  The same enum types the presence `activity` field ([`013`](013-character-core-extension.md)). An app private store
+  and a store a client left both use `OFFLINE_TRADE`; the presence `source` tells them apart. The names follow the
+  trade canon (`trade` = a private store deal, `exchange` = the trade window) and the glossary term
+  `offline-auto-hunt`; the old-to-new table is in [`044`](044-chronicle-agnostic-contract-delivery.md) §3.
 
   Fishing rows: the `FISHING` row carries `used` / `limit` / `steps` / `resetSchedule` shared by game and offline
   fishing, and `activeSince` while any fishing runs. The `OFFLINE_FISHING` row carries `activeSince` of an app fishing
@@ -106,7 +133,7 @@ Audience: platform-side dashboard and command-flow consumers; host-side authors 
   merge two sources by freshness: the runtime channel says what is running now (`activeSince`); a runtime tombstone
   clears only `activeSince`; db-sync supplies the spend of a character that is not in the world.
 - [todo] R15. `ActivityType` MUST contain `OFFLINE_FISHING` (activity of an app-session fisher,
-  [`038-app-offline-sessions`](038-app-offline-sessions.md)) next to `OFFLINE_PRIVATE_STORE`. `OFFLINE_PRIVATE_STORE` is also the
+  [`038-app-offline-sessions`](038-app-offline-sessions.md)) next to `OFFLINE_TRADE`. `OFFLINE_TRADE` is also the
   activity of an app private store: the presence `source` tells it apart from a `.offline` store, and the platform's
   offline-store place check works unchanged.
 - [done] R17. Metadata keys are a vocabulary in the api: enum `ActivityMetadataKey` (`Vocabularies.Keyed`, lower
@@ -122,7 +149,7 @@ Audience: platform-side dashboard and command-flow consumers; host-side authors 
   | `fishingShotItemId` | `OFFLINE_FISHING`                                                                     | inventory instance id of the session's fishing-shot stack; absent without shots              |
   | `spotPool`          | `OFFLINE_FISHING`                                                                     | pool of the spot the character stands on                                                     |
   | `spotId`            | `OFFLINE_FISHING`                                                                     | the spot inside the pool                                                                     |
-  | `lots`              | `PRIVATE_STORE`, `OFFLINE_PRIVATE_STORE` with subtype `SELL` / `PACKAGE_SELL` / `BUY` | lines listed in the current store (a `BUY` store: lines of its buy list); absent for `CRAFT` |
+  | `lots`              | `TRADE`, `OFFLINE_TRADE` with subtype `SELL` / `PACKAGE_SELL` / `BUY`                 | lines listed in the current store (a `BUY` store: lines of its buy list); absent for `CRAFT` |
 
   Ids are decimal strings, as every value of the `Map<String,String>`. A host rounds `elapsed` / `remaining` in its row
   hash to whole minutes, so the row is republished about once a minute, not every tick. The platform derives the
@@ -131,7 +158,7 @@ Audience: platform-side dashboard and command-flow consumers; host-side authors 
 
 **Should:**
 
-- [done] R7. `GET /v1/gameservers/characters` exposes `aiStatus` and the activities (raw JSON passthrough); display only.
+- [done] R7. `GET /v1/gameservers/characters` exposes the intention and the activities; display only.
 - [done] R8. The platform chat bot shows fishing info in the character view only while the character is fishing.
 
 **Could:**
@@ -145,19 +172,21 @@ Audience: platform-side dashboard and command-flow consumers; host-side authors 
 **Non-goals:**
 
 - **An open activity vocabulary.** The activity type is a closed enum of generic L2 concepts; hosts map onto it and
-  never invent tokens. (`aiStatus` stays an open string with `WellKnownAiStatuses`.)
-- **A `FISHING` (or any activity) value on `aiStatus`** - fishing is not an engine intention; the fields are independent.
-- **Coupling / precedence between `aiStatus` and the activities** on the wire or in the DB.
+  never invent tokens.
+- **A `FISHING` (or any activity) value on `intention`** - fishing is not an engine intention; the fields are
+  independent.
+- **Coupling / precedence between `intention` and the activities** on the wire or in the DB.
+- **`READING`**: removed from `ActivityType`; it had no producer and no documented meaning.
 - **Filtering / sorting the character list by activity**, and **history / analytics of activity over time** (live-state
   overlay only).
 
 ### Edge cases
 
 - **Core without fishing** - no `FISHING` row until that core's mapping emits it; no contract change.
-- **Unknown `aiStatus` at the consumer** - stored/displayed raw, no behavior gated on it. An unknown activity `type`
-  arriving at the platform is a WARN plus a metric and the row is skipped, never the partition.
-- **`getAI()` null mid-transition** - `aiStatus = null`, the row is still emitted.
-- **Activity churn** - `aiStatus` flips with combat and movement; a running fishing row republishes every tick. Accepted.
+- **Unknown activity `type`** arriving at the platform is a WARN plus a metric and the row is skipped, never the
+  partition.
+- **No AI mid-transition** - `intention = null`, the row is still emitted.
+- **Activity churn** - `intention` flips with combat and movement; a running fishing row republishes every tick. Accepted.
   A churn-free `startedAt`-only model does not fit the fishing penalty clock, which is a paused accumulator of active
   time, not wall-clock since start (hence `used` plus `activeSince`).
 - **Runtime arrives before db-sync** - skeleton row; db columns stay `null` until db-sync catches up.
@@ -166,7 +195,9 @@ Audience: platform-side dashboard and command-flow consumers; host-side authors 
 
 ## Open questions
 
-- [resolved: `aiStatus` is an open string with `WellKnown*` constants, not an enum.]
+- [resolved, reversed 2026-12-02: `aiStatus` was an open string with `WellKnown*` constants; it became the closed
+  `Intention` enum (owner, 2026-12-02), the intention set of both lines (L2J `CtrlIntention`, the Mobius `Intention`)
+  ([l2nx/nx-gs-adapter#76](https://github.com/l2nx/nx-gs-adapter/issues/76)).]
 - [resolved: the activities are a list of `{type, metadata}`; current state rides the runtime channel, not CDC and not a
   discrete event.]
 - [resolved: activities were stored opaque as JSON; superseded by `characteractivityusage` rows with a closed `type`.]
@@ -176,6 +207,15 @@ Audience: platform-side dashboard and command-flow consumers; host-side authors 
 - [resolved: one DTO, `CharacterActivityUsagesDto` in `kafka.sync.runtime.character.activity.usage` (entity name `characteractivityusage`), one row per character with the COMPLETE set of its usage rows; it rides the existing character topics of the db and runtime channels, routed by entity name.]
 - [resolved: `steps[].after` is measured in the row's `unit`.]
 - [resolved: `remaining` is `limit - used`, floored at zero, when `limit` is set; `null` when `limit` is `null`.]
+
+## Decisions
+
+- **`AUTO_HUNT` covers the official Auto Play and a build's server autofarm** (owner, 2026-12-02): both pick targets
+  and attack by themselves, so the platform sees one activity; a cycle macro without target picking is `AUTO_MACRO`.
+- **Offline forms are their own values** (`OFFLINE_FISHING`, `OFFLINE_TRADE`, `OFFLINE_AUTO_HUNT`): a session that
+  runs without a client is a different thing for the player and for the platform's counters (reconstructed,
+  unconfirmed).
+- **`READING` removed**: no producer, no documented meaning.
 
 ## Versioning
 

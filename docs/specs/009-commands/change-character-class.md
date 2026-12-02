@@ -57,27 +57,27 @@ different, host-specific action this command does not cover.
 - [done] R2. `ChangeCharacterClassCommand` payload. The protection, dedup and idempotency fields are the canonical
   ones of every command that changes the game world ([`offline-fishing.md`](offline-fishing.md) R2):
 
-  | Field            | Type             | Required | Notes                                                                                                                      |
-  | ---------------- | ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-  | `characterId`    | `int`            | yes      | Character whose active class changes                                                                                       |
-  | `clazz`          | `CharacterClass` | yes      | Target class token, a class the character owns (its base class or a subclass); no numeric id (R3)                          |
-  | `ownerVerified`  | `boolean`        | no       | See R28 in [`spec.md`](spec.md); absent reads as `false`                                                                   |
-  | `deadline`       | `Instant`        | yes      | Checked first; past it the host replies `COMMAND_EXPIRED` before touching anything                                         |
-  | `idempotencyKey` | `UUID`           | yes      | Business identity of the change, stable across retries                                                                     |
+  | Field            | Type                | Required | Notes                                                                                                     |
+  | ---------------- | ------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
+  | `characterId`    | `long`              | yes      | Character whose active class changes                                                                      |
+  | `clazz`          | `CharacterClassRef` | yes      | Target class, token + tier, a class the character owns (its base class or a subclass); no numeric id (R3) |
+  | `ownerVerified`  | `boolean`           | no       | See R28 in [`spec.md`](spec.md); absent reads as `false`                                                  |
+  | `deadline`       | `Instant`           | yes      | Checked first; past it the host replies `COMMAND_EXPIRED` before touching anything                        |
+  | `idempotencyKey` | `UUID`              | yes      | Business identity of the change, stable across retries                                                    |
 
   Like every command it carries the required `initiator` (`CommandInitiator`, [`spec.md`](spec.md) R30); the player's
   master account is `initiator.userId`, so the command has no `masterAccountId` field. The constructor rejects a non-positive
   `characterId` and a `null` `clazz`, `deadline` or `idempotencyKey`; Gson bypasses the constructor (and reads an
   unknown class token as `null`), so the host re-validates (`VALIDATION_FAILED`).
 
-- [done] R3. The target is a class, never a numeric id or a slot. `clazz` is the canonical `CharacterClass`
-  ([`022`](../022-class-canonicalization.md)), identity by token only, serialized by name: the same token the
-  character's class roster carries ([`029`](../029-character-class-state-sync.md)), so the platform sends what its
-  roster shows. The field is `clazz` because `class` is a Java keyword, as in the olympiad events. The host maps the
-  token to its engine's numeric class id and from there to the slot that holds it (an index of the subclass table, a
+- [todo] R3. The target is a class, never a numeric id or a slot. `clazz` is a `CharacterClassRef` (token + tier,
+  [`022`](../022-class-canonicalization.md) §2.4): the same ref the character's class roster carries
+  ([`029`](../029-character-class-state-sync.md)), so the platform sends what its roster shows; the tier is part of
+  the identity because one profession token can span several tiers. The field is `clazz` because `class` is a Java
+  keyword, as in the olympiad events. The host maps the ref to its engine's numeric class id and from there to the slot that holds it (an index of the subclass table, a
   dual-class slot); neither the numeric id nor the slot is on the wire.
-- [done] R4. `ChangeCharacterClassResult`: `previousClass` (`CharacterClass`, the active class before the change),
-  `clazz` (`CharacterClass`, the active class now) and `level` (`int`, the level of the new active class).
+- [todo] R4. `ChangeCharacterClassResult`: `previousClass` (`CharacterClassRef`, the active class before the change),
+  `clazz` (`CharacterClassRef`, the active class now) and `level` (`int`, the level of the new active class).
 - [done] R5. Idempotency. The host records the outcome under `idempotencyKey` in the command receipts store
   ([`040`](../040-command-receipts.md)); a retry with the same key answers the recorded result and changes nothing
   again. Without that a retry after success would see the target class active and answer `ALREADY_ACTIVE`.
@@ -87,9 +87,9 @@ different, host-specific action this command does not cover.
 - [done] R7. App settings key (catalog in [`038`](../038-app-offline-sessions.md#app-settings-file), public table in
   `docs/public/{en,ru}/configuration.md`):
 
-  | Key                                  | Type    | Default | Meaning                                                           |
-  | ------------------------------------ | ------- | ------- | ----------------------------------------------------------------- |
-  | `app.character.class-change.enabled` | boolean | `false` | Class change from the app on this server; off: `FEATURE_DISABLED` |
+| Key                                  | Type    | Default | Meaning                                                           |
+| ------------------------------------ | ------- | ------- | ----------------------------------------------------------------- |
+| `app.character.class-change.enabled` | boolean | `false` | Class change from the app on this server; off: `FEATURE_DISABLED` |
 
   The snapshot carries it as `character.classChange.enabled`; the group `character.classChange` is `null` from a host
   whose adapter predates it, which the platform reads as "no class change on this server". Off by default like every
@@ -167,9 +167,9 @@ host, `CharacterSettings.classChange` (`ClassChangeSettings`, nullable) on the w
 - HighFive: a character owns its base class and up to three subclasses; the active class is one of them, the engine
   keeps a slot index per subclass. The command names the class; the host maps it to the slot.
 - Essence: the class model adds a dual class next to subclasses; a dual class is one more owned class of the roster
-  (another `CharacterClassKind` in [`029`](../029-character-class-state-sync.md)), addressed by its token the same
-  way. `CharacterClass` lists the High Five class set today; an Essence class it lacks is a contract gap, closed by an
-  api release that adds the constant, as for every vocabulary value.
+  (another `CharacterClassKind` in [`029`](../029-character-class-state-sync.md)), addressed by its
+  `CharacterClassRef` the same way. `CharacterClass` covers every chronicle ([`022`](../022-class-canonicalization.md));
+  a class it lacks is a contract gap, closed by an api release that adds the constant.
 - Neither line puts the numeric id or the slot on the wire, so a build with another id space or slot layout needs only
   its host mapping.
 
@@ -197,8 +197,12 @@ host, `CharacterSettings.classChange` (`ClassChangeSettings`, nullable) on the w
 - **Engine switch on the out-of-game character** (R8). Rejected: writing the class columns directly (it would repeat
   the engine's knowledge of everything bound to a class and drift silently with every engine change); a host composite
   "stop the session, switch, start again" in one command (it mixes three commands with their own refusals and receipts).
-- **Target by class token, not by numeric id or slot** (R3): class identity on the wire is the token only, the roster
-  is by token, the id and the slot are engine details, and a dual class fits without a contract change.
+- **Target by `CharacterClassRef`, not by numeric id or slot** (R3): class identity on the wire is token + tier, the
+  roster carries the same ref, the id and the slot are engine details, and a dual class fits without a contract change.
+  Was: the token alone (`CharacterClass`); changed with the class model of every chronicle (owner, 2026-12-02, Q21,
+  [`044`](../044-chronicle-agnostic-contract-delivery.md)), because a token alone does not name a node once it spans
+  several tiers. The type change is a wire break; the platform sends the form the host understands until the gate of
+  [`044`](../044-chronicle-agnostic-contract-delivery.md) §2 (platform → host order).
 - **Refused during an app session** (owner, 2026-11-29): the session's placed character would change class under the
   running action; the player stops, changes, starts.
 - **No fee, no cooldown** (R10): the game's own change is free, and the client-bound flood protection cannot apply.

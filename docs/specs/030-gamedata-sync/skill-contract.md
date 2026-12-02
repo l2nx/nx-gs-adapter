@@ -274,7 +274,7 @@ A node is a container when `children` is present. Hosts always send `logic` on a
 | `treeKind`                 | `SkillTreeKind`            | nullable | canonical tree kind                                                                                                                            |
 | `treeKindRaw`              | `String`                   | non-null | engine tree token                                                                                                                              |
 | `treeName`                 | `String`                   | nullable | distinguishes several engine trees of one kind; `null` when the kind has one tree                                                              |
-| `clazz`                    | `CharacterClass`           | nullable | `null` = tree not class-keyed (common / clan / hero / …)                                                                                       |
+| `clazz`                    | `CharacterClassRef`        | nullable | class node (token + tier, [`022`](../022-class-canonicalization.md) §2.4); `null` = tree not class-keyed (common / clan / hero / …)            |
 | `skillLevel`               | `int`                      | non-null | level taught by this entry                                                                                                                     |
 | `requiredLevel`            | `Integer`                  | nullable | character level; `null` on `CLAN`/`CLAN_SUBUNIT` trees                                                                                         |
 | `requiredClanLevel`        | `Integer`                  | nullable | clan level (clan trees only)                                                                                                                   |
@@ -747,18 +747,18 @@ percent change).
 
 #### Stealth, state, alignment
 
-| constant        | value | params      |
-| --------------- | ----- | ----------- |
-| INVISIBILITY    | —     | —           |
-| REVEAL_HIDDEN   | —     | —           |
-| SILENT_MOVEMENT | —     | —           |
-| FAKE_DEATH      | —     | —           |
-| RELAX           | —     | —           |
-| STEALTH_REST    | —     | —           |
-| SET_PVP_FLAG    | —     | —           |
-| MODIFY_KARMA    | karma | `operation` |
-| MODIFY_PK_COUNT | count | —           |
-| BIG_HEAD        | —     | —           |
+| constant          | value            | params      |
+| ----------------- | ---------------- | ----------- |
+| INVISIBILITY      | —                | —           |
+| REVEAL_HIDDEN     | —                | —           |
+| SILENT_MOVEMENT   | —                | —           |
+| FAKE_DEATH        | —                | —           |
+| RELAX             | —                | —           |
+| STEALTH_REST      | —                | —           |
+| SET_PVP_FLAG      | —                | —           |
+| MODIFY_REPUTATION | reputation delta | `operation` |
+| MODIFY_PK_COUNT   | count            | —           |
+| BIG_HEAD          | —                | —           |
 
 #### Summons, movement, teleport
 
@@ -1209,4 +1209,9 @@ How a host fills the record. The rules are build-agnostic; the engine-specific t
 - The DTO constructors check only shape (non-null raw tokens, container vs leaf). Rules that depend on a canonical
   value being mapped (`params` needs `type`, a container needs `logic`) are enforced by the builders, i.e. on the
   host. So a canonical value unknown to the consumer reads as `null` without rejecting the record.
-- Existing enum constants are never renamed or removed; new constants are appended after the frozen ones.
+- Existing enum constants are not renamed or removed outside a breaking api release; new constants are appended after
+  the frozen ones. The one rename since 0.101.0: `SkillEffectType.MODIFY_KARMA` → `MODIFY_REPUTATION` in the
+  chronicle-agnostic api release ([`044`](../044-chronicle-agnostic-contract-delivery.md), the glossary term is
+  `reputation`); the platform reads the old token until that release's gate. Its value is a reputation delta with the
+  reputation sign, one meaning per term as `CharacterDbDto.reputation`: a HighFive effect that adds N karma is sent as
+  −N.

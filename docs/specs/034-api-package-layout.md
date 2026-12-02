@@ -56,10 +56,10 @@ the slice's contract from its supporting types. The same smell exists inside cor
   | `kafka.events.privatestore`    | `SellStoreLine`, `BuyStoreLine`, `StoreState`, `TradeLine`, `PrivateStoreSide`, `PrivateStoreMetadataKey`, `PrivateStoreMetadata`, `PrivateStoreFee` |
   | `kafka.events.premiumpurchase` | `Payment`, `PurchaseItem`, `PurchaseService`, `WellKnownServices`                                                                                    |
   | `kafka.events.olympiad`        | `OlympiadGameType`, `OlympiadMatchReason`, `OlympiadMatchResult`                                                                                     |
-  | `kafka.events.character`       | `LogoutReason`, `SessionSource` (lenient `fromToken`), `WellKnownDeathMetadata`, `WellKnownFarmModes`, `WellKnownKillerTypes`                        |
+  | `kafka.events.character`       | `KillerType`, `LogoutReason`, `SessionSource` (lenient `fromToken`)                                                                                  |
   | `kafka.events.server.online`   | `ServerOnlineBucket`, `WellKnownServerStartMetadata`                                                                                                 |
-  | `kafka.ops`                    | `ChangesSummary`, `CommandsStats`, `EntityState`, `EntityStats`, `EventsStats`, `ModuleStates`, `ModuleStatus`, `PoolStats`                          |
-  | `kafka.sync.runtime.character` | `CharacterEffect`, `CharacterEffectOffline`, `WellKnownAiStatuses`                                                                                   |
+  | `kafka.ops`                    | `AdapterType`, `ChangesSummary`, `CommandsStats`, `EntityState`, `EntityStats`, `EventsStats`, `ModuleStates`, `ModuleStatus`, `PoolStats`           |
+  | `kafka.sync.runtime.character` | `CharacterEffect`, `CharacterEffectOffline`, `Intention`                                                                                             |
   | `kafka.sync.gd.npctemplate`    | `WellKnownNpcTypes`                                                                                                                                  |
   | `kafka.sync.gd.gearscore`      | `GearScoreRule`, `GearScoreRuleGroup`, `GearScoreScalingStep`, `WellKnownGearScoreEnchantProfiles`                                                   |
 
@@ -114,7 +114,9 @@ the slice's contract from its supporting types. The same smell exists inside cor
   `Skill`, `SkillLevel`, `SkillFlags`, `SkillEnchantRoute` and `GearScoreContribution` stay in
   `kafka.sync.gd.skill` (the aggregate root and single files of their kind). `domain.character`
   keeps `ActivityType` (shared by the usage entity, the presence event and the settings),
-  `CharacterPrivateStore`, `CharacterRace`, `CharacterSex` and `clazz/`.
+  `CharacterLockType` (shared by `CharacterLockDbDto` and `UpsertCharacterLockCommand`), `CharacterPrivateStore`,
+  `CharacterRace`, `CharacterSex` and `clazz/` (`CharacterClass`, `CharacterClassRef`, `CharacterClassTier`,
+  `CharacterClassType`, `CharacterClassKind`).
 
 - [done] R7. The app-session slices follow the same rule:
 

@@ -89,13 +89,20 @@ username="<saslUsername>" password="<saslPassword>";`
 DEGRADED` post-handshake. Reconnect cycles (re-fetched creds) MUST shut down the
     existing `NxKafka` singleton before re-init.
 - [done] R7. Adapter MUST publish a heartbeat message to `kafka.topics.heartbeat` every 60
-  seconds (Kafka message key = `serverId`). Payload fields: `serverId`, `adapterVersion`,
-  `uptime` (seconds since the most recent successful `/connect` — session uptime, resets
-  on reconnect). The wire type is `app.l2nx.gs.adapter.api.kafka.ops.HeartbeatEvent` in
-  `nx-gs-adapter-api` so the platform-side consumer (server-registration R9–R11) can
-  compile against the same type when it lands. Module discovery (`enabledModules`) is
-  out of scope for this slice — `adapter-modules` will extend the payload when it
-  ships.
+  seconds (Kafka message key = `serverId`). Payload fields: tenant and server identity
+  (`tenantId`, `tenantSlug`, `serverId`, `serverSlug`, `serverName`), `adapterVersion` (the
+  version of the sender), `uptime` (ISO-8601 duration since the most recent successful
+  `/connect` — session uptime, resets on reconnect) and `enabledModules`
+  ([`002`](002-adapter-modules/spec.md) R6). The wire type is
+  `app.l2nx.gs.adapter.api.kafka.ops.HeartbeatEvent` in `nx-gs-adapter-api`, shared with the
+  platform-side consumer.
+- [wip] R7a. `HeartbeatEvent` MUST carry `adapterType` (`AdapterType`, closed enum, constant
+  name on the wire): `GAME_SERVER` — the adapter runs inside the game server JVM (this
+  module); `HEADLESS` — a headless producer of the platform that speaks the same wire
+  without a game server JVM. `enabledModules` is optional: a `HEADLESS` sender has no
+  adapter modules and sends an empty list
+  ([l2nx/nx-gs-adapter#73](https://github.com/l2nx/nx-gs-adapter/issues/73),
+  [`044`](044-chronicle-agnostic-contract-delivery.md)).
   - SC4. Heartbeat interval = 60s (matches `server-registration` spec R9 / SC4).
 - [done] R8. Adapter MUST expose a public API `NxAdapter`:
   - `static NxAdapter start()` — fire-and-forget bootstrap (returns immediately, all work
@@ -763,8 +770,5 @@ log), "nx-adapter-shutdown"))`. Skipped on `FAILED` (config error) and on `DISAB
 - **Custom HTTP transport** — `ConnectClient` is an interface; later slices can swap in
   OkHttp or another transport if a non-trivial HTTP feature (proxy, h2, mTLS) is needed.
   MVP ships only the `HttpURLConnection`-backed implementation.
-- **Heartbeat enrichment** — `HeartbeatEvent` does not yet carry `enabledModules`. The
-  next slice (`adapter-modules`) wires `ServiceLoader` discovery and adds that field
-  with discovered module names.
 - **Pluggable backoff strategies** — `BackoffSchedule` is an interface; later slices could
   add jittered exponential or fibonacci variants without touching `ConnectFlow`.

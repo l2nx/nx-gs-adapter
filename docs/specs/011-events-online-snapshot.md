@@ -54,14 +54,16 @@ Audience: platform consumers (dashboards, time-series ingest) and host authors w
     players that are neither in offline mode nor fake).
 
   Optional (a host publishes them when the concept applies; consumers tolerate absence):
-  - `OFFLINE_PRIVATE_STORE` - characters whose activity is `OFFLINE_PRIVATE_STORE`: stores left by a disconnected client
-    and app private stores alike.
+  - `OFFLINE_TRADE` - characters whose activity is `OFFLINE_TRADE`: stores left by a disconnected client and app
+    private stores alike (was `OFFLINE_PRIVATE_STORE`, renamed with the trade canon,
+    [`044`](044-chronicle-agnostic-contract-delivery.md)).
   - `FISHING` - characters fishing at a client (game fishing only).
   - `APP` - every character placed in the world by an app command without a client
     ([`038`](038-app-offline-sessions.md)). How the platform combines it with the real count is a platform decision.
   - `OFFLINE_FISHING` - app-loaded fishers (app sessions with activity `OFFLINE_FISHING`).
 
-  Each further offline action gets an `OFFLINE_<ACTION>` bucket named like its `ActivityType` value. Adding a constant is
+  Each further offline action gets an `OFFLINE_<ACTION>` bucket named like its `ActivityType` value, once a producer
+  of that activity exists: `OFFLINE_AUTO_HUNT` has no bucket yet. Adding a constant is
   an api release; the platform enum and CHECK follow before a host publishes it. The platform treats an unknown key as
   a WARN plus a metric and skips that bucket row, never the partition.
 
@@ -73,7 +75,7 @@ Audience: platform consumers (dashboards, time-series ingest) and host authors w
   per tick, applies its own predicates and publishes one event. An uncaught failure of a tick is logged and swallowed;
   the next tick runs normally.
 - [host rule] R6. Counting rules. An activity bucket counts every character with that activity, whatever started it:
-  an app fisher is in `OFFLINE_FISHING`, not in `FISHING`; an app private store is in `OFFLINE_PRIVATE_STORE` together
+  an app fisher is in `OFFLINE_FISHING`, not in `FISHING`; an app private store is in `OFFLINE_TRADE` together
   with the stores of disconnected clients. Every counted character is also in `TOTAL`; every app-loaded character is in
   `APP`. `UNIQUE` skips players whose HWID or IP is unknown or a placeholder (a transient login-window client) instead
   of collapsing them into one sentinel entry: accuracy of `UNIQUE` beats reflecting the login window. A public online
@@ -160,6 +162,11 @@ host scheduler (fixed delay)
 - **Only clans with a character in the world.** Most clans on a live server are dead (prod 2026-10-17: 78 of 1825 on
   one server); a row per clan per tick would cost the platform ~50M rows a day. The price is that a consumer averages
   as `sum / ticks reported`, not as `avg` over rows; `null` versus empty `clans` tells it which ticks count.
+- **Bucket names follow `ActivityType`** (owner, 2026-12-02, Q22, [l2nx/nx-gs-adapter#77](https://github.com/l2nx/nx-gs-adapter/issues/77)):
+  `OFFLINE_PRIVATE_STORE` became `OFFLINE_TRADE` in the same api release as the activity, so one concept has one
+  token on every wire. Rejected: keeping the old bucket name (two tokens for one activity). A bucket for an activity
+  without a producer (`OFFLINE_AUTO_HUNT`) is not added ahead of it. The platform reads the old key until the gate of
+  [`044`](044-chronicle-agnostic-contract-delivery.md) §2.
 - **Partition key `null`.** Snapshots are rare; ordering comes from the UUIDv7 `eventId` and grouping from the
   `Server-Id` header, so no key extractor is needed.
 

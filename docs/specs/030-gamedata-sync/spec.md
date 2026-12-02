@@ -68,27 +68,34 @@ its snapshot accessor and primary-key extractor, so adding an entity is one regi
 
 ### 1.1 Entity registry
 
-| entity                    | Tier-2 SPI                        | pk                                 |
-| ------------------------- | --------------------------------- | ---------------------------------- |
-| `itemtemplate`            | `ItemTemplateProvider`            | `template.id`                      |
-| `npctemplate`             | `NpcTemplateProvider`             | `template.id`                      |
-| `skill`                   | `SkillProvider`                   | `skill.id`                         |
-| `recipetemplate`          | `RecipeTemplateProvider`          | `template.id`                      |
-| `armorsettemplate`        | `ArmorSetTemplateProvider`        | `template.id`                      |
-| `soulcrystal`             | `SoulCrystalProvider`             | `crystal.itemTemplateId`           |
-| `classtemplate`           | `ClassTemplateProvider`           | `clazz.ordinal()` (`-1` when null) |
-| `instance`                | `InstanceTemplateProvider`        | `template.id`                      |
-| `itemoption`              | `ItemOptionProvider`              | `option.id`                        |
-| `augmentationtargetgroup` | `AugmentationTargetGroupProvider` | `group.id`                         |
-| `lifestone`               | `LifeStoneProvider`               | `stone.itemTemplateId`             |
-| `gearscore`               | `GearScoreRulesetProvider`        | constant `0` (singleton)           |
-| `experiencelevel`         | `ExperienceLevelProvider`         | `level`                            |
-| `fishingbait`             | `FishingBaitProvider`             | `bait.itemTemplateId`              |
-| `fishingrod`              | `FishingRodProvider`              | `rod.itemTemplateId`               |
-| `fishingshot`             | `FishingShotProvider`             | `shot.itemTemplateId`              |
+| entity                    | Tier-2 SPI                        | pk                                     |
+| ------------------------- | --------------------------------- | -------------------------------------- |
+| `itemtemplate`            | `ItemTemplateProvider`            | `template.id`                          |
+| `npctemplate`             | `NpcTemplateProvider`             | `template.id`                          |
+| `skill`                   | `SkillProvider`                   | `skill.id`                             |
+| `recipetemplate`          | `RecipeTemplateProvider`          | `template.id`                          |
+| `armorsettemplate`        | `ArmorSetTemplateProvider`        | `template.id`                          |
+| `soulcrystal`             | `SoulCrystalProvider`             | `crystal.itemTemplateId`               |
+| `classtemplate`           | `ClassTemplateProvider`           | packed `clazz`, `tier`, `race` (below) |
+| `instance`                | `InstanceTemplateProvider`        | `template.id`                          |
+| `itemoption`              | `ItemOptionProvider`              | `option.id`                            |
+| `augmentationtargetgroup` | `AugmentationTargetGroupProvider` | `group.id`                             |
+| `lifestone`               | `LifeStoneProvider`               | `stone.itemTemplateId`                 |
+| `gearscore`               | `GearScoreRulesetProvider`        | constant `0` (singleton)               |
+| `experiencelevel`         | `ExperienceLevelProvider`         | `level`                                |
+| `fishingbait`             | `FishingBaitProvider`             | `bait.itemTemplateId`                  |
+| `fishingrod`              | `FishingRodProvider`              | `rod.itemTemplateId`                   |
+| `fishingshot`             | `FishingShotProvider`             | `shot.itemTemplateId`                  |
 
 [done] The fishing gear entities (`fishingbait`, `fishingrod`, `fishingshot`): implemented in the adapter, not yet
 released. Their DTOs are specified in [`fishing-gear-contract.md`](fishing-gear-contract.md).
+
+`classtemplate` records are identified by `clazz` (a `CharacterClassRef`: token + tier) + race and point at their
+parent by `parentClazz`, the parent's `CharacterClassRef` ([`022`](../022-class-canonicalization.md) §4). The `pk`
+follows that identity: `token.ordinal() * 10000 + tier.ordinal() * 100 + (race == null ? 0 : race.ordinal() + 1)`
+(`-1` when `clazz` is null), unique per node, so it no longer repeats across tiers and races; it stays diagnostic, the
+consumer keys by the payload. `SkillLearn.clazz` is a `CharacterClassRef` too
+([`skill-contract.md`](skill-contract.md) §2.8).
 
 Each present provider becomes an independent `EntitySync` with its own burst, `syncId` and heartbeat
 `EntityStats`. A missing provider is skipped; two impls of one SPI put the module in `FAILED` (the
@@ -623,6 +630,14 @@ An old host simply sends no such keys.
   properties block on `ItemTemplate` (a second home for weapon numbers, against
   [`020-stats/spec.md`](../020-stats/spec.md)); one composite `"chance,count"` value (the map
   holds one number per key).
+- **`classtemplate` identity is `CharacterClassRef` + race, the parent a `CharacterClassRef`** (owner, 2026-12-02,
+  Q21, [l2nx/nx-gs-adapter#76](https://github.com/l2nx/nx-gs-adapter/issues/76)): one profession token spans several
+  tiers in later chronicles, so the token alone stopped identifying a node, and the parent reference needs the tier
+  for the same reason. Was: identity by `clazz` only. Rejected: separate `tier` / `parentTier` fields (the first draft;
+  the ref is the one shape every class carrier uses, [`022`](../022-class-canonicalization.md) §2.4). The envelope `pk`
+  follows the identity (owner, 2026-12-02): `clazz.ordinal()` would repeat across tiers and races and confuse burst
+  counts and logs. The consumer (nx-gamedata) changes in the same slice
+  ([`044`](../044-chronicle-agnostic-contract-delivery.md)).
 - **No weapon special ability entity in the adapter now**: the special ability's name and link come from the client
   patch, and its soul crystal from datapack recipes an engine may not load, so a host provider would repeat a tenant
   ingester's heuristics and still miss disabled recipes. Rejected: a provider for the current host.

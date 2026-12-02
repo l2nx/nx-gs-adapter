@@ -153,11 +153,12 @@ map the host ships a new fact immediately, the platform stores it, and a consume
 later — against data already accumulated rather than from zero. The price is that a typo in a key is
 not caught by the compiler; it is paid down with `WellKnown*` constants on both sides and, on the
 consumer, a declared required-key set per type whose violations are logged and counted rather than
-silently skipped. This mirrors the existing `CharacterDeathEvent` / `WellKnownDeathMetadata` and
-runtime `Activity` idiom rather than inventing a third convention.
+silently skipped. This mirrored the death event's metadata map and the runtime `Activity` idiom of
+the time rather than inventing a third convention; both have since become typed fields (017,
+019).
 
 **`Map<String,String>`, not `Map<String,Object>`.** Every open payload in this API is already a flat
-string map, numbers included (`killer_id` is documented as a decimal string). Gson on the Java-8 host
+string map, numbers included. Gson on the Java-8 host
 and Jackson 3 on the platform both handle it with no polymorphic adapters and no
 `RuntimeTypeAdapterFactory`.
 

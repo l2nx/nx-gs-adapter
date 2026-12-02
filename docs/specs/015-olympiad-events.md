@@ -3,6 +3,18 @@
 Per-character history of every Olympiad 1v1 match outcome — wins, losses,
 draws, and all no-fight edge cases (default, mid-fight disconnect, timeout).
 
+- Class model: [`022`](022-class-canonicalization.md) (`CharacterClassRef`); its delivery:
+  [`044`](044-chronicle-agnostic-contract-delivery.md). Hero grants on the same family:
+  [`016`](016-character-online-hero.md).
+
+## Summary
+
+The host emits one `OlympiadMatchResultEvent` per participant of every finished 1v1 match on the `olympiad` family,
+partitioned by `characterId`, so a character's Olympiad history and every points change are on the wire. Both events
+of a match share `matchId`. A character's class travels as a `CharacterClassRef` (`clazz`, `opponentClazz`; token +
+tier, [`022`](022-class-canonicalization.md) §2.4), the same shape as `HeroGrantedEvent.clazz` on this family. A
+publish failure is logged and swallowed by the host; the match itself is never affected.
+
 ## Goal
 
 Expose two consumer-side capabilities on the platform side:
@@ -62,12 +74,14 @@ gameType: OlympiadGameType     REQUIRED — CLASSED | NONCLASSED
 
 // Self (partition key)
 characterId: long                   REQUIRED
-classId: int                   REQUIRED — base class at match time
+classId: int                   REQUIRED — legacy numeric class id of the build (removal: #49)
+clazz: @Nullable CharacterClassRef        class at match time, token + tier; null when the host cannot map it
 clanId: @Nullable Long         snapshot — clan affiliation can change mid-cycle
 
 // Opponent
 opponentCharacterId: long           REQUIRED
-opponentClassId: int           REQUIRED
+opponentClassId: int           REQUIRED — legacy numeric class id (removal: #49)
+opponentClazz: @Nullable CharacterClassRef   opponent's class, token + tier
 opponentClanId: @Nullable Long snapshot
 
 // Outcome
@@ -172,3 +186,18 @@ heartbeat / disabled-families reporting.
 - Host: no unit tests for the publisher (consistent with the existing
   mail / privatetrade / privatestore publishers — host wiring is exercised
   via end-to-end runs).
+
+## Decisions
+
+- **Per-participant events, paired by `matchId`** (above): each side's history is one partition in order.
+- **Class as `CharacterClassRef`** (owner, 2026-12-02, Q21, [`044`](044-chronicle-agnostic-contract-delivery.md)):
+  `clazz` and `opponentClazz` (and `HeroGrantedEvent.clazz`) carry token + tier, because one profession token spans
+  several tiers in later chronicles. Rejected: a bare `CharacterClass` token (ambiguous across tiers) and a separate
+  tier field next to it (the class model has one shape for a class node, [`022`](022-class-canonicalization.md) §2.4).
+  The type change from a token string to an object is a wire break: the platform reads the old form until the gate of
+  [`044`](044-chronicle-agnostic-contract-delivery.md) §2.
+
+## Open questions
+
+None. The removal of the numeric `classId` / `opponentClassId` is deferred:
+[l2nx/nx-gs-adapter#49](https://github.com/l2nx/nx-gs-adapter/issues/49).

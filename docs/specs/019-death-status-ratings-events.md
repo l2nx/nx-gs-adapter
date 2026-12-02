@@ -8,18 +8,25 @@ platform-side work spans the host integration, `nx-tenants`, `nx-gameservers`,
 into three independently-shippable milestones (A, B, C); each adds a new outbound
 event shape plus its platform consumers.
 
+## Summary
+
+Milestone A: the host publishes a `CharacterDeathEvent` on the `character` events family for every death of a player
+character, with a typed killer (`killerType`: `CHARACTER`, `NPC`, `SELF`; `killerId`) and the activity the character was
+in (`activity`, an `ActivityType`, `null` when none). Consumers decide what to notify (nx-social: the death
+push, boss wording from the gd npc type of `killerId`). Milestone B adds the
+server start / stop facts, Milestone C the ratings family, Milestone D the store owner's adena on a purchase. A death
+that the publisher fails to send is logged and lost; nothing retries it.
+
 ## Problem
 
 Three gaps in the host event pipeline, each reproducing or extending behaviour
 that the legacy Telegram bot had:
 
-1. **Unattended death** — players who leave a character fishing/farming unattended
-   want to know the moment that character dies, the way the legacy bot pinged
-   them. Today the only "your character is in trouble" signal is the involuntary
-   _disconnect_ notification (`events.character`, `logoutReason = DISCONNECT`);
-   an in-world death while autofarming or on an auto-macro produces no signal at
-   all. a host may already track both unattended modes (autofarm,
-   auto-macro sessions) but nothing leaves the JVM on death.
+1. **Death** — players who leave a character on an activity (auto hunt, auto
+   macro, fishing, an offline activity) want to know the moment that character
+   dies, the way the legacy bot pinged them. Without a death event the only "your
+   character is in trouble" signal is the involuntary _disconnect_ notification
+   (`events.character`, `logoutReason = DISCONNECT`).
 
 2. **Server lifecycle** — operators and players have no in-bot signal that a
    server came up or is going down. The platform only sees periodic population
@@ -46,11 +53,11 @@ bot), operators (server-status menu section), and platform-side consumers
 > per-record header, UUIDv7 idempotency, host-pushed `NxEvents.publish(...)` +
 > `EventTypeRegistry` binding pattern.
 
-### Milestone A — Unattended-death notification (autofarm / auto-macro)
+### Milestone A — Death event and notification
 
 **Must:**
 
-- [todo] R1. `nx-gs-adapter-api.kafka.events.character.CharacterDeathEvent` MUST
+- [wip] R1. `nx-gs-adapter-api.kafka.events.character.CharacterDeathEvent` MUST
   ship as a new message type on the **existing `character` family** (joining
   `CharacterPresenceEvent`, which is UNCHANGED), making `character` a multi-event
   family dispatched by `Message-Type`. Fields:
@@ -59,30 +66,26 @@ bot), operators (server-status menu section), and platform-side consumers
   - `long characterId` — REQUIRED. The character that died. Partition key
     (8-byte big-endian) so a character's presence + death history land in one
     partition in occurrence order, identical to `CharacterPresenceEvent`.
-  - `@Nullable Map<String,String> metadata` — open string→string map carrying
-    killer info under the `WellKnownDeathMetadata` keys: `killer_type`
-    (a `WellKnownKillerTypes` value, R2), `killer_id` (the killer's char
-    object-id for a `player` killer, or NPC template-id for a `monster`/`boss`
-    killer; absent for `self`), and `farm_mode` (a `WellKnownFarmModes` value —
-    `autofarm` / `auto_macro` — classifying the unattended mode the character
-    was in; open string, absent when the host does not classify). No killer
-    name on the wire — the platform resolves it from `killer_id` against its
-    character / NPC catalogs.
+  - `@Nullable KillerType killerType` — who killed the character (closed enum,
+    constant name on the wire): `CHARACTER` (another character; a kill by its pet
+    or summon counts for the owner), `NPC` (any NPC; whether it is a raid or epic
+    boss consumers resolve from `killerId` against the gd npc template), `SELF`
+    (own skill, fall, environment). `null` when the host cannot attribute the
+    death.
+  - `@Nullable Long killerId` — character id for `CHARACTER`, NPC template id for
+    `NPC`; `null` for `SELF` and an unattributed death. No killer name on the
+    wire: the platform resolves it from `killerId`.
+  - `@Nullable ActivityType activity` — the activity the character was in at
+    death ([`017`](017-character-runtime-activity.md)); `null` when none.
 
   POJO + hand-written Builder + `equals`/`hashCode`/`toString` + Java-8 source,
   constructor parameter names preserved for Gson `-parameters` deserialization.
   No location field — deliberately omitted (see Non-goals).
 
-- [todo] R2. `nx-gs-adapter-api.kafka.events.character.WellKnownKillerTypes` MUST
-  ship a constants class (mirrors `WellKnownSiegeOutcomes`) enumerating canonical
-  `killer_type` values as `lower_snake_case` open strings; non-exhaustive,
-  consumers treat unknown values as opaque. Initial set:
-  `MONSTER = "monster"`, `PLAYER = "player"`, `BOSS = "boss"`, `SELF = "self"`.
-  Companion `WellKnownDeathMetadata` ships the `metadata` keys
-  `KILLER_TYPE = "killer_type"` / `KILLER_ID = "killer_id"` /
-  `FARM_MODE = "farm_mode"`; companion `WellKnownFarmModes` ships the canonical
-  `farm_mode` values `AUTOFARM = "autofarm"` / `AUTO_MACRO = "auto_macro"`.
-  Adding a constant is a non-breaking minor-version change.
+- [wip] R2. `KillerType` ships as a closed enum next to the event. The open
+  `metadata` map, `WellKnownDeathMetadata`, `WellKnownKillerTypes` and
+  `WellKnownFarmModes` were removed in the same api release; the old-to-new value
+  table is in [`044`](044-chronicle-agnostic-contract-delivery.md) §3.
 
 - [todo] R3. `nx-gs-adapter-core.events.EventTypeRegistry` MUST register
   `CharacterDeathEvent` → family `"character"`, message-type
@@ -90,17 +93,13 @@ bot), operators (server-status menu section), and platform-side consumers
   big-endian (same extractor used for `CharacterPresenceEvent`). Host publishes
   through the existing generic `NxEvents.publish(Object)` — no new SPI method.
 
-- [todo] R4. The host MUST publish a `CharacterDeathEvent` from the player
-  death path **only when the dying character was unattended** at time of death —
-  on autofarm or on an auto-macro session. Attended deaths emit nothing. A
-  death publisher is bound in the host events module's `onConnect` / released in
-  `onDisconnect`, alongside the existing character presence publisher. Killer type + killer id are resolved on
-  the game thread and written into `metadata` (`killer_type` from
-  `WellKnownKillerTypes`; `killer_id` = char object-id for a player killer, NPC
-  template-id for a monster/boss killer), along with `farm_mode` classifying the
-  unattended mode (`autofarm` wins when both modes are active simultaneously).
-  Any uncaught `Throwable` is logged at DEBUG and swallowed (game-loop safety,
-  identical to the other publishers).
+- [wip] R4. The host MUST publish a `CharacterDeathEvent` from the player
+  death path for **every** death of a player character, with or without a client,
+  on any activity or none. A death publisher is bound in the host events module's
+  `onConnect` / released in `onDisconnect`, alongside the existing character
+  presence publisher. `killerType`, `killerId` and `activity` are resolved on the
+  game thread. Any uncaught `Throwable` is logged at DEBUG and swallowed
+  (game-loop safety, identical to the other publishers).
 
 - [todo] R5. `nx-gameservers` `CharacterPresenceEventConsumer` (topic
   `*.gs.events.character`) MUST dispatch on `Message-Type` and **skip**
@@ -117,15 +116,18 @@ bot), operators (server-status menu section), and platform-side consumers
     (`tg_notification_dedup`, keyed by `eventId`).
   - DEATH toggle added to the character-notifications menu (the same place
     LOGIN / DISCONNECT / MAIL / PRIVATE_STORE_SALE are toggled).
-  - The consumer resolves the killer NAME from `metadata.killer_id`:
-    `killer_type=player` → char name via `CharacterRepository`; `monster`/`boss`
-    → NPC name via the wiki npc-name resolver (per subscriber language, inside
-    the render function). `notifications.yml` ru + en + uk templates; PvP/PvE
-    line when the killer resolves, HTML-escaped; killer-less generic otherwise.
-  - The message template is selected per `metadata.farm_mode`: `autofarm` /
-    `auto_macro` pick a mode-specific headline ("Character X died on
-    autofarm" / "…on auto-macro"); absent / unknown mode falls back to the
-    mode-less headline. The dying character's name rides in the headline (it
+  - The consumer decides which deaths to push: a death on an activity (the
+    `activity` field) is the case players asked for; an attended death in the
+    client is the consumer's choice, not filtered by the host.
+  - The consumer resolves the killer NAME from `killerId`: `CHARACTER` → char
+    name via `CharacterRepository`; `NPC` → NPC name via the wiki npc-name
+    resolver (per subscriber language, inside the render function), and the
+    boss wording from the gd npc type of that template. `notifications.yml`
+    ru + en + uk templates; PvP/PvE line when the killer resolves, HTML-escaped;
+    killer-less generic otherwise.
+  - The headline names the activity from `activity` ("Character X died on auto
+    hunt" / "…on auto macro"); a death without one falls back to the
+    activity-less headline. The dying character's name rides in the headline (it
     must survive the Telegram push preview), so the footer carries only the
     server name.
 
@@ -182,7 +184,7 @@ bot), operators (server-status menu section), and platform-side consumers
   information menu (`InfoMenuHandler` / `InfoMenuRenderer` hub), mirroring the
   existing Events / Bosses / Castles sections:
   - Display: 🟢/🔴 status, uptime (`now − started_at`), and current online by
-    bucket (`TOTAL` / `UNIQUE` / `OFFLINE_PRIVATE_STORE` / `FISHING`, plus `APP` / `OFFLINE_FISHING`).
+    bucket (`TOTAL` / `UNIQUE` / `OFFLINE_TRADE` / `FISHING`, plus `APP` / `OFFLINE_FISHING`).
   - Data read directly from the shared `nexus` DB via new read-only adapters:
     `gs_server_status` (status / started_at) + the existing online-bucket
     table(s) populated by `ServerOnlineIngestor`.
@@ -326,9 +328,9 @@ bot), operators (server-status menu section), and platform-side consumers
 
 **Should:**
 
-- [todo] R20. Death-notification template SHOULD distinguish PvP (`player`) from
-  PvE (`monster`/`boss`) killers when `killerType` is present, for a richer
-  message; absent type falls back to a generic death line.
+- [todo] R20. Death-notification template SHOULD distinguish PvP (`CHARACTER`)
+  from PvE (`NPC`) killers when `killerType` is present, for a richer message;
+  absent type falls back to a generic death line.
 
 **Could:**
 
@@ -343,9 +345,10 @@ bot), operators (server-status menu section), and platform-side consumers
 - **Death location / coordinates.** Deliberately omitted from
   `CharacterDeathEvent` — the notification value is "your fishing character
   died", not where. Adding a location field later is a non-breaking change.
-- **Emitting attended deaths.** The adapter emits only unattended deaths
-  (autofarm / auto-macro; lowest volume, exact legacy-bot behaviour). Emitting
-  all deaths with a flag is a rejected alternative.
+- **Filtering deaths in the host.** The host reports every death; which ones
+  reach a player is the consumer's rule. "Only unattended deaths" was the first
+  contract and was reversed (owner, 2026-12-02): it baked one consumer's rule into
+  every host and lost the deaths other consumers need (reconstructed, unconfirmed).
 - **New `/connect` families for death or server-status.** Both ride existing
   families (`character`, `serveronline`) as new message types — no `/connect`
   change. Only `ratings` is a new family.
@@ -357,7 +360,7 @@ bot), operators (server-status menu section), and platform-side consumers
 
 ### Edge cases
 
-- **Autofarm death during reconnect.** The `NxEvents` façade has stable identity
+- **Death during reconnect.** The `NxEvents` façade has stable identity
   across reconnect; a death event built before reconnect and published after
   lands on the freshly-reconnected producer (existing AtomicReference swap).
 - **Hard crash (no graceful shutdown).** `ServerStoppingEvent` is not emitted;
@@ -385,9 +388,9 @@ bot), operators (server-status menu section), and platform-side consumers
 
 ## Open questions
 
-- [resolved: adapter emits only unattended deaths (autofarm / auto-macro,
-  classified by `metadata.farm_mode`) — user confirmed; lowest volume, matches
-  legacy bot.]
+- [resolved, reversed 2026-12-02: the adapter first emitted only unattended
+  deaths classified by `metadata.farm_mode`; it now emits every death with a
+  typed `activity` ([l2nx/nx-gs-adapter#76](https://github.com/l2nx/nx-gs-adapter/issues/76)).]
 - [resolved: death + server-status ride existing `character` / `serveronline`
   families as new message types; only `ratings` is a new family — user
   confirmed.]
@@ -395,10 +398,10 @@ bot), operators (server-status menu section), and platform-side consumers
   suppresses the start notification; maintenance restart suppressed at source by
   the host, window hard-coded 06:00–07:00 MSK (no config knob) — user
   confirmed.]
-- [resolved: killer info moved off typed fields into `CharacterDeathEvent.metadata`
-  (`killer_type` + `killer_id`); platform resolves the killer name from the id;
-  killer types trimmed to monster/player/boss/self (raid→boss, siege removed) —
-  user confirmed.]
+- [resolved, reversed 2026-12-02: killer info lived in `CharacterDeathEvent.metadata`
+  (`killer_type` monster/player/boss/self + `killer_id`); it is typed again as
+  `killerType` (`CHARACTER` / `NPC` / `SELF`) + `killerId`, the boss distinction
+  moved to consumers via the gd npc type of `killerId`.]
 - [resolved: private-store trade notifications carry the store-opener's post-deal
   adena in `PrivateStorePurchaseEvent.metadata` (`store_owner_adena`) so the bot
   can show current balance ahead of the lagging CDC sync — user requested

@@ -219,10 +219,15 @@ entity '<name>'"`), entity transitions to `DEGRADED`, no publishes for that
   - `@Nullable Integer curHp`, `@Nullable Integer maxHp`
   - `@Nullable Integer curMp`, `@Nullable Integer maxMp`
   - `@Nullable Integer curCp`, `@Nullable Integer maxCp`
-  - `@Nullable Integer curVit`, `@Nullable Integer maxVit` — L2-specific vitality
-    stamina; tenants without vitality mechanic leave both null
+  - `@Nullable Integer curVit`, `@Nullable Integer maxVit` — vitality: one mechanic
+    across chronicles, called Sayha's Grace in Essence (the client of each chronicle gives
+    the display label); tenants without the mechanic leave both null
   - `@Nullable Integer x`, `@Nullable Integer y`, `@Nullable Integer z` —
     world coordinates
+
+  Later slices extend the set; each owns its fields: `online` (013), `intention` (017),
+  `classId` (`CharacterClassRef`) / `level` / `exp` / `sp` (029), inventory capacity (028), `effects`
+  (036), store slots (028).
 
   Java 8 POJO, hand-written builder, equals/hashCode/toString. Same shape conventions
   as the existing `CharacterDbDto` in `kafka.sync.db.character`.

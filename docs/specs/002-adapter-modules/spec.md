@@ -129,7 +129,8 @@ consecutiveErrors }` — populated by `cdc-engine` per cycle; surfaced through t
     `module.onDisconnect()`. Reverse order matches resource-acquisition ordering for
     future cross-module deps.
 
-- [done] R6. `HeartbeatEvent` MUST carry `List<ModuleStatus> enabledModules`.
+- [done] R6. `HeartbeatEvent` MUST carry `List<ModuleStatus> enabledModules` (optional on the wire: a `HEADLESS`
+  sender, [`001`](../001-adapter-bootstrap.md) R7a, sends an empty list).
   `AdapterModule` defines a `default ModuleStatus currentStatus()` method returning
   `{name, registry-managed-state, empty Stats}`; modules override to surface module-
   specific stats (e.g. db-sync injects `pool` from `JdbcConnectionSource`). Adapter-
