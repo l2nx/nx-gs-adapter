@@ -14,7 +14,7 @@ here are drop-in: bump the version and restart.
   what changed, and what to do.
 - The documentation always describes the current version.
 
-## nx-gs-adapter-api 0.145.0, core 0.60.0, db-migrations 0.8.0: `ItemSource.PRIVATE_STORE` becomes `TRADE`
+## nx-gs-adapter-api 0.145.1, core 0.60.1, db-migrations 0.8.1: `ItemSource.PRIVATE_STORE` becomes `TRADE`
 
 - **Breaking (source, binary and wire).** The item source of a deal in a character's store is renamed from
   `PRIVATE_STORE` to `TRADE`; `PRIVATE_STORE` is removed in the same release, with no `@Deprecated` copy. The direct

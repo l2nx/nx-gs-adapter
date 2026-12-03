@@ -14,7 +14,7 @@ description: Шаги обновления адаптера через breaking 
   что изменилось и что делать.
 - Документация всегда описывает текущую версию.
 
-## nx-gs-adapter-api 0.145.0, core 0.60.0, db-migrations 0.8.0: `ItemSource.PRIVATE_STORE` становится `TRADE`
+## nx-gs-adapter-api 0.145.1, core 0.60.1, db-migrations 0.8.1: `ItemSource.PRIVATE_STORE` становится `TRADE`
 
 - **Несовместимо (исходники, бинарно и на проводе).** Источник предмета для сделки в магазине персонажа переименован
   из `PRIVATE_STORE` в `TRADE`; `PRIVATE_STORE` удаляется в том же релизе, без копии с `@Deprecated`. Прямой обмен
