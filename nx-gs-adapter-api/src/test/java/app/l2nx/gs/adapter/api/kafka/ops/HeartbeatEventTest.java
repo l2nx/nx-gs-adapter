@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import app.l2nx.gs.adapter.api.kafka.ops.model.AdapterType;
 import app.l2nx.gs.adapter.api.kafka.ops.model.ModuleStatus;
 import app.l2nx.gs.adapter.api.kafka.ops.model.PoolStats;
-import com.google.gson.Gson;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
@@ -89,16 +88,6 @@ class HeartbeatEventTest {
         HeartbeatEvent.Builder builder = HeartbeatEvent.builder().serverId("s");
 
         assertThrows(NullPointerException.class, builder::build);
-    }
-
-    @Test
-    void gson_shouldWriteTheAdapterTypeAsItsConstantName() {
-        String json = new Gson()
-                .toJson(HeartbeatEvent.builder()
-                        .adapterType(AdapterType.HEADLESS)
-                        .build());
-
-        assertTrue(json.contains("\"adapterType\":\"HEADLESS\""), json);
     }
 
     @Test

@@ -7,7 +7,6 @@ package app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model;
 public enum Intention {
     IDLE,
 
-    /** Passive ready state, reacting to events. */
     ACTIVE,
 
     SIT,

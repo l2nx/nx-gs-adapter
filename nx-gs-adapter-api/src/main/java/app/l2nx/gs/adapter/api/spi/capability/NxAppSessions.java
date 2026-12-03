@@ -26,8 +26,7 @@ public interface NxAppSessions {
 
     /**
      * Check mode of {@link #start}: the same checks and refusals in the start's order, with no side effects (no spot,
-     * no placement, no {@link OfflineSessionHost} call). Skipping {@code placeInWorld} misses no refusal: it repeats
-     * rules the host's steps already checked.
+     * no placement, no {@link OfflineSessionHost} call).
      *
      * @param spotPool validated and trimmed by {@link AppSessionStartRequest#normalizeSpotPool}, as a start's
      * @param spotId validated by {@link AppSessionStartRequest#requireValidSpotId}, as a start's
