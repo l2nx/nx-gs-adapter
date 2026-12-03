@@ -218,4 +218,5 @@
     </changeSet>
 
     <include file="0015-agnostic-contract.sql" relativeToChangelogFile="true"/>
+    <include file="0019-trade-item-source.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

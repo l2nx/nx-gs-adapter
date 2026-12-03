@@ -32,7 +32,7 @@ public enum ItemSource {
     /** Dropped on death; the row names the killer when known. */
     DEATH_DROP,
 
-    /** A fee the game charged: teleport, service, tax. The fee of a private store sale is not one. */
+    /** A fee the game charged: teleport, service, tax. The fee of a trade is not one. */
     FEE,
 
     NPC_BUY,
@@ -43,7 +43,7 @@ public enum ItemSource {
 
     EXCHANGE,
 
-    PRIVATE_STORE,
+    TRADE,
 
     MAIL,
 

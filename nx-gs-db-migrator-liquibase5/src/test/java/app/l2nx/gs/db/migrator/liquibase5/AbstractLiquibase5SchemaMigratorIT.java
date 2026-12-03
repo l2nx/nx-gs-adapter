@@ -50,7 +50,7 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
     }
 
     private int changesetCount() {
-        return mysqlFamily() ? 15 : 14;
+        return mysqlFamily() ? 16 : 15;
     }
 
     protected TestConnectionSource source() {
@@ -96,6 +96,7 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
                     "EXECUTED");
             expected.put("0017-offline-sessions-renamed-values", "EXECUTED");
             expected.put("0018-offline-sessions-value-checks", "EXECUTED");
+            expected.put("0019-offline-sessions-trade-item-source", "EXECUTED");
             assertEquals(expected, actual);
             assertTrue(columnExists(RECEIPTS, "steps_done_at"));
         }

@@ -192,7 +192,7 @@ here. A consumer joins on it and never parses it. `null` when no such event exis
 | `source`        | `sourceRefId`                                                                                                  |
 | --------------- | -------------------------------------------------------------------------------------------------------------- |
 | `EXCHANGE`      | `PrivateTradeFinishedEvent.tradeId`                                                                            |
-| `PRIVATE_STORE` | `PrivateStorePurchaseEvent.eventId`                                                                            |
+| `TRADE`         | `PrivateStorePurchaseEvent.eventId`                                                                            |
 | `MAIL`          | `mailId` of the mail lifecycle event; a host may reuse mail ids, so a join also needs the session's time range |
 | any other       | `null`, unless a build has a matching event to name                                                            |
 
@@ -218,7 +218,7 @@ A closed enum, constant name on the wire, read leniently with `fromToken`. Sign 
 | `NPC_SELL`         | The character sold to an NPC: goods lost, payment gained                              | `+` `-` | `sourceNpcId`                                                    |
 | `MULTISELL`        | Exchange by an NPC list: product gained, ingredients lost                             | `+` `-` | `sourceNpcId` when known                                         |
 | `EXCHANGE`         | Direct exchange with a character (the trade window)                                   | `+` `-` | `sourceCharacterId`, `sourceRefId`                               |
-| `PRIVATE_STORE`    | Deal in a private store, on either side                                               | `+` `-` | `sourceCharacterId`, `sourceRefId`                               |
+| `TRADE`            | Deal in a character's store, on either side                                           | `+` `-` | `sourceCharacterId`, `sourceRefId`                               |
 | `MAIL`             | Attachment received, sent, returned or paid for                                       | `+` `-` | `sourceCharacterId`, `sourceRefId`                               |
 | `PARTY_DISTRIBUTE` | Loot handed out by the party rule                                                     | `+`     | `sourceCharacterId` when another member's kill or pickup gave it |
 | `WAREHOUSE`        | Put into or taken from a warehouse                                                    | `+` `-` |                                                                  |
@@ -228,10 +228,11 @@ A closed enum, constant name on the wire, read leniently with `fromToken`. Sign 
 | `DONATE`           | Granted by a paid purchase                                                            | `+`     |                                                                  |
 | `PLATFORM`         | Changed by a platform command while the session ran                                   | `+` `-` |                                                                  |
 
-Trade canon: `EXCHANGE` is the direct exchange between two characters, a `trade` is a deal in a private store. In this
-api release the store deal still travels as `PRIVATE_STORE`; it becomes `TRADE` in a later api release, after every game
-server of the tenant restarted on the host that sends `EXCHANGE`, so `TRADE` never carries two meanings on the wire at
-once ([`044`](044-chronicle-agnostic-contract-delivery.md) §4).
+Trade canon: `EXCHANGE` is the direct exchange between two characters, `TRADE` a deal in a character's store. The
+store deal travelled as `PRIVATE_STORE` until every game server of the tenant restarted on the host that sends
+`EXCHANGE`; only the api release after that gate named it `TRADE`, so `TRADE` never carries two meanings on the wire at
+once ([`044`](044-chronicle-agnostic-contract-delivery.md) §4). The stored session results of the host table are
+rewritten from `PRIVATE_STORE` to `TRADE` by changeset `0019`.
 
 ### `ExperienceSource`
 
@@ -445,7 +446,7 @@ exists.
 - **Closed enums, not `WellKnown*`.** The set is a contract of the platform's storage. The raw token stays available
   in `untracked.process`, so a build-specific operation is not lost, per the rule that the wire carries the canonical
   vocabulary with the raw token alongside.
-- **`TRADE` became `EXCHANGE`; the store deal keeps `PRIVATE_STORE` until the gate** (owner, 2026-12-02,
+- **`TRADE` became `EXCHANGE`; the store deal became `TRADE` only after the gate** (owner, 2026-12-02,
   [l2nx/nx-gs-adapter#77](https://github.com/l2nx/nx-gs-adapter/issues/77)): the platform trade canon names a store deal
   `trade` and the window exchange `exchange`. `ItemSource.TRADE` first meant the window exchange; renaming both in one
   release would give `TRADE` two meanings while old hosts still send it. Rejected: one release for both renames.

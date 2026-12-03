@@ -45,7 +45,7 @@ class ItemSourceTest {
                 "NPC_SELL",
                 "MULTISELL",
                 "EXCHANGE",
-                "PRIVATE_STORE",
+                "TRADE",
                 "MAIL",
                 "PARTY_DISTRIBUTE",
                 "WAREHOUSE",
