@@ -179,8 +179,7 @@ D1 and P1 are independent and start in parallel; A1 does not wait for the api.
 
 ### 2.2 D2 progress: decisions taken during delivery
 
-D2 is implemented in the working trees of the platform repos and not released. Owner decisions taken while building it
-(2026-12-02), each refining a step 2 item above:
+Owner decisions taken while building D2 (2026-12-02), each refining a step 2 item above:
 
 - **nx-libs `common` depends on the api** (`nx-gs-adapter-api` 0.142.0): no copies of api vocabularies in the shared
   library. `CharacterClassShortDto` carries the api `CharacterClassTier`, and its own six-value `CharacterRace` copy is
@@ -199,6 +198,20 @@ D2 is implemented in the working trees of the platform repos and not released. O
   class-change receipts are not converted (a retry across the restart answers with an error, accepted).
 - **Tier of a class on an old core** is `NULL` in the roster until the host restarts (re-synced after D3); olympiad
   events derive the tier from the server's class tree.
+
+### 2.3 Delivery status
+
+| Step   | State                                                                                                                                                                                                                                                                                                           |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1, P1 | released 2026-12-02                                                                                                                                                                                                                                                                                             |
+| D2     | on prod 2026-12-02                                                                                                                                                                                                                                                                                              |
+| D3     | the host on core 0.59.0, every game server restarted at the 2026-12-03 restart                                                                                                                                                                                                                                  |
+| gate 1 | passed 2026-12-03: every game server except `purpose = TEST` reports core 0.59.0, the new form arrives                                                                                                                                                                                                          |
+| D4     | on prod 2026-12-03: api 0.145.1, core 0.60.1, db-migrations 0.8.1; legacy mappings dropped; stored `PRIVATE_STORE` session result rows and aggregates renamed to `TRADE`, missing class tiers filled from the class templates (migration of nx-gameservers v0.266.0, both replicas stopped, 21 min of downtime) |
+| D5     | the host on core 0.60.1 merged 2026-12-03, live after the 2026-12-04 restart                                                                                                                                                                                                                                    |
+| gate 2 | every game server except `purpose = TEST` reports core 0.60.1; checked after the 2026-12-04 restart                                                                                                                                                                                                             |
+| D6     | after gate 2 ([l2nx/nx-gameservers#255](https://github.com/l2nx/nx-gameservers/issues/255))                                                                                                                                                                                                                     |
+| A1, A2 | done; A3 not started ([l2nx/nx-pulse#17](https://github.com/l2nx/nx-pulse/issues/17))                                                                                                                                                                                                                           |
 
 ## 3. Value tables (old → new)
 
