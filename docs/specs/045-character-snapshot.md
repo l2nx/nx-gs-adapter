@@ -2,8 +2,8 @@
 
 > Owner: @n1rmata
 > Status: the api side (R1-R7) is implemented in the breaking api release of
-> [l2nx/nx-gs-adapter#76](https://github.com/l2nx/nx-gs-adapter/issues/76) ([`044`](044-chronicle-agnostic-contract-delivery.md)); the host emission (R8) and the headless source (R9) are
-> open.
+> [l2nx/nx-gs-adapter#76](https://github.com/l2nx/nx-gs-adapter/issues/76) ([`044`](044-chronicle-agnostic-contract-delivery.md)); the host emission (R8) is on prod since the 2026-12-03 game
+> server restart (bohpts-core release `4e351558a`); the headless source (R9) is open.
 > Issue: [l2nx/nx-gameservers#236](https://github.com/l2nx/nx-gameservers/issues/236).
 > Counterparts: `nx-gameservers/docs/specs/096-pvp-kills.md` (storage `gs.pvp_kills`),
 > `nx-pulse/docs/specs/001-headless-sessions/protocol-essence-557.md` §9.4 (headless mapping),
@@ -68,7 +68,7 @@ pvpKillType` and `@Nullable PvpKillContext pvpKillContext` ([`019`](019-death-st
 character.characterId`.
 - [done] R7. The partition key of `CharacterDeathEvent` is `character.characterId` (8-byte big-endian), the same as
   for `CharacterPresenceEvent`.
-- [todo] R8. A host MUST take the type and the context from its own PvP / PK decision for the same death (the rule
+- [done] R8. A host MUST take the type and the context from its own PvP / PK decision for the same death (the rule
   that grows its pvp and pk counters), and build both snapshots on the game thread at the moment of death; party and
   command channel ids are the same UUIDs as in `RaidKillEvent`. A host without stable party or command channel ids
   sends `null`.
