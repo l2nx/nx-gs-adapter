@@ -283,7 +283,12 @@ class OfflineFishingCommandsTest {
                     "NO_FISHING_EXPERTISE",
                     "BAIT_LEVEL_MISMATCH",
                     "INVENTORY_FULL",
-                    "OVERWEIGHT"));
+                    "OVERWEIGHT",
+                    "INVALID_CREDENTIALS",
+                    "INVALID_SEALED_CREDENTIAL",
+                    "ACCOUNT_IN_GAME",
+                    "IN_COMBAT",
+                    "ACCOUNT_OWNED_BY_OTHER"));
             Set<String> actual = new HashSet<String>();
             for (AppSessionRefusalReason reason : AppSessionRefusalReason.values()) {
                 actual.add(reason.name());

@@ -3,12 +3,13 @@ package app.l2nx.gs.adapter.api.kafka.commands.session.model;
 import app.l2nx.gs.adapter.api.kafka.commands.session.AppSessionRefusal;
 
 /**
- * Stable {@code extensions.reason} of a refused app-session command; the wire value is the constant name and the host
- * never sends player-facing text. Extras travel under the keys of {@link AppSessionRefusal}.
+ * Stable {@code extensions.reason} of a refused app-session command; the wire value is the constant name. Extras travel
+ * under the keys of {@link AppSessionRefusal}.
  *
  * <p>{@code CommandStatus} per reason: {@code VALIDATION_FAILED} for {@link #INVALID_ROD}, {@link #INVALID_BAIT},
  * {@link #BAIT_LEVEL_MISMATCH}, {@link #INVALID_DURATION}, {@link #INVALID_FISHING_SHOT},
- * {@link #FISHING_SHOT_GRADE_MISMATCH}; {@code FORBIDDEN} for {@link #CHARACTER_BANNED}, {@link #CHARACTER_JAILED};
+ * {@link #FISHING_SHOT_GRADE_MISMATCH}, {@link #INVALID_SEALED_CREDENTIAL}; {@code FORBIDDEN} for
+ * {@link #CHARACTER_BANNED}, {@link #CHARACTER_JAILED}, {@link #INVALID_CREDENTIALS}, {@link #ACCOUNT_OWNED_BY_OTHER};
  * {@code INVALID_STATE} for every other reason.</p>
  */
 public enum AppSessionRefusalReason {
@@ -73,5 +74,18 @@ public enum AppSessionRefusalReason {
     INVENTORY_FULL,
 
     /** Carries {@code requiredWeight} and {@code freeWeight}. */
-    OVERWEIGHT
+    OVERWEIGHT,
+
+    /** The game account refused the password; the app drops the stored credential. */
+    INVALID_CREDENTIALS,
+
+    INVALID_SEALED_CREDENTIAL,
+
+    ACCOUNT_IN_GAME,
+
+    /** The game server refused the logout; the session goes on. */
+    IN_COMBAT,
+
+    /** The password is right, but the platform holds the game account as another user's. */
+    ACCOUNT_OWNED_BY_OTHER
 }

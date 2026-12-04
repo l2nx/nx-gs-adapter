@@ -50,7 +50,8 @@ sequenceDiagram
   that kind of session refuses `INVALID_STATE`. The session end on presence is `LogoutReason.STOPPED`.
 - R5. `SyncAccountCharactersCommand`: `login` (`String`, required, the game account login, lowercased), `credential`
   (`SessionCredential?`), `deadline`. Result: `characterIds` (`List<Long>`), the complete list of the account's
-  characters on the server; the executor publishes a `CharacterDbDto` for each before replying. The platform treats
+  characters on the server; the executor publishes a `CharacterDbDto` for each before replying. A `credential` whose
+  `login` differs from `login` is refused `VALIDATION_FAILED`: the reply is read as this account's list. The platform treats
   characters of the account missing from the list as deleted.
 - R6. `SessionCredential {login, sealedCredential}`: the account login and the opaque sealed credential the app got from
   `POST /pulse/v1/login`. Needed by an adapter that logs in as a client; an in-JVM adapter ignores it. It is a secret:
@@ -66,6 +67,8 @@ sequenceDiagram
 
 ## Decisions
 
+- **No `CheckSessionCommand` for now** (owner, 2026-12-04): the R31 check of [`spec.md`](spec.md) is not taken for
+  these commands; one can be added later without breaking the contract.
 - **Transport-agnostic names** (owner, 2026-12-04): the command names the action on the platform's entity (a session,
   a row of the session journal), not the transport. Rejected: `StartHeadlessSession` and friends (transport in the
   name); `EnterWorld` / `LeaveWorld` (a client protocol step, not the entity).

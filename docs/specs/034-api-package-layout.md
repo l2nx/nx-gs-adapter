@@ -128,7 +128,7 @@ the slice's contract from its supporting types. The same smell exists inside cor
   | `kafka.sync.settings`                         | `SettingsSyncEvent` envelope (root)                                                               |
   | `kafka.sync.settings.app`                     | `AppSettings` and its domain groups (one aggregate, flat package)                                 |
   | `kafka.commands.offline.fishing`              | `Start/StopOfflineFishingCommand` and `Start/StopOfflineFishingResult`                            |
-  | `kafka.commands.session`                      | `AppSessionRefusal` (extension keys); `AppSessionRefusalReason`, `AlreadyActiveScope` in `model/` |
+  | `kafka.commands.session`                      | `AppSessionRefusal` (extension keys), `AppSessionCheckResult`, `Start/StopSessionCommand`, `SyncAccountCharactersCommand` and their results; `AppSessionRefusalReason`, `AlreadyActiveScope`, `SessionCredential` in `model/` |
 
 ## Compatibility
 

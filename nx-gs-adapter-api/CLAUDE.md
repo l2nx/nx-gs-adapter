@@ -52,7 +52,8 @@ assuming):
   `server.online` (family key `serveronline`), `sync`; `push` — facts published by platform services (not the host) to
   `<tenant>.push.events` for nx-social pushes
 - **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `gd`, `item`,
-  `mail`, `offline.fishing`, `privatestore`, `session` (shared app-session refusal vocabulary and `AppSessionCheckResult`),
+  `mail`, `offline.fishing`, `privatestore`, `session` (shared app-session refusal vocabulary, `AppSessionCheckResult`, and the session commands
+  `StartSession` / `StopSession` / `SyncAccountCharacters` with `SessionCredential`, spec 009 `session.md`),
   `sync`, `telegram`
 
 The command group is a code-organization bucket only — the commands topic stays single.

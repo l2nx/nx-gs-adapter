@@ -1263,7 +1263,7 @@ unchanged.
 
 ## Session commands
 
-> Design approved 2026-12-04, not released yet: [l2nx/nx-gs-adapter#80](https://github.com/l2nx/nx-gs-adapter/issues/80).
+> Since api `0.147.0`: [l2nx/nx-gs-adapter#80](https://github.com/l2nx/nx-gs-adapter/issues/80).
 > Full contract, decisions and refusal reasons: [`session.md`](./session.md). An adapter without a handler answers
 > `UNSUPPORTED_COMMAND`.
 
@@ -1297,7 +1297,8 @@ without a reason when the host cannot end that kind of session.
 
 **Purpose.** Publish the characters of a game account on the server (one `CharacterDbDto` each) and return their ids.
 
-**Inputs.** `login` (`String`), `credential` (`SessionCredential?`), `ownerVerified`, `deadline`.
+**Inputs.** `login` (`String`), `credential` (`SessionCredential?`, its `login` equal to `login`), `ownerVerified`,
+`deadline`.
 
 **Result** (`SyncAccountCharactersResult`): `characterIds` (`List<Long>`), the complete list; the platform treats
 characters of the account missing from it as deleted.
