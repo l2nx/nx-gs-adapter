@@ -58,7 +58,8 @@ sequenceDiagram
 - R7. New `AppSessionRefusalReason` values: `INVALID_CREDENTIALS` (the account refused the password, the app drops the
   stored credential; status `FORBIDDEN`), `INVALID_SEALED_CREDENTIAL` (the credential cannot be opened;
   `VALIDATION_FAILED`), `ACCOUNT_IN_GAME` (the login server refused because the account is in game; `INVALID_STATE`),
-  `IN_COMBAT` (the game server refused the logout; `INVALID_STATE`, the session goes on). Reused: `ALREADY_ACTIVE`
+  `IN_COMBAT` (the game server refused the logout; `INVALID_STATE`, the session goes on), `ACCOUNT_OWNED_BY_OTHER` (the
+  password is right, but the platform holds the account as another user's by a stronger source; `FORBIDDEN`). Reused: `ALREADY_ACTIVE`
   (session limit). A character absent from the account is `NOT_FOUND` without a reason; an infrastructure failure is
   `UNAVAILABLE` without a reason.
 - R8. An adapter without a handler answers `UNSUPPORTED_COMMAND` (adapter-emitted, as for any unknown type).

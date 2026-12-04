@@ -58,7 +58,7 @@ final class NoOpAppSessions implements NxAppSessions {
     }
 
     @Override
-    public List<OfflineSession> findOpenByMasterAccount(UUID masterAccountId, ActivityType activity) {
+    public List<OfflineSession> findOpenByUser(UUID userId, ActivityType activity) {
         return Collections.emptyList();
     }
 
@@ -68,8 +68,7 @@ final class NoOpAppSessions implements NxAppSessions {
     }
 
     @Override
-    public CompletableFuture<Optional<OfflineSession>> findLastStartedByMasterAccount(
-            UUID masterAccountId, ActivityType activity) {
+    public CompletableFuture<Optional<OfflineSession>> findLastStartedByUser(UUID userId, ActivityType activity) {
         return notWired();
     }
 

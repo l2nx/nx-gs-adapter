@@ -531,7 +531,7 @@ Every command carries `initiator` (`CommandInitiator`, spec R30): `source`, `use
 is not owner-scoped: it may come from a platform service, with `getUserId()` `null`.
 
 - The acting player is `cmd.getInitiator().getUserId()`; the request IP is `getIp()`. Use them for
-  per-master-account and per-IP rules and write the initiator into your command log.
+  per-user and per-IP rules and write the initiator into your command log.
 - It is context, not authorization: the platform authorized the command before sending it.
 - `ip` and `email` are often `null` (a service source, a user without email, an S2S path). A rule that
   needs the IP treats `null` as "limits nothing", never as a match.

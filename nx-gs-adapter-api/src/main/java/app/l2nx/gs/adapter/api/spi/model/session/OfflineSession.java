@@ -20,7 +20,7 @@ public final class OfflineSession {
     private final long characterId;
     private final ActivityType activity;
     private final String accountName;
-    private final @Nullable UUID masterAccountId;
+    private final @Nullable UUID userId;
     private final @Nullable String hwid;
     private final @Nullable String initiatorIp;
     private final String spotPool;
@@ -44,7 +44,7 @@ public final class OfflineSession {
             long characterId,
             ActivityType activity,
             String accountName,
-            @Nullable UUID masterAccountId,
+            @Nullable UUID userId,
             @Nullable String hwid,
             @Nullable String initiatorIp,
             String spotPool,
@@ -66,7 +66,7 @@ public final class OfflineSession {
         this.characterId = characterId;
         this.activity = Objects.requireNonNull(activity, "OfflineSession.activity is required");
         this.accountName = Objects.requireNonNull(accountName, "OfflineSession.accountName is required");
-        this.masterAccountId = masterAccountId;
+        this.userId = userId;
         this.hwid = hwid;
         this.initiatorIp = initiatorIp;
         this.spotPool = Objects.requireNonNull(spotPool, "OfflineSession.spotPool is required");
@@ -109,8 +109,8 @@ public final class OfflineSession {
         return accountName;
     }
 
-    public @Nullable UUID getMasterAccountId() {
-        return masterAccountId;
+    public @Nullable UUID getUserId() {
+        return userId;
     }
 
     /** {@code null} when the host has none. */
@@ -186,9 +186,8 @@ public final class OfflineSession {
     }
 
     /**
-     * The running block the last graceful stop stored, for the host to seed its recorder with, so the end carries the
-     * whole session. Set only on views a restore hands to {@link OfflineSessionHost#placeInWorld} and
-     * {@link OfflineSessionHost#startAction} (empty: nothing to carry); {@code null} elsewhere or when no block survived.
+     * The block the last graceful stop stored, for the host to seed its recorder with. Set only on views a restore
+     * hands to {@link OfflineSessionHost#placeInWorld} and {@link OfflineSessionHost#startAction}; {@code null} elsewhere.
      */
     public @Nullable SessionResult getCarriedResult() {
         return carriedResult;
@@ -210,7 +209,7 @@ public final class OfflineSession {
                 .characterId(characterId)
                 .activity(activity)
                 .accountName(accountName)
-                .masterAccountId(masterAccountId)
+                .userId(userId)
                 .hwid(hwid)
                 .initiatorIp(initiatorIp)
                 .spotPool(spotPool)
@@ -249,7 +248,7 @@ public final class OfflineSession {
                 && idempotencyKey.equals(that.idempotencyKey)
                 && activity == that.activity
                 && accountName.equals(that.accountName)
-                && Objects.equals(masterAccountId, that.masterAccountId)
+                && Objects.equals(userId, that.userId)
                 && Objects.equals(hwid, that.hwid)
                 && Objects.equals(initiatorIp, that.initiatorIp)
                 && spotPool.equals(that.spotPool)
@@ -270,7 +269,7 @@ public final class OfflineSession {
                 characterId,
                 activity,
                 accountName,
-                masterAccountId,
+                userId,
                 hwid,
                 initiatorIp,
                 spotPool,
@@ -309,7 +308,7 @@ public final class OfflineSession {
         private long characterId;
         private @Nullable ActivityType activity;
         private @Nullable String accountName;
-        private @Nullable UUID masterAccountId;
+        private @Nullable UUID userId;
         private @Nullable String hwid;
         private @Nullable String initiatorIp;
         private @Nullable String spotPool;
@@ -352,8 +351,8 @@ public final class OfflineSession {
             return this;
         }
 
-        public Builder masterAccountId(@Nullable UUID masterAccountId) {
-            this.masterAccountId = masterAccountId;
+        public Builder userId(@Nullable UUID userId) {
+            this.userId = userId;
             return this;
         }
 
@@ -444,7 +443,7 @@ public final class OfflineSession {
                     characterId,
                     activity,
                     accountName,
-                    masterAccountId,
+                    userId,
                     hwid,
                     initiatorIp,
                     spotPool,

@@ -215,18 +215,15 @@ final class AppSessionsFacade implements NxAppSessions {
     }
 
     @Override
-    public List<OfflineSession> findOpenByMasterAccount(UUID masterAccountId, ActivityType activity) {
+    public List<OfflineSession> findOpenByUser(UUID userId, ActivityType activity) {
         AppSessionEngine e = engine;
-        if (e == null || masterAccountId == null || activity == null) {
+        if (e == null || userId == null || activity == null) {
             return Collections.emptyList();
         }
         try {
-            return e.findOpenByMasterAccount(masterAccountId, activity);
+            return e.findOpenByUser(userId, activity);
         } catch (Throwable t) {
-            log.error(
-                    "App sessions: findOpenByMasterAccount threw {}",
-                    t.getClass().getName(),
-                    t);
+            log.error("App sessions: findOpenByUser threw {}", t.getClass().getName(), t);
             return Collections.emptyList();
         }
     }
@@ -246,22 +243,19 @@ final class AppSessionsFacade implements NxAppSessions {
     }
 
     @Override
-    public CompletableFuture<Optional<OfflineSession>> findLastStartedByMasterAccount(
-            UUID masterAccountId, ActivityType activity) {
+    public CompletableFuture<Optional<OfflineSession>> findLastStartedByUser(UUID userId, ActivityType activity) {
         AppSessionEngine e = engine;
         if (e == null) {
             return notReady();
         }
-        if (masterAccountId == null) {
+        if (userId == null) {
             return CompletableFuture.completedFuture(Optional.<OfflineSession>empty());
         }
         try {
-            return e.findLastStartedByMasterAccount(masterAccountId, activity);
+            return e.findLastStartedByUser(userId, activity);
         } catch (Throwable t) {
             log.error(
-                    "App sessions: findLastStartedByMasterAccount threw {}",
-                    t.getClass().getName(),
-                    t);
+                    "App sessions: findLastStartedByUser threw {}", t.getClass().getName(), t);
             return failed(t);
         }
     }

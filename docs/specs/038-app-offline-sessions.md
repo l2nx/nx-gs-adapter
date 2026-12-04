@@ -118,8 +118,8 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   `AppRules` follow one canon: domain > feature group > field, every field of a feature (its `enabled` included) inside
   its group. See [App settings file](#app-settings-file).
 - [done] R21. The adapter MUST give the host a read of session facts for its start rules, so the host never queries
-  `l2nx_*`: the open sessions of a master account, every open session of a type (the host's limits and spot pick at
-  `hostReady`, before the restore), the last real start of a master account's session of a type (the fishing cooldown)
+  `l2nx_*`: the open sessions of a user, every open session of a type (the host's limits and spot pick at
+  `hostReady`, before the restore), the last real start of a user's session of a type (the fishing cooldown)
   and the last real start of a character's session of a type (the private-store cooldown, R23). See
   [Session-history read](#session-history-read).
 - [done] R22. Every `hwid` and IP the adapter sends to the platform or stores in its table MUST pass
@@ -127,7 +127,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
 - [host rule] R23. A new app private-store start (sell, package sell or buy) of a character MUST be refused with
   `COOLDOWN` plus `retryAt` while less than `app.session.trade.start-cooldown-minutes` passed since the real start of
   that character's previous app private-store session (owner decision 2026-10-23, against fast price dumping). The
-  scope is the character, not the master account; only app sessions count (`OFFLINE_TRADE`; a store opened in
+  scope is the character, not the user; only app sessions count (`OFFLINE_TRADE`; a store opened in
   the game does not); stopping a store is never refused. The host enforces it; the adapter carries the key (R20) and
   the read (R21). Released in api 0.112.0, core 0.46.0, db-migrations 0.4.0.
 - [done] R24. **A session end reaches the platform.** The end event is no longer fire-and-forget: the row records
@@ -309,9 +309,9 @@ void hostReady();                                          // the world is loade
 ClientLoginOutcome onClientLogin(long characterId);        // synchronous, bounded wait: CLOSED(session) | NONE | PENDING
 Optional<OfflineSession> findActive(long characterId);     // in-memory, game-thread safe
 CompletableFuture<Boolean> updateTypeState(UUID sessionId, @Nullable String typeStateJson);
-List<OfflineSession> findOpenByMasterAccount(UUID masterAccountId, ActivityType activity);         // R21, in-memory
+List<OfflineSession> findOpenByUser(UUID userId, ActivityType activity);         // R21, in-memory
 List<OfflineSession> findOpen(ActivityType activity);                                              // R21, in-memory
-CompletableFuture<Optional<OfflineSession>> findLastStartedByMasterAccount(UUID masterAccountId, ActivityType activity); // R21, table
+CompletableFuture<Optional<OfflineSession>> findLastStartedByUser(UUID userId, ActivityType activity); // R21, table
 CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(long characterId, ActivityType activity);           // R21, table
 ```
 
@@ -408,7 +408,7 @@ Table `l2nx_offline_sessions`, owned by the adapter and created by the changelog
 | `idempotency_key`      | `uuid` NOT NULL UNIQUE        | start idempotency: a repeated command finds the created session                                                                                                                                                                                                                                                  |
 | `character_id`         | `bigint` NOT NULL             | character; history and rollback                                                                                                                                                                                                                                                                                  |
 | `active_character_id`  | `bigint` NULL UNIQUE          | equals `character_id` while the session runs, `NULL` once closed: at most one active session per character (all three engines allow many `NULL` in a unique index)                                                                                                                                               |
-| `master_account_id`    | `uuid` NULL                   | master-account limit (host rule, read through R21); taken from the command's `initiator.userId`                                                                                                                                                                                                                  |
+| `user_id`    | `uuid` NULL                   | user limit (host rule, read through R21); taken from the command's `initiator.userId`                                                                                                                                                                                                                  |
 | `activity`             | `varchar(32)` NOT NULL        | the session's `ActivityType`: `OFFLINE_FISHING`, `OFFLINE_TRADE` (app private store); a CHECK allows only these two                                                                                                                                                                                            |
 | `account_name`         | `varchar(45)` NOT NULL        | per-account limit                                                                                                                                                                                                                                                                                                |
 | `hwid`                 | `varchar(300)` NULL           | snapshot of the character's hwid for the host's one-fishing-per-device limit; a placeholder or empty value is stored as `NULL` (R22); `NULL` means no per-device limit; kept for investigations                                                                                                                  |
@@ -427,9 +427,9 @@ Table `l2nx_offline_sessions`, owned by the adapter and created by the changelog
 | `result`               | `clob` NULL                   | the session's result as JSON, written by the close (R27, changeset `0014-offline-sessions-result`); `NULL` when there is none. On an open row the running block, from a graceful stop until a restore placed the character. Read only to publish the end and by a restore                                        |
 
 Indexes: `UNIQUE(active_character_id)`, `UNIQUE(active_spot_key)`, `UNIQUE(idempotency_key)`,
-`(account_name, ended_at)`, `(hwid, ended_at)`, `(master_account_id, ended_at)`,
-`(master_account_id, activity, started_at)` (R21, the fishing cooldown read; changeset
-`0009-offline-sessions-master-account-activity-started-index`), `(character_id, activity, started_at)` (R21, the
+`(account_name, ended_at)`, `(hwid, ended_at)`, `(user_id, ended_at)`,
+`(user_id, activity, started_at)` (R21, the fishing cooldown read; changeset
+`0009-offline-sessions-master-account-activity-started-index`; the column and the two `user` indexes were renamed by `0020`-`0022`), `(character_id, activity, started_at)` (R21, the
 private-store cooldown read, see [Session-history read](#session-history-read); changeset
 `0010-offline-sessions-character-activity-started-index`), `(character_id, started_at)` (from the table's first
 changeset; no adapter query needs it since `0010`, kept because dropping it is a separate decision), `(ended_at)` (the
@@ -619,7 +619,7 @@ snapshot carries, with its snapshot path.
 | `app.session.trade.enabled`                        | boolean | `true` / `false`                                                                  | `false`                       | the app private store (`OFFLINE_TRADE`) on this server; off: `FEATURE_DISABLED`. Snapshot `appSession.trade.enabled`                                                                                                                                                                                                             |
 | `app.session.trade.start-cooldown-minutes`         | int     | 0-1440; 0 turns the rule off                                                      | `5`                           | no new private-store start (sell, package sell, buy) of a character within this many minutes after the real start of that character's previous app private-store session (`COOLDOWN`, read through R21; R23). Stopping is never limited. Snapshot `appSession.trade.startCooldownMinutes`                                                |
 | `app.session.fishing.enabled`                      | boolean | `true` / `false`                                                                  | `false`                       | offline fishing (`OFFLINE_FISHING`) on this server; off: `FEATURE_DISABLED`. `true` requires `app.session.fishing.spot-pool`. Snapshot `appSession.fishing.enabled`                                                                                                                                                                      |
-| `app.session.fishing.start-cooldown-minutes`       | int     | 0-1440                                                                            | `15`                          | no new fishing start for any character of a master account within this many minutes after the real start of that master account's previous app fishing session (`COOLDOWN`, read through R21). Snapshot `appSession.fishing.startCooldownMinutes`                                                                                        |
+| `app.session.fishing.start-cooldown-minutes`       | int     | 0-1440                                                                            | `15`                          | no new fishing start for any character of a user within this many minutes after the real start of that user's previous app fishing session (`COOLDOWN`, read through R21). Snapshot `appSession.fishing.startCooldownMinutes`                                                                                        |
 | `app.session.fishing.min-duration-minutes`         | int     | >= 1                                                                              | `30`                          | shortest fishing a start may ask for (`INVALID_DURATION` below). Snapshot `appSession.fishing.minDurationMs` (in ms)                                                                                                                                                                                                                     |
 | `app.session.fishing.max-duration-minutes`         | int     | >= `app.session.fishing.min-duration-minutes`                                     | `1440`                        | longest fishing a start may ask for (`INVALID_DURATION` above); the host's daily stop may still shorten the plan. Snapshot `appSession.fishing.maxDurationMs` (in ms)                                                                                                                                                                    |
 | `app.session.fishing.float-distance`               | int     | 90-250, game units                                                                | `170`                         | fixed distance from the fisher to the float along the spot's heading                                                                                                                                                                                                                                                                     |
@@ -804,37 +804,36 @@ in-memory read, and its two table reads complete exceptionally, as the engine's 
 run (booting, disabled, not started): neither may look like "no previous session".
 
 ```java
-List<OfflineSession> findOpenByMasterAccount(UUID masterAccountId, ActivityType activity);
+List<OfflineSession> findOpenByUser(UUID userId, ActivityType activity);
 List<OfflineSession> findOpen(ActivityType activity);
-CompletableFuture<Optional<OfflineSession>> findLastStartedByMasterAccount(UUID masterAccountId, ActivityType activity);
+CompletableFuture<Optional<OfflineSession>> findLastStartedByUser(UUID userId, ActivityType activity);
 CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(long characterId, ActivityType activity);
 ```
 
-**`findOpenByMasterAccount`** - the master-account limit ("one fishing per master account").
+**`findOpenByUser`** - the user limit ("one fishing per user").
 
-- Input: a non-null master account id and a session activity (`OFFLINE_FISHING`, `OFFLINE_TRADE`).
-- Output: every session of that activity whose `master_account_id` equals the input and that still holds its character:
+- Input: a non-null user id and a session activity (`OFFLINE_FISHING`, `OFFLINE_TRADE`).
+- Output: every session of that activity whose `user_id` equals the input and that still holds its character:
   running, waiting for the post-restart restore, a start in flight (row written, placement not finished), or an end
-  queued for a retry. Closed sessions are not in it; a row with a `NULL` master account never matches.
+  queued for a retry. Closed sessions are not in it; a row with a `NULL` user never matches.
 - Order: `startedAt` ascending, then `id`.
 - Source: the engine's memory (it holds every open session), so it returns at once, does no IO and is safe on the game
   thread. Commands arrive only after the platform connect and the engine boots before it, so a start check always sees
   a booted engine.
-- Semantics: it counts app sessions only. The host does not know the master account of a player in the game, so game fishing
+- Semantics: it counts app sessions only. The host does not know the user of a player in the game, so game fishing
   never counts against this limit; the host's per-account and per-device limits cover game and app fishing together,
   using the session's `accountName` and `hwid`. IP is not a limit subject of this read. The host's own
   per-IP limit counts an app session under `initiator_ip`
   ([`offline-fishing.md`](009-commands/offline-fishing.md) R12); the host holds that registry, the read is unchanged.
-- Concurrency: the check and the engine `start` are two steps. Two starts for different characters of one master
-  account can both pass unless the host serializes its fishing starts per master account (the table does not enforce
+- Concurrency: the check and the engine `start` are two steps. Two starts for different characters of one user can both pass unless the host serializes its fishing starts per user (the table does not enforce
   this limit).
 
 **`findOpen`** - every open session of a type, for the host's own state at `hostReady`.
 
 - Input: a session activity.
-- Output: every session of that activity that still holds its character, whatever its master account: running, waiting
+- Output: every session of that activity that still holds its character, whatever its user: running, waiting
   for the post-restart restore, a start in flight, or an end queued for a retry. Closed sessions are not in it.
-- Order, source and the no-op answer: as for `findOpenByMasterAccount` (`startedAt`, then `id`; engine memory, no IO,
+- Order, source and the no-op answer: as for `findOpenByUser` (`startedAt`, then `id`; engine memory, no IO,
   any thread; the no-op and a facade without a running engine answer an empty list).
 - Why: the host keeps its per-account and per-device limits (`accountName`, `hwid`) and its free-spot pick in its own
   memory. After a restart the sessions awaiting the restore are not in the world yet, and the restore reaches them in
@@ -845,19 +844,19 @@ CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(long char
   already holds every open row, so the list is complete before the restore starts. The spot is the one the engine
   stored, which the restore may still replace (`OfflineSessionPlacement.placed(spotId, typeState)`).
 
-**`findLastStartedByMasterAccount`** - the fishing start cooldown (`COOLDOWN`, `retryAt = startedAt + app.session.fishing.start-cooldown-minutes`).
-The cooldown is per master account: a fishing start of any character of that master account waits for the cooldown
-after the real start of the master account's previous app fishing session.
+**`findLastStartedByUser`** - the fishing start cooldown (`COOLDOWN`, `retryAt = startedAt + app.session.fishing.start-cooldown-minutes`).
+The cooldown is per user: a fishing start of any character of that user waits for the cooldown
+after the real start of the user's previous app fishing session.
 
-- Input: a non-null master account id and a session activity.
-- Output: the session of that master account and activity with the latest real start (`started_at`), open or closed,
+- Input: a non-null user id and a session activity.
+- Output: the session of that user and activity with the latest real start (`started_at`), open or closed,
   among the rows still in the table; ties go to the greater `id` (UUIDv7, time-ordered). Empty when there is none. Only
   sessions that really started count: a start still in flight (the engine holds its id in memory) is skipped, and a
-  start rolled back before it reached `STARTED` deleted its row. A row with a `NULL` master account never matches.
-- Source: a query of the few latest rows on the `(master_account_id, activity, started_at)` index on the engine's IO
+  start rolled back before it reached `STARTED` deleted its row. A row with a `NULL` user never matches.
+- Source: a query of the few latest rows on the `(user_id, activity, started_at)` index on the engine's IO
   share; the starts in flight are taken from memory after the query, and a start that settled while the query ran
   (placed or rolled back) makes the engine query again. When every row read is a start that never happened, the next
-  query reads one row more than the starts of that master account and activity in flight. At most three queries: after
+  query reads one row more than the starts of that user and activity in flight. At most three queries: after
   the third the first row it read that is not in flight answers, so starts that keep settling never hold an IO worker;
   that row may be a start that settled during the read (a stale `started_at`, or a start rolled back right then). The future completes on an adapter thread; the handler waits on its own
   thread, never on `ctx.io()`.
@@ -873,12 +872,12 @@ read.
 
 - Input: a character id and a session activity.
 - Output, order, the starts in flight or rolled back, the bounded recheck (at most three queries) and failure: as for
-  the master-account read above, with the character instead of the master account. A row with a `NULL` master account
+  the user read above, with the character instead of the user. A row with a `NULL` user
   counts here: the subject is the character.
 - Source: a query of the few latest rows on the `(character_id, activity, started_at)` index (changeset
-  `0010-offline-sessions-character-activity-started-index`), the same shape as the master-account read.
-- Name: the subject is in the name (`ByMasterAccount`, `ByCharacter`), not only in the parameter type: two overloads
-  named `findLastStarted` read alike at a call site and leave the subject to the argument. The master-account read
+  `0010-offline-sessions-character-activity-started-index`), the same shape as the user read.
+- Name: the subject is in the name (`ByUser`, `ByCharacter`), not only in the parameter type: two overloads
+  named `findLastStarted` read alike at a call site and leave the subject to the argument. The user read
   shipped as `findLastStarted(UUID, ActivityType)` in api 0.111.0 with no consumer yet; api 0.112.0 renames it, with no
   `@Deprecated` copy.
 
@@ -1076,6 +1075,18 @@ Each host phase goes to a test server first.
   carries their parameters and the session facts. Rejected: rule evaluation in the adapter (every host build has its
   own engine, and a rule in the api is a bug). Reconstructed from the layering section, unconfirmed as a dated owner
   decision.
+
+- **"Master account" is the platform user: renamed to `user`** (owner, 2026-12-04, l2nx/nx-gameservers#186). The value
+  was always the command's `initiator.userId`, a platform user id; the platform has no master-account entity, and a
+  tenant without a user portal has users too. One breaking release with #186: `AppSessionStartRequest.masterAccountId`
+  and `OfflineSession.masterAccountId` become `userId`; `findOpenByMasterAccount` / `findLastStartedByMasterAccount`
+  become `findOpenByUser` / `findLastStartedByUser`; column `l2nx_offline_sessions.master_account_id` becomes `user_id`
+  (a rename changeset, data kept) with its indexes; wire `AlreadyActiveScope.MASTER_ACCOUNT` becomes `USER` (the
+  platform reads the old token with its own mapping until the gate, root `CLAUDE.md`); app setting
+  `app.phantom.max-per-master-account` becomes `app.phantom.max-per-user` (no alias, the host ships its file in the
+  same restart). The texts of this spec, `009-commands` (`ownerVerified` "fresh master-account data" becomes "fresh
+  user-portal data") and the public pages (`configuration.md`, `modules/nx-gs-adapter-api.md`, a `migration.md`
+  section) change with the code. Rejected: keeping the name (a term of one provider in a tenant-agnostic contract).
 
 ## Open questions
 

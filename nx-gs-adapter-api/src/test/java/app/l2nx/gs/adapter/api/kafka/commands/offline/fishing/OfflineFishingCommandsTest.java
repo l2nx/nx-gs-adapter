@@ -307,7 +307,7 @@ class OfflineFishingCommandsTest {
         @Test
         void scopes_shouldCoverEveryLimit() {
             assertEquals(5, AlreadyActiveScope.values().length);
-            assertNotNull(AlreadyActiveScope.valueOf("MASTER_ACCOUNT"));
+            assertNotNull(AlreadyActiveScope.valueOf("USER"));
             assertNotNull(AlreadyActiveScope.valueOf("ACCOUNT"));
             assertNotNull(AlreadyActiveScope.valueOf("HWID"));
             assertNotNull(AlreadyActiveScope.valueOf("CHARACTER"));

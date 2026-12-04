@@ -50,7 +50,7 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
     }
 
     private int changesetCount() {
-        return mysqlFamily() ? 16 : 15;
+        return mysqlFamily() ? 18 : 17;
     }
 
     protected TestConnectionSource source() {
@@ -97,6 +97,12 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
             expected.put("0017-offline-sessions-renamed-values", "EXECUTED");
             expected.put("0018-offline-sessions-value-checks", "EXECUTED");
             expected.put("0019-offline-sessions-trade-item-source", "EXECUTED");
+            expected.put("0020-offline-sessions-user-id", "EXECUTED");
+            expected.put(
+                    mysqlFamily()
+                            ? "0022-offline-sessions-user-indexes-mariadb-mysql"
+                            : "0021-offline-sessions-user-indexes-postgresql",
+                    "EXECUTED");
             assertEquals(expected, actual);
             assertTrue(columnExists(RECEIPTS, "steps_done_at"));
         }

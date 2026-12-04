@@ -29,7 +29,7 @@ public final class FishingSessionSettings {
         return enabled;
     }
 
-    /** Minimum time between the real starts of two app fishing sessions of one master account. */
+    /** Minimum time between the real starts of two app fishing sessions of one user. */
     public int getStartCooldownMinutes() {
         return startCooldownMinutes;
     }

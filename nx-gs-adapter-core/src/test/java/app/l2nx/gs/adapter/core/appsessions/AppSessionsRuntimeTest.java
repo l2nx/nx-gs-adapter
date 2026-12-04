@@ -254,7 +254,7 @@ class AppSessionsRuntimeTest {
 
             CompletableFuture<Optional<OfflineSession>> actual = read.equals("byCharacter")
                     ? facade.findLastStartedByCharacter(7, ActivityType.OFFLINE_TRADE)
-                    : facade.findLastStartedByMasterAccount(UUID.randomUUID(), ActivityType.OFFLINE_FISHING);
+                    : facade.findLastStartedByUser(UUID.randomUUID(), ActivityType.OFFLINE_FISHING);
 
             assertEquals(state, facade.state());
             CompletionException thrown = assertThrows(CompletionException.class, actual::join);
@@ -284,7 +284,7 @@ class AppSessionsRuntimeTest {
         for (AppSessionsFacade.State state : Arrays.asList(
                 AppSessionsFacade.State.IDLE, AppSessionsFacade.State.BOOTING, AppSessionsFacade.State.DISABLED)) {
             cases.add(Arguments.of(state, "byCharacter"));
-            cases.add(Arguments.of(state, "byMasterAccount"));
+            cases.add(Arguments.of(state, "byUser"));
         }
         return cases.stream();
     }

@@ -38,7 +38,7 @@ final class JdbcOfflineSessionStore implements OfflineSessionStore {
     private static final int MYSQL_DUPLICATE_KEY = 1062;
 
     private static final String COLUMNS =
-            "id, idempotency_key, character_id, master_account_id, activity, account_name, hwid, initiator_ip,"
+            "id, idempotency_key, character_id, user_id, activity, account_name, hwid, initiator_ip,"
                     + " spot_pool, spot_id, origin_x, origin_y, origin_z, origin_heading, started_at, planned_ms,"
                     + " active_ms, return_threshold_ms, type_state, ended_at, end_reason";
 
@@ -88,11 +88,10 @@ final class JdbcOfflineSessionStore implements OfflineSessionStore {
     }
 
     @Override
-    public List<OfflineSession> findLatestStartedByMasterAccount(
-            UUID masterAccountId, ActivityType activity, int limit) {
-        return call("find the latest started sessions of a master account", c -> {
-            try (PreparedStatement ps = c.prepareStatement(latestStartedSql("master_account_id", limit))) {
-                setUuid(ps, 1, masterAccountId);
+    public List<OfflineSession> findLatestStartedByUser(UUID userId, ActivityType activity, int limit) {
+        return call("find the latest started sessions of a user", c -> {
+            try (PreparedStatement ps = c.prepareStatement(latestStartedSql("user_id", limit))) {
+                setUuid(ps, 1, userId);
                 ps.setString(2, activity.name());
                 return readAll(ps);
             }
@@ -121,7 +120,7 @@ final class JdbcOfflineSessionStore implements OfflineSessionStore {
         try {
             return call("insert session", c -> {
                 try (PreparedStatement ps = c.prepareStatement("INSERT INTO " + TABLE
-                        + " (id, idempotency_key, character_id, active_character_id, master_account_id, activity,"
+                        + " (id, idempotency_key, character_id, active_character_id, user_id, activity,"
                         + " account_name, hwid, initiator_ip, spot_pool, spot_id, active_spot_key, origin_x, origin_y,"
                         + " origin_z, origin_heading, started_at, planned_ms, active_ms, return_threshold_ms,"
                         + " type_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
@@ -129,7 +128,7 @@ final class JdbcOfflineSessionStore implements OfflineSessionStore {
                     setUuid(ps, 2, s.getIdempotencyKey());
                     ps.setLong(3, s.getCharacterId());
                     ps.setLong(4, s.getCharacterId());
-                    setUuid(ps, 5, s.getMasterAccountId());
+                    setUuid(ps, 5, s.getUserId());
                     ps.setString(6, s.getActivity().name());
                     ps.setString(7, s.getAccountName());
                     JdbcValues.setNullableString(ps, 8, s.getHwid());
@@ -408,12 +407,12 @@ final class JdbcOfflineSessionStore implements OfflineSessionStore {
                     endReasonRaw);
             return null;
         }
-        String master = rs.getString("master_account_id");
+        String userId = rs.getString("user_id");
         return OfflineSession.builder()
                 .id(UUID.fromString(id))
                 .idempotencyKey(UUID.fromString(rs.getString("idempotency_key")))
                 .characterId(rs.getLong("character_id"))
-                .masterAccountId(master == null ? null : UUID.fromString(master))
+                .userId(userId == null ? null : UUID.fromString(userId))
                 .activity(activity)
                 .accountName(rs.getString("account_name"))
                 // a row written before identifiers were normalized may still hold a placeholder

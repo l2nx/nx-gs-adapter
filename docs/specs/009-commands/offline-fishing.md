@@ -26,7 +26,7 @@ The session mechanics (table, lifecycle, events, restart) are in
   private-store and mail commands already use (`ownerVerified` per [`spec.md`](spec.md) R28, `deadline` per R23,
   `idempotencyKey` as in [`send-player-mail.md`](send-player-mail.md) R6). The initiator is the command's `initiator`
   (`CommandInitiator`, [`spec.md`](spec.md) R30), not a payload field: the session row stores `initiator.userId` as
-  `master_account_id` (the host reads it back through the session-history read for the master-account limit, which
+  `user_id` (the host reads it back through the session-history read for the user limit, which
   counts app sessions only) and `initiator.ip` as `initiator_ip` (a placeholder as `null`, returned in the session
   event). The `masterAccountId` and `initiatorIp` fields left the payload with R30 (api 0.120.0):
 
@@ -69,7 +69,7 @@ The session mechanics (table, lifecycle, events, restart) are in
   carries the command, the session and the rule parameters but evaluates no rule. The tenant-agnostic parameters are keys
   of the adapter's app settings file `l2nx-app.properties` ([`038`](../038-app-offline-sessions.md) R20), read by the host
   through `NxAppRules`; host-only rules stay in the host's own configuration. The host reads the session facts a rule
-  needs (previous start, open sessions of a master account) through the adapter's session-history read (`038` R21),
+  needs (previous start, open sessions of a user) through the adapter's session-history read (`038` R21),
   never from the table. The reason codes below are the contract. A session type the server has disabled is refused with
   `FEATURE_DISABLED`.
 - [done] R9. **Fishing shot.** A start MAY name a fishing shot (`fishingShotItemId`). The host checks that the item
@@ -132,7 +132,7 @@ Shared enum in `nx-gs-adapter-api` (names are `UPPER_SNAKE_CASE`):
 | Reason code                   | Meaning                                                                                                                                                                                                                           | Extras                         |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
 | `RECENTLY_LOGGED_OUT`         | The character left the game less than `app.session.recently-left-game-minutes` ago (default 2); the leave time is recorded on every client disconnect                                                                             | `retryAt`                      |
-| `COOLDOWN`                    | The previous app fishing session of the same master account (any character) started too recently: less than `app.session.fishing.start-cooldown-minutes` (default 15) since its real start; `retryAt` = that start + the cooldown | `retryAt`                      |
+| `COOLDOWN`                    | The previous app fishing session of the same user (any character) started too recently: less than `app.session.fishing.start-cooldown-minutes` (default 15) since its real start; `retryAt` = that start + the cooldown | `retryAt`                      |
 | `CHARACTER_ONLINE`            | The character is in the game with a client                                                                                                                                                                                        |                                |
 | `DEAD`                        | The character is dead                                                                                                                                                                                                             |                                |
 | `NEGATIVE_REPUTATION`         | The character has negative reputation (karma on HighFive)                                                                                                                                                                         |                                |
@@ -163,7 +163,7 @@ Shared enum in `nx-gs-adapter-api` (names are `UPPER_SNAKE_CASE`):
 | Scope            | Limit                                                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `CHARACTER`      | the character already has an open app session of any type (the engine's `CHARACTER_BUSY`, one active session per character)                                  |
-| `MASTER_ACCOUNT` | another fishing app session of the same master account is open; counts app sessions only, because the host does not know the master account of a game player |
+| `USER` | another fishing app session of the same user is open; counts app sessions only, because the host does not know the user of a game player |
 | `ACCOUNT`        | the game account already fishes, in game or through the app                                                                                                  |
 | `HWID`           | the device (the session's hwid snapshot) already fishes, in game or through the app; a missing or placeholder hwid is `null` and limits nothing              |
 | `IP`             | the IP already fishes, in game or through the app (R12); an app session counts under the start's `initiator.ip`                                              |
@@ -187,7 +187,7 @@ R29). The set of codes is the design's. The `CommandStatus` carrying each follow
 | `FORBIDDEN`         | `CHARACTER_BANNED`, `CHARACTER_JAILED`                                                                                                         |
 
 A character that is already fishing in the game client counts for the account and device limits as an offline session
-does (those limits cover game and offline fishing together); the master-account limit sees app sessions only. A game login
+does (those limits cover game and offline fishing together); the user limit sees app sessions only. A game login
 of the fishing character closes its session (`CLIENT_LOGIN`, login is never blocked); a game login of another character of
 the same account keeps the session, and that character's own game fishing is then refused by the account limit.
 

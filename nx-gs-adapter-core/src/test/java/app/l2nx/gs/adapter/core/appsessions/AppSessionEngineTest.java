@@ -62,7 +62,7 @@ class AppSessionEngineTest {
 
     private static final long MINUTE = 60_000L;
     private static final int CHAR_ID = 268_480_001;
-    private static final UUID MASTER = UUID.fromString("0192f000-0000-7000-8000-000000000001");
+    private static final UUID USER_ID = UUID.fromString("0192f000-0000-7000-8000-000000000001");
 
     private InMemoryOfflineSessionStore store;
     private FakeOfflineSessionHost host;
@@ -96,7 +96,7 @@ class AppSessionEngineTest {
                 .characterId(CHAR_ID)
                 .activity(ActivityType.OFFLINE_FISHING)
                 .accountName("player1")
-                .masterAccountId(MASTER)
+                .userId(USER_ID)
                 .hwid("HW-1")
                 .initiatorIp("203.0.113.7")
                 .spotPool("harbor")
@@ -185,10 +185,10 @@ class AppSessionEngineTest {
     }
 
     private enum OpenRead {
-        BY_MASTER_ACCOUNT {
+        BY_USER {
             @Override
             List<OfflineSession> from(AppSessionEngine engine) {
-                return engine.findOpenByMasterAccount(MASTER, ActivityType.OFFLINE_FISHING);
+                return engine.findOpenByUser(USER_ID, ActivityType.OFFLINE_FISHING);
             }
         },
         BY_ACTIVITY {
@@ -202,10 +202,10 @@ class AppSessionEngineTest {
     }
 
     private enum LastStartedRead {
-        BY_MASTER_ACCOUNT(ActivityType.OFFLINE_FISHING, 60L * MINUTE, 1, MASTER) {
+        BY_USER(ActivityType.OFFLINE_FISHING, 60L * MINUTE, 1, USER_ID) {
             @Override
             CompletableFuture<Optional<OfflineSession>> from(AppSessionEngine engine) {
-                return engine.findLastStartedByMasterAccount(MASTER, activity);
+                return engine.findLastStartedByUser(USER_ID, activity);
             }
         },
         BY_CHARACTER(ActivityType.OFFLINE_TRADE, null, CHAR_ID, null) {
@@ -218,17 +218,13 @@ class AppSessionEngineTest {
         final ActivityType activity;
         final @Nullable Long plannedMs;
         final int rowCharacterId;
-        final @Nullable UUID rowMasterAccountId;
+        final @Nullable UUID rowUserId;
 
-        LastStartedRead(
-                ActivityType activity,
-                @Nullable Long plannedMs,
-                int rowCharacterId,
-                @Nullable UUID rowMasterAccountId) {
+        LastStartedRead(ActivityType activity, @Nullable Long plannedMs, int rowCharacterId, @Nullable UUID rowUserId) {
             this.activity = activity;
             this.plannedMs = plannedMs;
             this.rowCharacterId = rowCharacterId;
-            this.rowMasterAccountId = rowMasterAccountId;
+            this.rowUserId = rowUserId;
         }
 
         abstract CompletableFuture<Optional<OfflineSession>> from(AppSessionEngine engine);
@@ -634,24 +630,23 @@ class AppSessionEngineTest {
     }
 
     @Nested
-    class FindOpenByMasterAccount {
+    class FindOpenByUser {
 
         @Test
-        void findOpenByMasterAccount_shouldReturnRunningAndPendingSessionsByStart() {
+        void findOpenByUser_shouldReturnRunningAndPendingSessionsByStart() {
             OfflineSession pending =
-                    openRow(2, 2, 0L).toBuilder().masterAccountId(MASTER).build();
-            OfflineSession otherMaster = openRow(3, 3, 0L).toBuilder()
-                    .masterAccountId(UUID.randomUUID())
-                    .build();
-            OfflineSession noMaster = openRow(4, 4, 0L);
+                    openRow(2, 2, 0L).toBuilder().userId(USER_ID).build();
+            OfflineSession otherUser =
+                    openRow(3, 3, 0L).toBuilder().userId(UUID.randomUUID()).build();
+            OfflineSession noUser = openRow(4, 4, 0L);
             OfflineSession otherActivity = openRow(5, 6, 0L).toBuilder()
-                    .masterAccountId(MASTER)
+                    .userId(USER_ID)
                     .activity(ActivityType.OFFLINE_TRADE)
                     .build();
-            bootWith(pending, otherMaster, noMaster, otherActivity);
+            bootWith(pending, otherUser, noUser, otherActivity);
             OfflineSession running = started(request().build());
 
-            List<OfflineSession> actual = engine.findOpenByMasterAccount(MASTER, ActivityType.OFFLINE_FISHING);
+            List<OfflineSession> actual = engine.findOpenByUser(USER_ID, ActivityType.OFFLINE_FISHING);
 
             assertEquals(
                     Arrays.asList(pending.getId(), running.getId()),
@@ -660,21 +655,21 @@ class AppSessionEngineTest {
         }
 
         @Test
-        void findOpenByMasterAccount_shouldOrderByIdAfterTheStart_whenStartsAreEqual() {
+        void findOpenByUser_shouldOrderByIdAfterTheStart_whenStartsAreEqual() {
             Instant start = time.now().minus(1, ChronoUnit.HOURS);
             OfflineSession high = openRow(1, 1, 0L).toBuilder()
                     .id(UUID.fromString("0192f000-0000-7000-8000-0000000000ff"))
-                    .masterAccountId(MASTER)
+                    .userId(USER_ID)
                     .startedAt(start)
                     .build();
             OfflineSession low = openRow(2, 2, 0L).toBuilder()
                     .id(UUID.fromString("0192f000-0000-7000-8000-000000000001"))
-                    .masterAccountId(MASTER)
+                    .userId(USER_ID)
                     .startedAt(start)
                     .build();
             bootWith(high, low);
 
-            List<OfflineSession> actual = engine.findOpenByMasterAccount(MASTER, ActivityType.OFFLINE_FISHING);
+            List<OfflineSession> actual = engine.findOpenByUser(USER_ID, ActivityType.OFFLINE_FISHING);
 
             assertEquals(low.getId(), actual.get(0).getId());
             assertEquals(high.getId(), actual.get(1).getId());
@@ -785,12 +780,12 @@ class AppSessionEngineTest {
     }
 
     @Nested
-    class FindLastStartedByMasterAccount {
+    class FindLastStartedByUser {
 
         private OfflineSession row(int characterId, Instant startedAt, @Nullable Instant endedAt) {
             OfflineSession.Builder b = openRow(characterId, characterId, 0L).toBuilder()
                     .id(UUIDv7.generate(startedAt))
-                    .masterAccountId(MASTER)
+                    .userId(USER_ID)
                     .startedAt(startedAt);
             if (endedAt != null) {
                 b.endedAt(endedAt).endReason(LogoutReason.STOPPED);
@@ -809,8 +804,7 @@ class AppSessionEngineTest {
                     .activity(ActivityType.OFFLINE_TRADE)
                     .build());
 
-            Optional<OfflineSession> actual = engine.findLastStartedByMasterAccount(
-                            MASTER, ActivityType.OFFLINE_FISHING)
+            Optional<OfflineSession> actual = engine.findLastStartedByUser(USER_ID, ActivityType.OFFLINE_FISHING)
                     .join();
 
             assertEquals(latestClosed.getId(), actual.get().getId());
@@ -823,7 +817,7 @@ class AppSessionEngineTest {
             OfflineSession earlier = openRow(read.rowCharacterId, read.rowCharacterId, 0L).toBuilder()
                     .id(UUIDv7.generate(startedAt))
                     .activity(read.activity)
-                    .masterAccountId(read.rowMasterAccountId)
+                    .userId(read.rowUserId)
                     .plannedMs(read.plannedMs)
                     .startedAt(startedAt)
                     .endedAt(startedAt.plus(1, ChronoUnit.MINUTES))
@@ -862,8 +856,7 @@ class AppSessionEngineTest {
                 began[0] = new InFlightStart();
             };
 
-            Optional<OfflineSession> actual = engine.findLastStartedByMasterAccount(
-                            MASTER, ActivityType.OFFLINE_FISHING)
+            Optional<OfflineSession> actual = engine.findLastStartedByUser(USER_ID, ActivityType.OFFLINE_FISHING)
                     .join();
             began[0].finish();
 
@@ -880,7 +873,7 @@ class AppSessionEngineTest {
                 inFlight.finish();
             };
 
-            OfflineSession actual = engine.findLastStartedByMasterAccount(MASTER, ActivityType.OFFLINE_FISHING)
+            OfflineSession actual = engine.findLastStartedByUser(USER_ID, ActivityType.OFFLINE_FISHING)
                     .join()
                     .get();
 
@@ -900,8 +893,7 @@ class AppSessionEngineTest {
                 inFlight.finish();
             };
 
-            Optional<OfflineSession> actual = engine.findLastStartedByMasterAccount(
-                            MASTER, ActivityType.OFFLINE_FISHING)
+            Optional<OfflineSession> actual = engine.findLastStartedByUser(USER_ID, ActivityType.OFFLINE_FISHING)
                     .join();
 
             assertEquals(Status.UNAVAILABLE, inFlight.outcome.join().getStatus());
@@ -921,8 +913,7 @@ class AppSessionEngineTest {
                 assertEquals(Status.UNAVAILABLE, engine.start(request).join().getStatus());
             }
 
-            Optional<OfflineSession> actual = engine.findLastStartedByMasterAccount(
-                            MASTER, ActivityType.OFFLINE_FISHING)
+            Optional<OfflineSession> actual = engine.findLastStartedByUser(USER_ID, ActivityType.OFFLINE_FISHING)
                     .join();
 
             assertEquals(earlier.getId(), actual.get().getId());
@@ -932,21 +923,20 @@ class AppSessionEngineTest {
         void findLastStarted_shouldAnswerAfterTheLastRound_whenStartsKeepSettlingDuringEveryQuery() {
             OfflineSession earlier = row(1, time.now().minus(1, ChronoUnit.HOURS), time.now());
             store.seed(earlier);
-            UUID otherMaster = UUID.fromString("0192f000-0000-7000-8000-000000000002");
+            UUID otherUser = UUID.fromString("0192f000-0000-7000-8000-000000000002");
             int[] queries = {0};
             store.afterFindLatestStarted = () -> {
                 int n = ++queries[0];
                 if (n <= 10) {
                     started(request()
-                            .masterAccountId(otherMaster)
+                            .userId(otherUser)
                             .characterId(CHAR_ID + n)
                             .spotId(10 + n)
                             .build());
                 }
             };
 
-            Optional<OfflineSession> actual = engine.findLastStartedByMasterAccount(
-                            MASTER, ActivityType.OFFLINE_FISHING)
+            Optional<OfflineSession> actual = engine.findLastStartedByUser(USER_ID, ActivityType.OFFLINE_FISHING)
                     .join();
 
             assertEquals(earlier.getId(), actual.get().getId());
@@ -954,11 +944,10 @@ class AppSessionEngineTest {
         }
 
         @Test
-        void findLastStarted_shouldBeEmpty_whenTheMasterAccountHasNoSession() {
-            store.seed(
-                    row(1, time.now(), null).toBuilder().masterAccountId(null).build());
+        void findLastStarted_shouldBeEmpty_whenTheUserHasNoSession() {
+            store.seed(row(1, time.now(), null).toBuilder().userId(null).build());
 
-            assertFalse(engine.findLastStartedByMasterAccount(MASTER, ActivityType.OFFLINE_FISHING)
+            assertFalse(engine.findLastStartedByUser(USER_ID, ActivityType.OFFLINE_FISHING)
                     .join()
                     .isPresent());
         }

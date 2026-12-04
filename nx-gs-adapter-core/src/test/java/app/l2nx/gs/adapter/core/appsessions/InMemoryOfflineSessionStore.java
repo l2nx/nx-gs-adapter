@@ -101,9 +101,8 @@ final class InMemoryOfflineSessionStore implements OfflineSessionStore {
     volatile @Nullable Runnable afterFindLatestStarted;
 
     @Override
-    public List<OfflineSession> findLatestStartedByMasterAccount(
-            UUID masterAccountId, ActivityType activity, int limit) {
-        return latestStarted(row -> masterAccountId.equals(row.getMasterAccountId()), activity, limit);
+    public List<OfflineSession> findLatestStartedByUser(UUID userId, ActivityType activity, int limit) {
+        return latestStarted(row -> userId.equals(row.getUserId()), activity, limit);
     }
 
     @Override

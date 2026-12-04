@@ -57,7 +57,7 @@ the fact and the platform UI warns the player from the published catalog and set
   `SelectAugmentationCommand`, `RemoveAugmentationCommand`. They share the interface `ItemModificationCommand` and
   implement `OwnerVerified`.
 - [planned] R2. Common payload of every item-modification command (the canonical fields of a world-changing command, as
-  in [`offline-fishing.md`](offline-fishing.md) R2). The acting master account and the request IP are the command's
+  in [`offline-fishing.md`](offline-fishing.md) R2). The acting user and the request IP are the command's
   `initiator.userId` and `initiator.ip` ([`spec.md`](spec.md) R30), stored in the session row when this command opens it:
 
   | Field            | Type      | Required | Notes                                                                                                                                                            |
@@ -170,8 +170,8 @@ the fact and the platform UI warns the player from the published catalog and set
   or a session with `endedAt` set is `CHARACTER_BUSY` (receipt `FAILED`, R12): the command never waits for a session to
   end, the platform retries with the same `requestId` and the retry opens a new session. A refusal that does not reach
   the engine operation neither opens nor extends a session: `touch` comes after the pre-checks. **Phantom limits** (host
-  start rules, keys in R15): one `OFFLINE_PHANTOM` session per master account, per game account and per hwid by default
-  (`ALREADY_ACTIVE` + `scope` from `AlreadyActiveScope`: `CHARACTER`, `MASTER_ACCOUNT`, `ACCOUNT`, `HWID`, the first
+  start rules, keys in R15): one `OFFLINE_PHANTOM` session per user, per game account and per hwid by default
+  (`ALREADY_ACTIVE` + `scope` from `AlreadyActiveScope`: `CHARACTER`, `USER`, `ACCOUNT`, `HWID`, the first
   limit hit, the same vocabulary as [`offline-fishing.md`](offline-fishing.md)); a `null` hwid snapshot limits nothing.
 
 - [planned] R10. Idle end. `NxAppSessions.touch(sessionId)` moves the idle deadline to `now + app.phantom.idle-seconds`
@@ -213,13 +213,13 @@ REMOVE_AUGMENTATION>", serverId, characterId, itemId, <material instance ids>, <
 ### Owner verification
 
 - [planned] R15. `ownerVerified` travels on every command; for an app-phantom session the host also keeps it in the
-  session row next to `masterAccountId`: the opening command sets it, a later command carrying `true` raises it, `false`
+  session row next to `userId`: the opening command sets it, a later command carrying `true` raises it, `false`
   or absent never lowers it, and every command of the session is judged by the stored value. So a failed platform
   refresh on one command does not doom the session: the next command that verifies raises it. The meaning is the one of
   `OwnerVerified` in [`spec.md`](spec.md) R28: `true` bypasses the item lock of the player's device (hwid item lock)
   for **every** item-modification operation (enchant, attribute, augment, select, remove), exactly as for buy-now;
   `false` with a locked item is `ITEM_LOCKED`. Making the attestation cheap across a series is the platform's business
-  (one master-account refresh per series, reused while the series lives); the mechanism, the refresh budget and the
+  (one user-portal refresh per series, reused while the series lives); the mechanism, the refresh budget and the
   edge cases live in `nx-gameservers/docs/specs/089-owner-verification.md`. Nothing new travels on the wire.
 
 ### App settings
@@ -230,7 +230,7 @@ REMOVE_AUGMENTATION>", serverId, characterId, itemId, <material instance ids>, <
   | Key                                  | Default  | Allowed                | Meaning                                                                                                         |
   | ------------------------------------ | -------- | ---------------------- | --------------------------------------------------------------------------------------------------------------- |
   | `app.phantom.idle-seconds`           | `180`    | 30-1800                | Idle time after which an app-phantom session ends (R10)                                                         |
-  | `app.phantom.max-per-master-account` | `1`      | int `>= 1`             | Open `OFFLINE_PHANTOM` sessions one master account may hold on this server (`ALREADY_ACTIVE`, `MASTER_ACCOUNT`) |
+  | `app.phantom.max-per-user` | `1`      | int `>= 1`             | Open `OFFLINE_PHANTOM` sessions one user may hold on this server (`ALREADY_ACTIVE`, `USER`) |
   | `app.phantom.max-per-account`        | `1`      | int `>= 1`             | The same per game account (`ACCOUNT`)                                                                           |
   | `app.phantom.max-per-hwid`           | `1`      | int `>= 1`             | The same per hwid snapshot (`HWID`); a `null` snapshot is never counted                                         |
   | `app.item-modification.enabled`      | `false`  | boolean                | Item modification on this server; `false`: every item-modification command is refused                           |
@@ -375,7 +375,7 @@ engine checks to reasons is the host's, written with each command's design.
 | Two first commands of one character at once                                              | the engine serializes the start; the loser `touch`es the session the winner opened and runs after it (R9)                                                                                        |
 | Command arrives while the session is ending by idle                                      | `touch` returns `false`; the command is refused `CHARACTER_BUSY`, its receipt is `FAILED`, the retry opens a new session (R9)                                                                    |
 | Command refused before the engine (`ITEM_NOT_FOUND`, `NOT_AUGMENTED`, `ATTEMPT_PENDING`) | no session is opened or extended; the receipt, if claimed, is `FAILED` (R6, R12)                                                                                                                 |
-| Second phantom of the same master account, game account or hwid                          | `ALREADY_ACTIVE` with the `scope` of the first limit hit (R9)                                                                                                                                    |
+| Second phantom of the same user, game account or hwid                          | `ALREADY_ACTIVE` with the `scope` of the first limit hit (R9)                                                                                                                                    |
 | Start of offline fishing or an app store during an app-phantom                           | `supersede` before any lock ends the app-phantom with `SUPERSEDED`, the new session starts (R11)                                                                                                 |
 | Item-modification command during offline fishing or an app store                         | refused `IN_OFFLINE_FISHING` / `IN_TRADE`                                                                                                                                                        |
 | Session ends (idle, supersede, login, kick) while an operation is on the game pool       | the operation sees the ending session under the inventory write lock before any mutation → `CHARACTER_BUSY`; or the exit waits for the lock the operation holds — no item row is lost or doubled |
@@ -561,7 +561,7 @@ enforced where → test.
 | Fishing or store start while a phantom stands               | `supersede` before any lock, waits for the removal, then the start's own lock; a phantom in the world → `CHARACTER_BUSY`, not `IN_TRADE` | R11                  | component    |
 | `supersede` meets a slot in `STARTING`                      | the queued close ends the session once `RUNNING`                                                                                         | Engine changes       | engine unit  |
 | Command refused before the operation                        | no session opened or extended                                                                                                            | R6, R9               | component    |
-| Second phantom of one master account / account / hwid       | `ALREADY_ACTIVE` + `scope`; limits from R16, host-enforced                                                                               | R9                   | component    |
+| Second phantom of one user / account / hwid       | `ALREADY_ACTIVE` + `scope`; limits from R16, host-enforced                                                                               | R9                   | component    |
 | `idle-seconds` without a command                            | `IDLE`, return to origin, `active_ms` not published                                                                                      | R10                  | component    |
 | Hot reload of `app.phantom.idle-seconds`                    | applies from the next `touch`                                                                                                            | R10                  | unit         |
 | Client login during an in-flight command                    | refused once, the next attempt → `CLIENT_LOGIN`                                                                                          | host login closer    | component    |
@@ -621,7 +621,7 @@ host rows in the host's mapping doc.
 | 2   | EO, ED, CR | major   | Receipts without a resolver: an open row after a crash refused retries forever; an attempt leaves no durable evidence                                                                                                     | Receipt protocol: pre-state in `claim`, outcome journaled before the first mutation, boot resolver                                     |
 | 3   | IN         | blocker | `GameDataSyncEvent.pk` is numeric, five entities were keyed by strings or tuples                                                                                                                                          | Catalog intro, R18, R21: host `int` ids, singleton, aggregates                                                                         |
 | 4   | PA         | blocker | Owner verification on every command would exhaust the platform's shared refresh budget and break neighbouring commands                                                                                                    | D2: a session property, R15, platform spec 089                                                                                         |
-| 5   | PA         | blocker | No "one phantom per master account / account / device"; holding a spot was free                                                                                                                                           | D4: `ALREADY_ACTIVE` + `scope`, keys of R16, R9                                                                                        |
+| 5   | PA         | blocker | No "one phantom per user / account / device"; holding a spot was free                                                                                                                                           | D4: `ALREADY_ACTIVE` + `scope`, keys of R16, R9                                                                                        |
 | 6   | ED, CR, EO | major   | The host's lock helpers release the character lock under a still-running operation; the phantom exit held no inventory lock                                                                                               | Host semantics: operation and exit under the inventory write lock, `ending` re-read under it                                           |
 | 7   | CR         | major   | `touch` as a slot task waited behind `close`; a shared bounded executor stalled every session                                                                                                                             | Engine changes: `touch` is a CAS without a slot hop                                                                                    |
 | 8   | CR, EO     | major   | "Wait for the end" on `touch == false`: the end is written on a flush tick, up to a minute away                                                                                                                           | R9: `CHARACTER_BUSY` at once, retry from the platform                                                                                  |

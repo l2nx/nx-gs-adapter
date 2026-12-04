@@ -20,7 +20,7 @@ public final class AppSessionStartRequest {
     private final long characterId;
     private final ActivityType activity;
     private final String accountName;
-    private final @Nullable UUID masterAccountId;
+    private final @Nullable UUID userId;
     private final @Nullable String hwid;
     private final @Nullable String initiatorIp;
     private final String spotPool;
@@ -37,7 +37,7 @@ public final class AppSessionStartRequest {
             long characterId,
             ActivityType activity,
             String accountName,
-            @Nullable UUID masterAccountId,
+            @Nullable UUID userId,
             @Nullable String hwid,
             @Nullable String initiatorIp,
             String spotPool,
@@ -57,7 +57,7 @@ public final class AppSessionStartRequest {
         }
         this.characterId = characterId;
         this.accountName = required(accountName, "accountName", ACCOUNT_NAME_MAX);
-        this.masterAccountId = masterAccountId;
+        this.userId = userId;
         this.hwid = optional(hwid, "hwid", HWID_MAX);
         this.initiatorIp = optional(initiatorIp, "initiatorIp", IP_MAX);
         this.spotPool = normalizeSpotPool(spotPool);
@@ -130,9 +130,8 @@ public final class AppSessionStartRequest {
         return accountName;
     }
 
-    /** The initiator's user id. */
-    public @Nullable UUID getMasterAccountId() {
-        return masterAccountId;
+    public @Nullable UUID getUserId() {
+        return userId;
     }
 
     public @Nullable String getHwid() {
@@ -183,7 +182,7 @@ public final class AppSessionStartRequest {
                 .characterId(characterId)
                 .activity(activity)
                 .accountName(accountName)
-                .masterAccountId(masterAccountId)
+                .userId(userId)
                 .hwid(hwid)
                 .initiatorIp(initiatorIp)
                 .spotPool(spotPool)
@@ -214,7 +213,7 @@ public final class AppSessionStartRequest {
                 && idempotencyKey.equals(that.idempotencyKey)
                 && activity == that.activity
                 && accountName.equals(that.accountName)
-                && Objects.equals(masterAccountId, that.masterAccountId)
+                && Objects.equals(userId, that.userId)
                 && Objects.equals(hwid, that.hwid)
                 && Objects.equals(initiatorIp, that.initiatorIp)
                 && spotPool.equals(that.spotPool)
@@ -229,7 +228,7 @@ public final class AppSessionStartRequest {
                 characterId,
                 activity,
                 accountName,
-                masterAccountId,
+                userId,
                 hwid,
                 initiatorIp,
                 spotPool,
@@ -256,7 +255,7 @@ public final class AppSessionStartRequest {
         private long characterId;
         private @Nullable ActivityType activity;
         private @Nullable String accountName;
-        private @Nullable UUID masterAccountId;
+        private @Nullable UUID userId;
         private @Nullable String hwid;
         private @Nullable String initiatorIp;
         private @Nullable String spotPool;
@@ -288,8 +287,8 @@ public final class AppSessionStartRequest {
             return this;
         }
 
-        public Builder masterAccountId(@Nullable UUID masterAccountId) {
-            this.masterAccountId = masterAccountId;
+        public Builder userId(@Nullable UUID userId) {
+            this.userId = userId;
             return this;
         }
 
@@ -349,7 +348,7 @@ public final class AppSessionStartRequest {
                     characterId,
                     activity,
                     accountName,
-                    masterAccountId,
+                    userId,
                     hwid,
                     initiatorIp,
                     spotPool,

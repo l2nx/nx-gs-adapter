@@ -36,13 +36,11 @@ class NoOpAppSessionsTest {
     }
 
     static Stream<Arguments> lastStartedReads() {
-        Supplier<CompletableFuture<Optional<OfflineSession>>> byMasterAccount =
-                () -> NoOpAppSessions.INSTANCE.findLastStartedByMasterAccount(
-                        UUID.randomUUID(), ActivityType.OFFLINE_FISHING);
+        Supplier<CompletableFuture<Optional<OfflineSession>>> byUser =
+                () -> NoOpAppSessions.INSTANCE.findLastStartedByUser(UUID.randomUUID(), ActivityType.OFFLINE_FISHING);
         Supplier<CompletableFuture<Optional<OfflineSession>>> byCharacter =
                 () -> NoOpAppSessions.INSTANCE.findLastStartedByCharacter(7, ActivityType.OFFLINE_TRADE);
         return Stream.of(
-                Arguments.of("findLastStartedByMasterAccount", byMasterAccount),
-                Arguments.of("findLastStartedByCharacter", byCharacter));
+                Arguments.of("findLastStartedByUser", byUser), Arguments.of("findLastStartedByCharacter", byCharacter));
     }
 }

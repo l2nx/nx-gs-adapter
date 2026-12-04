@@ -42,10 +42,8 @@ public interface NxAppSessions {
     CompletableFuture<Optional<OfflineSession>> stop(long characterId, ActivityType activity);
 
     /**
-     * The host's action ended on its own; closes asynchronously, so the game thread may call it. {@code reason} is one
-     * of {@code TIME_UP} (a session without a plan whose host time ran out, e.g. a paid offline store),
-     * {@code OUT_OF_BAIT}, {@code BAIT_LEVEL_MISMATCH}, {@code NO_ROD}, {@code DAILY_LIMIT}, {@code INVENTORY_FULL},
-     * {@code OVERWEIGHT}, {@code SOLD_OUT}, {@code INTERRUPTED}, {@code BANNED}, {@code KICKED}.
+     * The host's action ended on its own; closes asynchronously, so the game thread may call it. {@code TIME_UP} is
+     * for a session without a plan whose host time ran out, e.g. a paid offline store.
      */
     void onActionEnded(UUID sessionId, LogoutReason reason);
 
@@ -78,12 +76,12 @@ public interface NxAppSessions {
 
     /**
      * Sessions that still hold their character, ordered by {@link OfflineSession#getStartedAt()}, then id; in-memory.
-     * The check and a later {@link #start} are two steps: the host must serialize them per master account.
+     * The check and a later {@link #start} are two steps: the host must serialize them per user.
      */
-    List<OfflineSession> findOpenByMasterAccount(UUID masterAccountId, ActivityType activity);
+    List<OfflineSession> findOpenByUser(UUID userId, ActivityType activity);
 
     /**
-     * Like {@link #findOpenByMasterAccount} for every account. Before {@link #hostReady()} it already lists sessions
+     * Like {@link #findOpenByUser} for every account. Before {@link #hostReady()} it already lists sessions
      * awaiting the restore, so the host can keep their spots out of a free-spot pick.
      */
     List<OfflineSession> findOpen(ActivityType activity);
@@ -92,9 +90,8 @@ public interface NxAppSessions {
      * Latest start among the rows the table keeps; ties go to the greater id. A failed read, or one while the engine
      * does not run, completes exceptionally: refuse the start as unavailable, never as "no previous session".
      */
-    CompletableFuture<Optional<OfflineSession>> findLastStartedByMasterAccount(
-            UUID masterAccountId, ActivityType activity);
+    CompletableFuture<Optional<OfflineSession>> findLastStartedByUser(UUID userId, ActivityType activity);
 
-    /** Per character; same rules as {@link #findLastStartedByMasterAccount(UUID, ActivityType)}. */
+    /** Per character; same rules as {@link #findLastStartedByUser(UUID, ActivityType)}. */
     CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(long characterId, ActivityType activity);
 }

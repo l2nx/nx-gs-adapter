@@ -56,8 +56,8 @@ public final class FishingSessionRules {
     }
 
     /**
-     * No fishing start for any character of a master account within this many minutes after the real start of that
-     * master account's previous app fishing session.
+     * No fishing start for any character of a user within this many minutes after the real start of that
+     * user's previous app fishing session.
      */
     public int startCooldownMinutes() {
         return startCooldownMinutes;

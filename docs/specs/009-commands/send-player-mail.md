@@ -69,7 +69,7 @@ Audience: platform mail-flow authors composing the command; host operators wirin
 - [done] R7. Every non-OK business reply MUST carry a stable machine-readable `reason` in
   `CommandProblem.extensions` (see Status mapping); the host never sends player-facing text.
 - [done] R8. `ownerVerified = true` MUST bypass the character item lock (a device-bound lock the
-  command cannot satisfy), consistent with R28. This is deliberate: the verified master-account owner
+  command cannot satisfy), consistent with R28. This is deliberate: the verified owner
   stands in for the device. `false` (staff acting on any character, or no fresh verification) leaves
   the lock in force.
 

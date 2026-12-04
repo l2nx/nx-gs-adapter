@@ -66,7 +66,7 @@ public final class CommandInitiator {
         return source;
     }
 
-    /** The platform user (master account); non-null exactly when {@link #isUser()}. */
+    /** The platform user; non-null exactly when {@link #isUser()}. */
     public @Nullable UUID getUserId() {
         return userId;
     }

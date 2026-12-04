@@ -380,7 +380,7 @@ final class AppSessionEngine {
                 .characterId(request.getCharacterId())
                 .activity(request.getActivity())
                 .accountName(request.getAccountName())
-                .masterAccountId(request.getMasterAccountId())
+                .userId(request.getUserId())
                 .hwid(ClientIdentifiers.hwid(request.getHwid()))
                 .initiatorIp(ClientIdentifiers.ip(request.getInitiatorIp()))
                 .spotPool(request.getSpotPool())
@@ -549,8 +549,8 @@ final class AppSessionEngine {
         return pending == null ? Optional.<OfflineSession>empty() : Optional.of(pending.session);
     }
 
-    List<OfflineSession> findOpenByMasterAccount(UUID masterAccountId, ActivityType activity) {
-        return findOpen(row -> matches(row, masterAccountId, activity));
+    List<OfflineSession> findOpenByUser(UUID userId, ActivityType activity) {
+        return findOpen(row -> matches(row, userId, activity));
     }
 
     List<OfflineSession> findOpen(ActivityType activity) {
@@ -576,11 +576,9 @@ final class AppSessionEngine {
         return result;
     }
 
-    CompletableFuture<Optional<OfflineSession>> findLastStartedByMasterAccount(
-            UUID masterAccountId, ActivityType activity) {
+    CompletableFuture<Optional<OfflineSession>> findLastStartedByUser(UUID userId, ActivityType activity) {
         return readLastStarted(
-                limit -> store.findLatestStartedByMasterAccount(masterAccountId, activity, limit),
-                row -> matches(row, masterAccountId, activity));
+                limit -> store.findLatestStartedByUser(userId, activity, limit), row -> matches(row, userId, activity));
     }
 
     CompletableFuture<Optional<OfflineSession>> findLastStartedByCharacter(long characterId, ActivityType activity) {
@@ -603,9 +601,8 @@ final class AppSessionEngine {
     }
 
     /**
-     * In-flight and delete-refused rolled-back starts have rows but never really started; they are filtered after the
-     * query, safe because a start registers its slot before writing its row. A start settling mid-query repeats the
-     * read, at most {@value #LAST_STARTED_ROUNDS} times so an IO worker is never held forever; the last read answers.
+     * In-flight and delete-refused rolled-back starts have rows but never really started, so they are filtered after
+     * the query. A start settling mid-query repeats the read, at most {@value #LAST_STARTED_ROUNDS} times.
      */
     private Optional<OfflineSession> lastReallyStarted(
             IntFunction<List<OfflineSession>> latest, Predicate<OfflineSession> subject) {
@@ -651,8 +648,8 @@ final class AppSessionEngine {
         return notStarted;
     }
 
-    private static boolean matches(OfflineSession row, UUID masterAccountId, ActivityType activity) {
-        return row.getActivity() == activity && masterAccountId.equals(row.getMasterAccountId());
+    private static boolean matches(OfflineSession row, UUID userId, ActivityType activity) {
+        return row.getActivity() == activity && userId.equals(row.getUserId());
     }
 
     CompletableFuture<Boolean> updateTypeState(UUID sessionId, @Nullable String typeState) {
@@ -1450,7 +1447,6 @@ final class AppSessionEngine {
         }
     }
 
-    /** A row stored before the adapter kept the threshold uses the current one. */
     private long returnThresholdMs(OfflineSession row) {
         Long fixed = row.getReturnThresholdMs();
         return fixed != null

@@ -94,7 +94,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
         @Test
         void insert_shouldRoundTripEveryColumn() {
             OfflineSession expected = session(7, 1)
-                    .masterAccountId(UUID.randomUUID())
+                    .userId(UUID.randomUUID())
                     .hwid("HW-0001")
                     .initiatorIp("2001:db8::1")
                     .plannedMs(3_600_000L)
@@ -117,7 +117,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
 
             OfflineSession actual = store.findOpenByCharacterId(7).get();
             assertEquals(expected, actual);
-            assertNull(actual.getMasterAccountId());
+            assertNull(actual.getUserId());
             assertNull(actual.getPlannedMs());
             assertNull(actual.getReturnThresholdMs());
             assertNull(actual.getTypeState());
@@ -545,20 +545,20 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
     }
 
     @Nested
-    class FindLatestStartedByMasterAccount {
+    class FindLatestStartedByUser {
 
-        private final UUID master = UUID.fromString("0192f000-0000-7000-8000-000000000001");
+        private final UUID user = UUID.fromString("0192f000-0000-7000-8000-000000000001");
 
         private OfflineSession started(int characterId, UUID id, Instant startedAt) {
             return session(characterId, characterId)
                     .id(id)
-                    .masterAccountId(master)
+                    .userId(user)
                     .startedAt(startedAt)
                     .build();
         }
 
         @Test
-        void findLatestStartedByMasterAccount_shouldOrderByStartThenGreaterId_openOrClosed() {
+        void findLatestStartedByUser_shouldOrderByStartThenGreaterId_openOrClosed() {
             OfflineSession older = started(1, UUID.fromString("0192f000-0000-7000-8000-0000000000ff"), STARTED);
             OfflineSession tieLow =
                     started(2, UUID.fromString("0192f000-0000-7000-8000-000000000001"), STARTED.plusSeconds(60));
@@ -569,8 +569,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
             store.insert(tieHigh);
             store.close(tieHigh.getId(), 0L, STARTED.plusSeconds(120), LogoutReason.STOPPED, null);
 
-            List<OfflineSession> actual =
-                    store.findLatestStartedByMasterAccount(master, ActivityType.OFFLINE_FISHING, 3);
+            List<OfflineSession> actual = store.findLatestStartedByUser(user, ActivityType.OFFLINE_FISHING, 3);
 
             assertEquals(tieHigh.getId(), actual.get(0).getId());
             assertEquals(tieLow.getId(), actual.get(1).getId());
@@ -578,27 +577,26 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
         }
 
         @Test
-        void findLatestStartedByMasterAccount_shouldReturnAtMostTheLimit() {
+        void findLatestStartedByUser_shouldReturnAtMostTheLimit() {
             store.insert(started(1, UUID.randomUUID(), STARTED));
             store.insert(started(2, UUID.randomUUID(), STARTED.plusSeconds(60)));
 
-            List<OfflineSession> actual =
-                    store.findLatestStartedByMasterAccount(master, ActivityType.OFFLINE_FISHING, 1);
+            List<OfflineSession> actual = store.findLatestStartedByUser(user, ActivityType.OFFLINE_FISHING, 1);
 
             assertEquals(1, actual.size());
             assertEquals(STARTED.plusSeconds(60), actual.get(0).getStartedAt());
         }
 
         @Test
-        void findLatestStartedByMasterAccount_shouldSkipOtherMasterAccountsAndActivities() {
-            store.insert(session(1, 1).masterAccountId(UUID.randomUUID()).build());
+        void findLatestStartedByUser_shouldSkipOtherUsersAndActivities() {
+            store.insert(session(1, 1).userId(UUID.randomUUID()).build());
             store.insert(session(2, 2).build());
             store.insert(session(3, 3)
-                    .masterAccountId(master)
+                    .userId(user)
                     .activity(ActivityType.OFFLINE_TRADE)
                     .build());
 
-            assertTrue(store.findLatestStartedByMasterAccount(master, ActivityType.OFFLINE_FISHING, 5)
+            assertTrue(store.findLatestStartedByUser(user, ActivityType.OFFLINE_FISHING, 5)
                     .isEmpty());
         }
     }

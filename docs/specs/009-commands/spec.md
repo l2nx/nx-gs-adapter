@@ -448,7 +448,7 @@ replies-published == 0}` is visible as a failure rather than as silence
   `AcceptMailCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`, `StartOfflineFishingCommand`,
   `StopOfflineFishingCommand`, `CheckOfflineFishingCommand`. A new command of that kind implements it from
   its first release; the catalog marks each one (see `catalog.md` › Owner verification).
-  - `true` — the platform verified, against fresh master-account data, that the acting user owns the
+  - `true` — the platform verified, against fresh user-portal data, that the acting user owns the
     character. "Fresh" is the platform's bounded-staleness guarantee, not a replica it happened to have.
     `false` — no such attestation: staff acting on any character, a character the user only linked
     socially, the platform speaking for itself (`SendChatMessageCommand` without `senderCharacterId`),
@@ -458,7 +458,7 @@ replies-published == 0}` is visible as a failure rather than as silence
     MUST NOT allow on `true` anything it refuses on `false` other than the checks below.
   - A host MAY use `true` only to relax checks bound to the player's own device or game session —
     checks a platform-issued command can never satisfy because it carries no device, such as a
-    device-bound item lock. The master-account verification stands in for the device. Which checks a
+    device-bound item lock. The user-portal verification stands in for the device. Which checks a
     host relaxes is the host's decision and belongs in its own command documentation.
   - Wire: a plain `boolean ownerVerified` field. Absent in JSON (old producer) deserializes to
     `false`; an old host ignores it. Additive both ways, no ordering constraint.
@@ -502,8 +502,8 @@ replies-published == 0}` is visible as a failure rather than as silence
     bean getter, so Jackson producers do not put the derived value on the wire. Up to `core/v0.55.1` the rule took
     every `OwnerVerified` type as owner-scoped and refused every service-sent announcement
     ([#61](https://github.com/l2nx/nx-gs-adapter/issues/61)). The player acting on their own character is `initiator.userId`: owner-scoped commands carry no separate
-    master-account field.
-  - The initiator is context for host rules and audit (per-IP limits, per-master-account cooldowns, the host's command
+    user field.
+  - The initiator is context for host rules and audit (per-IP limits, per-user cooldowns, the host's command
     log), never authorization: the platform authorizes before sending, as with R28.
   - Replaces the per-command `masterAccountId` and `initiatorIp` fields (`StartOfflineFishingCommand`,
     `StopOfflineFishingCommand`, `ReviveCharacterCommand`, `StartPrivateStoreCommand`); see Rollout.

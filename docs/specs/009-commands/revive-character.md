@@ -50,7 +50,7 @@ character getting up again). `spot-pool` is an app-session term of the adapter, 
   | `deadline`         | `Instant` | yes      | Checked first; past it the host replies `COMMAND_EXPIRED` before touching anything                                                                                                                                                                |
   | `idempotencyKey`   | `UUID`    | yes      | Business identity of the revive, stable across retries                                                                                                                                                                                            |
 
-  The master account of the player is `initiator.userId` (the command is owner-scoped, [`spec.md`](spec.md) R30); there
+  The user of the player is `initiator.userId` (the command is owner-scoped, [`spec.md`](spec.md) R30); there
   is no `masterAccountId` field. The constructor rejects a `null` `restartPoint`, `deadline` or `idempotencyKey` and a
   blank `restartPoint`; Gson bypasses the constructor, so the host re-validates (`VALIDATION_FAILED`).
 

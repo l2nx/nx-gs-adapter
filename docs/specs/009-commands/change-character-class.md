@@ -66,7 +66,7 @@ different, host-specific action this command does not cover.
   | `idempotencyKey` | `UUID`              | yes      | Business identity of the change, stable across retries                                                    |
 
   Like every command it carries the required `initiator` (`CommandInitiator`, [`spec.md`](spec.md) R30); the player's
-  master account is `initiator.userId`, so the command has no `masterAccountId` field. The constructor rejects a non-positive
+  user is `initiator.userId`, so the command has no `masterAccountId` field. The constructor rejects a non-positive
   `characterId` and a `null` `clazz`, `deadline` or `idempotencyKey`; Gson bypasses the constructor (and reads an
   unknown class token as `null`), so the host re-validates (`VALIDATION_FAILED`).
 
