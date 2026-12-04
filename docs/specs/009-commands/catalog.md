@@ -1261,6 +1261,51 @@ unchanged.
 
 ---
 
+## Session commands
+
+> Design approved 2026-12-04, not released yet: [l2nx/nx-gs-adapter#80](https://github.com/l2nx/nx-gs-adapter/issues/80).
+> Full contract, decisions and refusal reasons: [`session.md`](./session.md). An adapter without a handler answers
+> `UNSUPPORTED_COMMAND`.
+
+### `StartSessionCommand`
+
+**Purpose.** Put a character into the world as a game session started from the player app. Idempotent by
+`idempotencyKey`; the reply comes once the character is in the world.
+
+**Inputs.** `characterId` (`long`), `credential` (`SessionCredential?`: `{login, sealedCredential}`, needed by an adapter that logs
+in as a client, a secret), `ownerVerified`, `deadline`, `idempotencyKey`.
+
+**Result** (`StartSessionResult`): `sessionId` (`UUID`), the `sessionId` of the session's presence events.
+
+**Errors.** `extensions.reason` from `AppSessionRefusalReason`: `INVALID_CREDENTIALS` (`FORBIDDEN`),
+`INVALID_SEALED_CREDENTIAL` (`VALIDATION_FAILED`), `ACCOUNT_IN_GAME` and `ALREADY_ACTIVE` (`INVALID_STATE`); a character
+absent from the account is `NOT_FOUND`; an infrastructure failure is `UNAVAILABLE`.
+
+### `StopSessionCommand`
+
+**Purpose.** End the session with this id (end reason `STOPPED`).
+
+**Inputs.** `sessionId` (`UUID`), `ownerVerified`, `deadline`, `idempotencyKey`.
+
+**Result** (`StopSessionResult`): `stopped` (`boolean`); an unknown or closed session is the success
+`{stopped: false}`.
+
+**Errors.** `INVALID_STATE` with reason `IN_COMBAT` (the game server refused the logout, the session goes on), or
+without a reason when the host cannot end that kind of session.
+
+### `SyncAccountCharactersCommand`
+
+**Purpose.** Publish the characters of a game account on the server (one `CharacterDbDto` each) and return their ids.
+
+**Inputs.** `login` (`String`), `credential` (`SessionCredential?`), `ownerVerified`, `deadline`.
+
+**Result** (`SyncAccountCharactersResult`): `characterIds` (`List<Long>`), the complete list; the platform treats
+characters of the account missing from it as deleted.
+
+**Errors.** As `StartSessionCommand`, without `ALREADY_ACTIVE`.
+
+---
+
 ## Sync commands
 
 ### `ResyncEntitiesCommand`
