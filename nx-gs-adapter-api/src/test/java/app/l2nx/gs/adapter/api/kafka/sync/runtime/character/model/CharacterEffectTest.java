@@ -57,6 +57,11 @@ class CharacterEffectTest {
                 .getRemainingSec());
     }
 
+    @Test
+    void build_shouldAcceptNullOffline_whenTheSenderCannotSeeIt() {
+        assertNull(haste().offline(null).build().getOffline());
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("missingFields")
     void build_shouldReject_whenRequiredFieldIsMissing(String field, CharacterEffect.Builder builder) {
@@ -64,7 +69,6 @@ class CharacterEffectTest {
     }
 
     static Stream<Arguments> missingFields() {
-        return Stream.of(
-                Arguments.of("category", haste().category(null)), Arguments.of("offline", haste().offline(null)));
+        return Stream.of(Arguments.of("category", haste().category(null)));
     }
 }

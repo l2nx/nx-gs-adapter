@@ -33,7 +33,7 @@ with the character row.
     down.
   - empty list = the character has no effects. A consumer MUST clear its stored effects.
 - [done] R2. `CharacterEffect` MUST carry `int skillId`, `int skillLevel`, `SkillEffectCategory
-category`, `@Nullable Integer remainingSec`, `CharacterEffectOffline offline`.
+category`, `@Nullable Integer remainingSec`, `@Nullable CharacterEffectOffline offline`.
   - `(skillId, skillLevel, enchant)` is the key of one gd-sync skill record (a base level, or one step
     of an enchant route — `SkillLevel` / `SkillEnchantRoute`), so the platform joins the effect to the
     catalog (icon, name, description) without translation.
@@ -116,6 +116,9 @@ types that live with the character model; `CharacterRuntimeDto` gains the list.
     configures which skills behave this way.
   - `DROPPED` — not persisted on logout (toggles, songs/dances when the host does not store dances,
     heal-over-time, cancel, signets, global skills, ...).
+  - `null` — the sender cannot see the logout behaviour: a headless client observes only the packets of
+    its own game client, and the server never sends this property. The consumer keeps such an effect while
+    the character is in the world and removes it when the character leaves.
 
 ### Decisions
 
@@ -126,6 +129,9 @@ types that live with the character model; `CharacterRuntimeDto` gains the list.
 - **Host derives the category with a fixed precedence:** debuff, then triggered, then dance, then
   toggle, else `BUFF`. The same precedence decides the placement order (R3), so category and list
   position never disagree. The rule is host guidance, not wire: the contract only names the values.
+- **`offline` is nullable** (2026-12-06): a headless executor fills effects from client packets, which
+  never carry the logout behaviour; guessing `DROPPED` would lie to the player about a buff that survives
+  logout, and requiring a value would make such executors drop effects altogether. Was: required.
 - **Separate `CharacterEffectOffline` enum instead of a boolean "persisted".** Three real behaviours
   exist and the platform renders them differently ("paused while offline" vs "keeps running"); a
   boolean would drop a distinction the host already has.

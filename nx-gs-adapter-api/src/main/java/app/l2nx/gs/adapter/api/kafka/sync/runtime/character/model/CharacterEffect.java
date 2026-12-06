@@ -11,7 +11,7 @@ public final class CharacterEffect {
     private final int skillLevel;
     private final SkillEffectCategory category;
     private final @Nullable Integer remainingSec;
-    private final CharacterEffectOffline offline;
+    private final @Nullable CharacterEffectOffline offline;
     private final @Nullable SkillEnchant enchant;
 
     public CharacterEffect(
@@ -19,13 +19,13 @@ public final class CharacterEffect {
             int skillLevel,
             SkillEffectCategory category,
             @Nullable Integer remainingSec,
-            CharacterEffectOffline offline,
+            @Nullable CharacterEffectOffline offline,
             @Nullable SkillEnchant enchant) {
         this.skillId = skillId;
         this.skillLevel = skillLevel;
         this.category = Objects.requireNonNull(category, "category");
         this.remainingSec = remainingSec;
-        this.offline = Objects.requireNonNull(offline, "offline");
+        this.offline = offline;
         this.enchant = enchant;
     }
 
@@ -55,7 +55,11 @@ public final class CharacterEffect {
         return remainingSec;
     }
 
-    public CharacterEffectOffline getOffline() {
+    /**
+     * What happens to the effect on logout; null when the sender cannot see it (a headless client observes only its own
+     * packets), and the consumer settles such an effect when the character leaves the world.
+     */
+    public @Nullable CharacterEffectOffline getOffline() {
         return offline;
     }
 
@@ -129,7 +133,7 @@ public final class CharacterEffect {
             return this;
         }
 
-        public Builder offline(CharacterEffectOffline offline) {
+        public Builder offline(@Nullable CharacterEffectOffline offline) {
             this.offline = offline;
             return this;
         }
