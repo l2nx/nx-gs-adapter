@@ -14,7 +14,7 @@ here are drop-in: bump the version and restart.
   what changed, and what to do.
 - The documentation always describes the current version.
 
-## nx-gs-adapter-api 0.150.0, core 0.62.0: clan composition, residence snapshots, clan log
+## nx-gs-adapter-api 0.150.1, core 0.62.1: clan composition, residence snapshots, clan log
 
 - **Breaking (source, binary and wire).** Clan sync carries the whole clan, and the castle snapshot carries its siege
   as one value. Old members are removed in the same release, with no `@Deprecated` copy. The host switches to the new
