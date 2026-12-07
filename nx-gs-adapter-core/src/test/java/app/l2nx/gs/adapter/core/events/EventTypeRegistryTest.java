@@ -17,6 +17,10 @@ import app.l2nx.gs.adapter.api.kafka.events.character.model.SessionSource;
 import app.l2nx.gs.adapter.api.kafka.events.character.result.SessionResult;
 import app.l2nx.gs.adapter.api.kafka.events.characterlog.CharacterLogEvent;
 import app.l2nx.gs.adapter.api.kafka.events.chat.ChatMessageEvent;
+import app.l2nx.gs.adapter.api.kafka.events.clan.ClanLogEvent;
+import app.l2nx.gs.adapter.api.kafka.events.clan.model.ClanLogType;
+import app.l2nx.gs.adapter.api.kafka.events.clanhall.ClanHallSnapshotEvent;
+import app.l2nx.gs.adapter.api.kafka.events.fortress.FortressSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.gameevents.GameEventSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.mail.MailAcceptedEvent;
 import app.l2nx.gs.adapter.api.kafka.events.mail.MailCancelledEvent;
@@ -94,6 +98,9 @@ class EventTypeRegistryTest {
                 Arguments.of(BossRespawnSnapshotEvent.class, "raid", "BossRespawnSnapshotEvent"),
                 Arguments.of(CastleSnapshotEvent.class, "castle", "CastleSnapshotEvent"),
                 Arguments.of(SiegeFinishedEvent.class, "castle", "SiegeFinishedEvent"),
+                Arguments.of(FortressSnapshotEvent.class, "fortress", "FortressSnapshotEvent"),
+                Arguments.of(ClanHallSnapshotEvent.class, "clanhall", "ClanHallSnapshotEvent"),
+                Arguments.of(ClanLogEvent.class, "clan", "ClanLogEvent"),
                 Arguments.of(MailSentEvent.class, "mail", "MailSentEvent"),
                 Arguments.of(MailAcceptedEvent.class, "mail", "MailAcceptedEvent"),
                 Arguments.of(MailCancelledEvent.class, "mail", "MailCancelledEvent"),
@@ -211,7 +218,14 @@ class EventTypeRegistryTest {
                                 .characterId(0xCAFEBABEL)
                                 .olympiadCycle(7)
                                 .build(),
-                        0xCAFEBABEL));
+                        0xCAFEBABEL),
+                keyed(
+                        ClanLogEvent.builder()
+                                .eventId(UUIDv7.generate())
+                                .clanId(0x1_0000_0002L)
+                                .type(ClanLogType.CLAN_CREATED.name())
+                                .build(),
+                        0x1_0000_0002L));
     }
 
     private static Arguments keyed(Object event, long expectedId) {
@@ -251,6 +265,13 @@ class EventTypeRegistryTest {
                         .entityName("item")
                         .cycleStartedAt(Instant.parse("2026-06-12T10:00:00Z"))
                         .completedAt(Instant.parse("2026-06-12T10:05:00Z"))
+                        .build()),
+                unkeyed(CastleSnapshotEvent.builder().eventId(UUIDv7.generate()).build()),
+                unkeyed(FortressSnapshotEvent.builder()
+                        .eventId(UUIDv7.generate())
+                        .build()),
+                unkeyed(ClanHallSnapshotEvent.builder()
+                        .eventId(UUIDv7.generate())
                         .build()));
     }
 
@@ -269,6 +290,9 @@ class EventTypeRegistryTest {
                 "characterlog",
                 "raid",
                 "castle",
+                "fortress",
+                "clanhall",
+                "clan",
                 "mail",
                 "privatetrade",
                 "olympiad",

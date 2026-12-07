@@ -5,19 +5,22 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Wire DTO for one alliance, payload of {@code SyncEvent<AllianceDbDto>}. {@code id} and {@code name} are required.
- * {@code icon} is the alliance icon as PNG bytes, same as {@code ClanDbDto.icon}.
+ * Wire DTO for one alliance, payload of {@code SyncEvent<AllianceDbDto>}. {@code crest} is PNG bytes, as in
+ * {@code ClanDbDto.crest}.
  */
 public final class AllianceDbDto {
 
     private final long id;
     private final String name;
-    private final byte @Nullable [] icon;
+    private final byte @Nullable [] crest;
 
-    public AllianceDbDto(long id, String name, byte @Nullable [] icon) {
+    public AllianceDbDto(long id, String name, byte @Nullable [] crest) {
         this.id = id;
         this.name = Objects.requireNonNull(name, "AllianceDbDto.name is required");
-        this.icon = icon;
+        if (name.trim().isEmpty()) {
+            throw new IllegalArgumentException("AllianceDbDto.name must not be blank");
+        }
+        this.crest = crest;
     }
 
     public long getId() {
@@ -28,12 +31,12 @@ public final class AllianceDbDto {
         return name;
     }
 
-    public byte @Nullable [] getIcon() {
-        return icon;
+    public byte @Nullable [] getCrest() {
+        return crest;
     }
 
     public Builder toBuilder() {
-        return new Builder().id(id).name(name).icon(icon);
+        return new Builder().id(id).name(name).crest(crest);
     }
 
     public static Builder builder() {
@@ -45,13 +48,13 @@ public final class AllianceDbDto {
         if (this == o) return true;
         if (!(o instanceof AllianceDbDto)) return false;
         AllianceDbDto that = (AllianceDbDto) o;
-        return id == that.id && name.equals(that.name) && Arrays.equals(icon, that.icon);
+        return id == that.id && name.equals(that.name) && Arrays.equals(crest, that.crest);
     }
 
     @Override
     public int hashCode() {
         int result = Objects.hash(id, name);
-        result = 31 * result + Arrays.hashCode(icon);
+        result = 31 * result + Arrays.hashCode(crest);
         return result;
     }
 
@@ -59,13 +62,13 @@ public final class AllianceDbDto {
     public String toString() {
         return "AllianceDbDto[id=" + id
                 + ", name=" + name
-                + ", icon=" + (icon == null ? "null" : "byte[" + icon.length + "]") + "]";
+                + ", crest=" + (crest == null ? "null" : "byte[" + crest.length + "]") + "]";
     }
 
     public static final class Builder {
         private long id;
         private @Nullable String name;
-        private byte @Nullable [] icon;
+        private byte @Nullable [] crest;
 
         public Builder id(long id) {
             this.id = id;
@@ -77,13 +80,13 @@ public final class AllianceDbDto {
             return this;
         }
 
-        public Builder icon(byte @Nullable [] icon) {
-            this.icon = icon;
+        public Builder crest(byte @Nullable [] crest) {
+            this.crest = crest;
             return this;
         }
 
         public AllianceDbDto build() {
-            return new AllianceDbDto(id, name, icon);
+            return new AllianceDbDto(id, name, crest);
         }
     }
 }

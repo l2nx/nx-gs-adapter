@@ -14,7 +14,6 @@ public final class TestMappings {
 
     private TestMappings() {}
 
-    /** Single-table {@code clan_data} mapping with no children. */
     public static EntityMapping<ClanDbDto> clanOnly() {
         return clanWithChildren(Collections.emptyList());
     }
@@ -105,7 +104,7 @@ public final class TestMappings {
                     for (Object raw : rawSkills) {
                         TestClanSkillRow row = (TestClanSkillRow) raw;
                         skills.add(ClanSkillDbDto.builder()
-                                .id(row.skillId)
+                                .skillId(row.skillId)
                                 .level(row.skillLevel)
                                 .build());
                     }
@@ -114,8 +113,8 @@ public final class TestMappings {
                         .id(clan.clanId)
                         .name(clan.clanName)
                         .level(clan.clanLevel)
-                        .leaderId(clan.leaderId)
-                        .allyId(clan.allyId)
+                        .leaderCharacterId(clan.leaderId)
+                        .allianceId(clan.allyId)
                         .skills(skills)
                         .build();
             }

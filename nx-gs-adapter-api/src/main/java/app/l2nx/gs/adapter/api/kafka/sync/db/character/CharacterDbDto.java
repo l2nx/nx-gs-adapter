@@ -8,9 +8,8 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Only {@code id} and {@code name} are required; every other field is null when the tenant does not surface it,
- * including zero sentinels. Tick-frequency state (hp/mp/position/lastAccess) is absent: hashing it would storm UPDATEs
- * each cycle.
+ * Only {@code id} and {@code name} are required; other fields are null when the tenant does not surface them, zero
+ * sentinels included. Tick-frequency state (hp/mp/position/lastAccess) is absent: hashing it would storm UPDATEs.
  */
 public final class CharacterDbDto {
 
@@ -23,7 +22,6 @@ public final class CharacterDbDto {
     private final @Nullable CharacterClassRef classId;
     private final @Nullable CharacterClassRef baseClassId;
     private final @Nullable List<CharacterClassDbDto> classes;
-    private final @Nullable Long clanId;
     private final @Nullable Integer pvpCounter;
     private final @Nullable Integer pkCounter;
     private final @Nullable Integer reputation;
@@ -49,7 +47,6 @@ public final class CharacterDbDto {
             @Nullable CharacterClassRef classId,
             @Nullable CharacterClassRef baseClassId,
             @Nullable List<CharacterClassDbDto> classes,
-            @Nullable Long clanId,
             @Nullable Integer pvpCounter,
             @Nullable Integer pkCounter,
             @Nullable Integer reputation,
@@ -73,7 +70,6 @@ public final class CharacterDbDto {
         this.classId = classId;
         this.baseClassId = baseClassId;
         this.classes = classes == null ? null : Collections.unmodifiableList(classes);
-        this.clanId = clanId;
         this.pvpCounter = pvpCounter;
         this.pkCounter = pkCounter;
         this.reputation = reputation;
@@ -133,11 +129,6 @@ public final class CharacterDbDto {
      */
     public @Nullable List<CharacterClassDbDto> getClasses() {
         return classes;
-    }
-
-    /** Null for the "no clan" sentinel ({@code clanid = 0}). */
-    public @Nullable Long getClanId() {
-        return clanId;
     }
 
     public @Nullable Integer getPvpCounter() {
@@ -222,7 +213,6 @@ public final class CharacterDbDto {
                 .classId(classId)
                 .baseClassId(baseClassId)
                 .classes(classes)
-                .clanId(clanId)
                 .pvpCounter(pvpCounter)
                 .pkCounter(pkCounter)
                 .reputation(reputation)
@@ -257,7 +247,6 @@ public final class CharacterDbDto {
                 && Objects.equals(classId, that.classId)
                 && Objects.equals(baseClassId, that.baseClassId)
                 && Objects.equals(classes, that.classes)
-                && Objects.equals(clanId, that.clanId)
                 && Objects.equals(pvpCounter, that.pvpCounter)
                 && Objects.equals(pkCounter, that.pkCounter)
                 && Objects.equals(reputation, that.reputation)
@@ -286,7 +275,6 @@ public final class CharacterDbDto {
                 classId,
                 baseClassId,
                 classes,
-                clanId,
                 pvpCounter,
                 pkCounter,
                 reputation,
@@ -314,7 +302,6 @@ public final class CharacterDbDto {
                 + ", classId=" + classId
                 + ", baseClassId=" + baseClassId
                 + ", classes=" + classes
-                + ", clanId=" + clanId
                 + ", pvpCounter=" + pvpCounter
                 + ", pkCounter=" + pkCounter
                 + ", reputation=" + reputation
@@ -341,7 +328,6 @@ public final class CharacterDbDto {
         private @Nullable CharacterClassRef classId;
         private @Nullable CharacterClassRef baseClassId;
         private @Nullable List<CharacterClassDbDto> classes;
-        private @Nullable Long clanId;
         private @Nullable Integer pvpCounter;
         private @Nullable Integer pkCounter;
         private @Nullable Integer reputation;
@@ -399,11 +385,6 @@ public final class CharacterDbDto {
 
         public Builder classes(@Nullable List<CharacterClassDbDto> classes) {
             this.classes = classes;
-            return this;
-        }
-
-        public Builder clanId(@Nullable Long clanId) {
-            this.clanId = clanId;
             return this;
         }
 
@@ -488,7 +469,6 @@ public final class CharacterDbDto {
                     classId,
                     baseClassId,
                     classes,
-                    clanId,
                     pvpCounter,
                     pkCounter,
                     reputation,

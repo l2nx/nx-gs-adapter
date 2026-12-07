@@ -1,220 +1,138 @@
-# Castle ownership + siege history sync
+# Residence sync: castles, fortresses, clan halls
 
 > Owner: @n1rmata
+>
+> Counterparts: `nx-gameservers/docs/specs/045-world-state-snapshots/spec.md` (ingest),
+> `nx-gameservers/docs/specs/081-internal-event-schedule.md` (siege entries),
+> `nx-pulse/docs/specs/005-clan-and-residence-observation.md` (client-side source). Epic:
+> [nx-platform#114](https://github.com/l2nx/nx-platform/issues/114), part 3:
+> [nx-gameservers#274](https://github.com/l2nx/nx-gameservers/issues/274).
 
-## Problem
+## Summary
 
-The platform wants to show, per game-server, **who owns each castle and when its
-next siege is**, plus a **history of past sieges (who won)**. Today nothing about
-castles or sieges crosses the adapter boundary.
+Three kinds of residence, each its own event family and topic: `castle`, `fortress`, `clanhall`. Each family
+carries a periodic full snapshot of every residence of that kind on the server: id, name, owning clan, since when it
+owns it, and the next siege. The siege is one value type for all three, `ResidenceSiege`: a recurring schedule as an
+RRULE when the residence has one, plus the concrete moments of the next or current siege. The `castle` family also
+carries `SiegeFinishedEvent`, one per ended castle siege.
 
-Two signals with different shapes:
+A snapshot replaces the consumer's view of that kind of residence, gated by the UUIDv7 of `eventId`. A client-side
+source that cannot resolve an owner to a clan id sends a partial snapshot (`complete = false`): the consumer
+updates the listed residences and deletes none.
 
-- **Castle current state** — a tiny, slowly-changing set (≈9 castles per server):
-  owning clan + the scheduled next-siege time. This is *current state*, not a
-  stream of facts: the dashboard only needs the latest value, and a castle absent
-  from a newer view should disappear. → **periodic full snapshot**, exactly like
-  `BossRespawnSnapshotEvent` / `GameEventSnapshotEvent`.
-- **Siege outcomes** — a discrete fact each time a siege ends: which castle, when
-  it started, the outcome (captured / defended / draw), the winning clan, and the
-  attacker / defender clans that registered. This is append-only history. →
-  **discrete per-occurrence event**, exactly like `RaidKillEvent`.
+```mermaid
+flowchart TB
+    H[host or client-side source] -->|CastleSnapshotEvent<br/>SiegeFinishedEvent| C[(gs.events.castle)]
+    H -->|FortressSnapshotEvent| F[(gs.events.fortress)]
+    H -->|ClanHallSnapshotEvent| L[(gs.events.clanhall)]
+    C --> P[platform: residences + siege schedule]
+    F --> P
+    L --> P
+```
 
-Both ride **one new event family `castle`** (topic `<tenant>.gs.events.castle`),
-multiplexed by the `Message-Type` header — the same multi-event-family shape
-the `raid` topic already uses (`RaidKillEvent` + `BossRespawnSnapshotEvent`).
+Ownership history is not here: the clan log carries `RESIDENCE_ACQUIRED` / `RESIDENCE_LOST` (spec 048). Wire shape
+in §2.
 
-The design stays **build-agnostic**: castles/sieges are near-universal in L2 but
-the contract must not assume a particular core's siege model. The siege outcome
-is an **open string** (well-known `captured` / `defended` / `draw`) and both
-events carry an open `metadata` map, mirroring every other event DTO.
+## 1. Problem
 
-Audience: platform-side consumers (nx-gameservers ingest into `gs_castles` /
-`gs_siege_history`, read downstream off the DB); host-side authors hooking the
-castle/siege managers.
+The platform wants every residence of a server, who owns it and when its next siege is, so it can show them and
+notify players before a siege. Until now only castles crossed the adapter, with siege fields of their own and the
+legacy weekly `RecurringSchedule`; fortresses and clan halls did not cross at all. Every L2 build has castles; High
+Five builds also have fortresses and clan halls with sieges, Essence builds have clan halls sold at auction and few
+fortresses, so a field a build lacks is `null`.
 
-## Channel decision (db vs runtime vs events)
+## 2. Wire contract
 
-> Sibling features:
-> - [`events-raid`](014-events-raid.md) — the `raid` multi-event family
-    > (discrete `RaidKillEvent` + periodic `BossRespawnSnapshotEvent`). The exact
-    > template this feature copies.
-> - [`db-sync`](003-db-sync/spec.md) — CDC entity stream. NOT used here (see below).
+```text
+ResidenceSiege {
+  schedule            String?    RFC 5545: "DTSTART:<UTC>Z" + "RRULE:..."; recurring sieges only
+  startsAt            Instant?   the next or the current siege
+  registrationEndsAt  Instant?
+  endsAt              Instant?
+}
 
-Castle state is **not** db-sync. db-sync (`CastleDbDto` over CDC) would poll a
-SQL table and diff it; but the next-siege time is computed in-memory (cron-derived
-by the siege scheduler) and castle ownership lives in `clan_data.hasCastle`, not a
-single castle column — a snapshot read straight off the in-memory `CastleManager`
-is both simpler and fresher. With ≈9 rows per server the snapshot is tiny. Siege
-outcomes are inherently discrete facts, not entity state — they belong on the
-events channel like raid kills and olympiad matches. So: **events family `castle`,
-two message types**, no db-sync entity, no runtime entity.
+CastleSnapshotEvent   { eventId UUID, complete boolean, castles List<CastleSnapshotEntry>, metadata? }
+CastleSnapshotEntry   { castleId int, name String?, ownerClanId Long?, ownedSince Instant?,
+                        siege ResidenceSiege?, metadata? }
 
-## Requirements
+FortressSnapshotEvent { eventId UUID, complete boolean, fortresses List<FortressSnapshotEntry>, metadata? }
+FortressSnapshotEntry { fortressId int, name String?, ownerClanId Long?, ownedSince Instant?, siege ResidenceSiege? }
+
+ClanHallSnapshotEvent { eventId UUID, complete boolean, clanHalls List<ClanHallSnapshotEntry>, metadata? }
+ClanHallSnapshotEntry { clanHallId int, name String?, ownerClanId Long?, ownedSince Instant?, siege ResidenceSiege? }
+
+SiegeFinishedEvent    { eventId UUID, castleId int, castleName String?, siegeStartedAt Instant?,
+                        outcome String (SiegeOutcome token), winnerClanId Long?, attackerClanIds List<Long>,
+                        defenderClanIds List<Long>, metadata? }
+```
+
+| family     | topic                         | types                                       | partition key                  |
+| ---------- | ----------------------------- | ------------------------------------------- | ------------------------------ |
+| `castle`   | `<tenant>.gs.events.castle`   | `CastleSnapshotEvent`, `SiegeFinishedEvent` | `null`; `castleId` (8-byte BE) |
+| `fortress` | `<tenant>.gs.events.fortress` | `FortressSnapshotEvent`                     | `null`                         |
+| `clanhall` | `<tenant>.gs.events.clanhall` | `ClanHallSnapshotEvent`                     | `null`                         |
+
+## 3. Requirements
 
 **Must:**
 
-- [done] R1. `nx-gs-adapter-api` ships event family `kafka.events.castle` with two
-  concrete event DTOs:
-    - `CastleSnapshotEvent` — periodic FULL snapshot: `UUID eventId` (UUIDv7,
-      REQUIRED — `occurredAt` derives from it), `List<CastleSnapshotEntry> castles`
-      (null → empty), `@Nullable Map<String,String> metadata`.
-    - `SiegeFinishedEvent` — one per ended siege.
-      Both are hand-written Java-8 POJOs (builder + `toBuilder` + `equals`/`hashCode`/
-      `toString`, JSpecify `@Nullable`, `-parameters`), mirroring
-      `BossRespawnSnapshotEvent` / `RaidKillEvent` exactly. No framework annotations.
+- [done] R1. Family `castle` with `CastleSnapshotEvent` and `SiegeFinishedEvent`; `Message-Type` = simple class name.
+- [done] R2. `ResidenceSiege` ships in `domain.residence` with the shape of §2. `schedule` is set only for a
+  residence whose sieges recur by rule (castles, siegeable clan halls); a siege set by an in-game action (a
+  fortress siege starts after a clan registers) has `startsAt` and no `schedule`. `startsAt` is the siege the game
+  has already fixed, which may differ from the rule (an owner picked another hour). Times are UTC; the host
+  converts its local clock (RRULE canon: `DTSTART` with `Z`, no `TZID`).
+- [done] R3. `CastleSnapshotEntry` carries the shape of §2. Moved against the old shape: `nextSiegeAt` →
+  `siege.startsAt`, `registrationEndsAt` → `siege.registrationEndsAt`, `siegeEndsAt` → `siege.endsAt`, `schedule`
+  (`RecurringSchedule`) → `siege.schedule` (RRULE). New: `ownedSince`.
+- [done] R4. Family `fortress` with `FortressSnapshotEvent` / `FortressSnapshotEntry`, family `clanhall` with
+  `ClanHallSnapshotEvent` / `ClanHallSnapshotEntry`, shapes of §2, registered in `EventTypeRegistry` with a `null`
+  key. A clan hall that is not taken by siege (sold at auction, granted) has `siege = null`.
+- [done] R5. `complete = true`: the snapshot lists every residence of its kind on the server; a consumer removes
+  those missing from a newer snapshot. `complete = false`: the source lists only residences whose owner it could
+  resolve to a clan id; a consumer updates them and removes none.
+- [done] R6. `ownerClanId` is `null` for an unowned residence (a host maps its engine's "no owner" sentinel).
+  `ownedSince` is the moment the current owner took it, `null` when the host does not know it.
+- [done] R7. `name` is the residence's English name: the platform has no residence catalog and shows it as the
+  `en` translation. A blank name becomes `null`.
+- [done] R8. `SiegeFinishedEvent`: one per ended castle siege. `outcome` is a token of the open vocabulary enum
+  `SiegeOutcome` (`captured`, `defended`, `draw`; `fromToken` reads an unknown one as `null`); `winnerClanId` is the
+  post-siege holder, `null` on `draw`, and always appears in its side's list.
 
-- [done] R2. `CastleSnapshotEntry`: `int castleId` (REQUIRED — stable per-castle
-  upsert key), `@Nullable String name` (host resolves via `Castle.getName(null)`;
-  there is no castle catalog on the platform, so the name IS carried on the wire,
-  like `RaidKillEvent.bossName` / `GameEventEntry.name`; the English name, shown
-  by the platform as the `en` translation), `@Nullable Long
-  ownerClanId` (source sentinel `0` → `null`), `@Nullable Instant nextSiegeAt`
-  (absolute scheduled next-siege moment; `null` when unknown / unscheduled),
-  `@Nullable Map<String,String> metadata`.
+**Non-goals:**
 
-- [done] R3. `SiegeFinishedEvent`: `UUID eventId` (UUIDv7, REQUIRED), `int castleId`
-  (REQUIRED — partition key, 8-byte big-endian, so per-castle siege history lands
-  on one partition in order), `@Nullable String castleName`, `@Nullable Instant
-  siegeStartedAt` (scheduled start of the siege that just ended), `String outcome`
-  (REQUIRED, open string — `WellKnownSiegeOutcomes`), `@Nullable Long winnerClanId`
-  (the clan that holds the castle after the siege — captor on `captured`, defender
-  on `defended`; `null` on `draw` = castle not won), `List<Long> attackerClanIds` /
-  `List<Long> defenderClanIds` (the full participant set, registered on each side
-  at siege end; null → empty). When `winnerClanId != null` the producer guarantees
-  the winner appears in its side's list (attacker on `captured`, defender on
-  `defended`) even if the engine reclassified the captor out of the attacker list
-  at siege-end — so the participant set always includes the winner.
-  `@Nullable Map<String,String> metadata`.
+- Ownership history: the clan log (spec 048).
+- Fortress and clan hall siege results, clan hall auctions (bids, end time), clan hall grade and lease, fortress
+  size and castle contract, residence functions, castle tax and treasury: no consumer yet.
+- Siege notifications themselves: [nx-social#76](https://github.com/l2nx/nx-social/issues/76).
 
-- [done] R4. `WellKnownSiegeOutcomes` constants (open, non-exhaustive, mirrors
-  `WellKnownBossStatuses`): `CAPTURED="captured"` (a different clan took the
-  castle), `DEFENDED="defended"` (the prior owner held), `DRAW="draw"` (castle
-  unowned at siege end — no winner). Hosts MAY emit other values; consumers treat
-  unknowns as opaque.
+## 4. Decisions
 
-- [done] R5. `nx-gs-adapter-core` `EventTypeRegistry` registers both types under
-  family key `"castle"`: `CastleSnapshotEvent` → round-robin partition key
-  (`null`, like other snapshots); `SiegeFinishedEvent` → partition key
-  `castleId` (8-byte big-endian). `Message-Type` = the simple class name
-  (automatic). **Platform follow-up (out of this repo):** nx-tenants must return
-  `castle → <tenant>.gs.events.castle` in the `/connect` `messagingTopics.events`
-  map, and the Kafka topic must be created — else the family is "disabled" and
-  `publish` is a silent no-op.
+- **Snapshot on the events channel, not db-sync.** A siege time is computed in memory by the siege scheduler and
+  ownership often lives on the clan row; a read of the in-memory residence managers is simpler and fresher, and a
+  server has a few dozen residences at most.
+- **One family per kind, not one `residence` family.** The kinds share only owner and siege; each snapshot replaces
+  one kind at a time. One topic per event domain (spec 048 §5) holds: each kind is a domain.
+- **One siege value type for all kinds** (owner, 2026-12-07): consumers (siege notifications) read every kind the
+  same way.
+- **`schedule` and `startsAt` side by side.** They are different facts: the rule and the siege the game already
+  fixed. A fortress has only the second. Rejected: a one-occurrence RRULE for a fortress (the RRULE canon keeps
+  one-off moments as `Instant`).
+- **`complete` flag for client-side sources.** A game client sees only the owning clan's name; a name is never an
+  identifier, so a source that cannot map it to a clan id leaves the residence out and says the snapshot is
+  partial. Same rule as `ClanDbDto.membersComplete` (spec 047).
+- **No `previousOwnerClanId` on `SiegeFinishedEvent`.** At siege end the engine has already moved ownership.
 
-- [done] R6. Host (host) ships:
-    - `CastleSnapshotPublisher` (static `bind(NxEvents)` + `tick()`) — builds a
-      `CastleSnapshotEvent` from `CastleManager.getCastles()` every 30 s
-      (`scheduleAtFixedDelay`, `RateLimitedWarn` on failure), mirroring
-      `BossRespawnSnapshotPublisher`.
-    - `SiegeFinishedPublisher` (static `bind` + `publish(SiegeFinishedEvent)`),
-      mirroring `RaidKillPublisher`.
-    - `SiegeFinishedRecorder` — an `OnSiegeStatusListener` whose
-      `onEnd(siege, winClan, defClan)` assembles the event and publishes it.
-      Registered on every castle's `Siege` via `castle.getSiege().addListener(...)`
-      in the host events module's `onConnect` (the core's provided extension point; no
-      engine edit). `winClan != null` → `captured` (winner = winClan); else
-      `defClan != null` → `defended` (winner = defClan); else `draw` (no winner).
-    - the host's events module binds both publishers, schedules the snapshot tick,
-      registers/unregisters the recorder.
+## 5. Delivery
 
-- [done] R7. Consumer (nx-gameservers) ingests family `castle`:
-    - `CastleEventConsumer` (`@KafkaListener` on `^.*\.gs\.events\.castle$`, group
-      `nx-gameservers-events-castle`) dispatches by `Message-Type`.
-    - `CastleSnapshotEvent` → `CastleSnapshotIngestor` → `gs_castles` full-scope
-      replace gated by a per-scope watermark (`gs_castles_sync`), mirroring
-      `BossRespawnIngestor`.
-    - `SiegeFinishedEvent` → `SiegeHistoryIngestor` → append into `gs_siege_history`
-      (+ `gs_siege_history_participants` child), idempotent on `event_id`, mirroring
-      `RaidKillIngestor`.
+R3 is a breaking change: one api release moves the castle fields into `siege` and removes the old ones, no
+`@Deprecated`. Hosts switch in their next release. The platform reads the old castle shape with its own legacy
+mapping until every game server of the tenant has restarted on the new host. This closes the castle part of
+[#40](https://github.com/l2nx/nx-gs-adapter/issues/40) (`RecurringSchedule` to RRULE); boss respawns and game
+events keep the old shape until that issue.
 
-- [dropped] R8. **No read API.** Castle / siege data is ingestion-only —
-  `gs_castles`, `gs_siege_history` (+ participants) are projected for downstream
-  consumers reading the DB directly; nx-gameservers exposes no `/castles` REST
-  surface. Consequently **no `CASTLES_*` permission** is defined (removed from
-  `Permissions` + registry; no nx-users seed needed).
+nx-tenants returns the `fortress` and `clanhall` families in `/connect`; the topics are created with them.
 
-**Won't (this iteration):**
+## 6. Open questions
 
-- No siege *schedule* history beyond outcomes (no "registration opened" events).
-- No per-clan siege standings aggregation (CubeJS concern downstream).
-- No castle tax / treasury / functions on the wire (not requested; add later as
-  open `metadata` keys if needed — the envelope is already open).
-- No nx-social surfacing this round (only the three repos + the new topic).
-
-## Wire shapes
-
-```
-CastleSnapshotEvent {
-  eventId: UUIDv7,
-  castles: [ CastleSnapshotEntry { castleId, name?, ownerClanId?, nextSiegeAt?, metadata? } ],
-  metadata?: { ... }
-}                                   // Message-Type: CastleSnapshotEvent, key: null (round-robin)
-
-SiegeFinishedEvent {
-  eventId: UUIDv7, castleId, castleName?, siegeStartedAt?,
-  outcome: "captured"|"defended"|"draw", winnerClanId?,
-  attackerClanIds: [..], defenderClanIds: [..], metadata?: { ... }
-}                                   // Message-Type: SiegeFinishedEvent, key: castleId (8-byte BE)
-```
-
-## Storage (nx-gameservers)
-
-`gs_castles` (current-state projection, full-scope replace + dedicated
-`gs_castles_sync` watermark — identical pattern to `gs_boss_respawns`):
-`(tenant_id, server_id, castle_id)` PK, `name`, `owner_clan_id`, `next_siege_at`,
-`ingested_at`.
-
-`gs_siege_history` (append-only): `(tenant_id, server_id, event_id)` PK,
-`castle_id`, `castle_name`, `siege_started_at`, `finished_at` (=
-`UUIDv7.extractCreatedAt(event_id)`), `outcome`, `winner_clan_id`, `ingested_at`.
-`gs_siege_history_participants` child: `(…, event_id, side, line_no)` PK,
-`clan_id`, FK → `gs_siege_history … ON DELETE CASCADE`. `side ∈ {ATTACKER,
-DEFENDER}`. Idempotent on `event_id` (`ON CONFLICT DO NOTHING`).
-
-## Edge cases / resolved decisions
-
-- **Snapshot reads in-memory state.** `castle.getSiege().getSiegeStartTime()` is
-  read post-server-start, when every castle's `Siege` is already created by the
-  siege manager — so `getSiege()` returns the cached instance, no scheduling side
-  effect. Assumed: `Siege` instances are stable across cycles (this core reuses
-  them; `endSiege()` does not null `_siege`), so registering the
-  `OnSiegeStatusListener` once at connect is sufficient. (Assumed question A1.)
-- **Owner sentinel.** `Castle.getOwnerId()==0` ⇒ no owner ⇒ `ownerClanId=null`.
-- **Draw.** No winner; `winnerClanId=null`, `outcome="draw"`.
-- **At-least-once.** Snapshot ingest dedups via the `gs_castles_sync` watermark
-  (newest `occurredAt` wins, out-of-order older snapshots dropped). Siege history
-  dedups on `event_id` (`ON CONFLICT DO NOTHING`).
-- **Name on the wire.** Unlike bosses (resolved from an NPC catalog), there is no
-  castle catalog on the platform, so the host carries `Castle.getName(null)`.
-- **Republish volume.** ≈9 castles × one snapshot / 30 s is negligible.
-
-## Assumed questions (for review)
-
-- **A1.** Siege-end hook via the core's `OnSiegeStatusListener` (registered on each
-  castle's `Siege` at connect) rather than an engine edit in `Siege.endSiege()`.
-  Cleaner (uses the provided extension point) but assumes `Siege` instances are
-  stable across cycles. Alternative: a one-line `SiegeFinishedRecorder.record(...)`
-  call inside `endSiege()` (mirrors how `RaidKillRecorder` is invoked from
-  `Attackable.onDeath`) — bulletproof against instance churn but touches the
-  engine. Chose the listener; easy to switch.
-- **A2.** Snapshot cadence 30 s (matches the other snapshot publishers). Castle
-  state changes rarely; could be much slower. Kept consistent.
-- **A3.** Siege history carries attacker/defender **clan ids** (the full
-  participant set at end, winner guaranteed included on its side). Did not include
-  per-clan kill/death counts (available on `SiegeClan` siblings) — out of the
-  "who won" ask; easy to add as metadata later.
-- **A4.** `winnerClanId` = the post-siege holder (captor or successful defender).
-  Did not add a separate `previousOwnerClanId` — at `onEnd` time the castle owner
-  is already updated to the new holder and the prior owner isn't cleanly exposed.
-- **A5.** No castle tax/treasury on the wire (not requested). Trivial to add as
-  `metadata` keys + a `WellKnownCastleMetadata` constants file if wanted.
-
-## Release follow-ups (out of the three-repo scope)
-
-- nx-tenants: register the `castle` events family in the `/connect` response.
-- Kafka: create topic `<tenant>.gs.events.castle` (nx-infra doc updated).
-- nx-gs-adapter-api: cut a new `api/vX.Y.Z`; bump the pinned
-  `nx-gs-adapter-api` in the host build so the host compiles
-  against the new symbols (nx-gameservers uses the composite build — no bump).
-- nx-users: nothing — ingestion-only, no `CASTLES_*` permission to seed.
+None.

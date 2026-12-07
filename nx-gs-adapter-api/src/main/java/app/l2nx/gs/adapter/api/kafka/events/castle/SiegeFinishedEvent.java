@@ -5,12 +5,10 @@ import java.util.*;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One event per ended siege on the {@code castle} family topic, multiplexed with {@link CastleSnapshotEvent}.
- * {@code eventId} MUST be a UUIDv7 (finish timestamp in the upper 48 bits; consumers dedupe on it). Partition key is the
- * {@code castleId} (8-byte big-endian).
- * {@code winnerClanId} is the clan holding the castle after the siege: captor on {@code captured}, prior owner on
- * {@code defended}, {@code null} on {@code draw}. The winner is always in its side's list, even if the engine
- * reclassified the captor out of the attacker list at siege end.
+ * One event per ended siege. {@code eventId} MUST be a UUIDv7 (finish timestamp in the upper 48 bits; consumers dedupe
+ * on it). {@code outcome} is a {@link SiegeOutcome} token kept as a string, so a newer token reaches the consumer
+ * instead of failing it. {@code winnerClanId} is the clan holding the castle after the siege and is always in its
+ * side's list, even if the engine reclassified the captor out of the attacker list at siege end.
  */
 public final class SiegeFinishedEvent {
 

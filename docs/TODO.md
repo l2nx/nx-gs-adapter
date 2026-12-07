@@ -28,3 +28,6 @@ removes its line.
 - [#71](https://github.com/l2nx/nx-gs-adapter/issues/71) `WeaponSpecialAbilityProvider`: weapon special abilities from the engine (`ENGINE` rows)
 - [#77](https://github.com/l2nx/nx-gs-adapter/issues/77) Trade canon: `ItemSource.PRIVATE_STORE` → `TRADE` after the gate of spec 044
 - [nx-gamedata#81](https://github.com/l2nx/nx-gamedata/issues/81) `ItemTemplate` description and additional name, item display from the adapter
+- [#83](https://github.com/l2nx/nx-gs-adapter/issues/83) Character log events into the `character` event family
+- [nx-gameservers#278](https://github.com/l2nx/nx-gameservers/issues/278) Clan war sync
+- [nx-gameservers#279](https://github.com/l2nx/nx-gameservers/issues/279) Clan member rank and clan privileges

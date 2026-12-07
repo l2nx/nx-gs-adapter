@@ -4,18 +4,24 @@ import java.util.*;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Full snapshot of every castle, not a delta: the consumer drops castles absent from a newer one. Siege times are
- * absolute, so cadence can be slow. {@code eventId} MUST be a UUIDv7; consumers dedupe and order on it.
+ * Snapshot of the server's castles, not a delta. {@code complete = true}: every castle is listed and the consumer drops
+ * those absent from a newer snapshot. {@code false}: only castles whose owner the source resolved to a clan id are
+ * listed; the consumer updates them and drops none. {@code eventId} MUST be a UUIDv7; consumers dedupe and order on it.
  */
 public final class CastleSnapshotEvent {
 
     private final UUID eventId;
+    private final boolean complete;
     private final List<CastleSnapshotEntry> castles;
     private final @Nullable Map<String, String> metadata;
 
     public CastleSnapshotEvent(
-            UUID eventId, @Nullable List<CastleSnapshotEntry> castles, @Nullable Map<String, String> metadata) {
+            UUID eventId,
+            boolean complete,
+            @Nullable List<CastleSnapshotEntry> castles,
+            @Nullable Map<String, String> metadata) {
         this.eventId = Objects.requireNonNull(eventId, "CastleSnapshotEvent.eventId is required");
+        this.complete = complete;
         this.castles = freezeList(castles);
         this.metadata =
                 metadata == null ? null : Collections.unmodifiableMap(new LinkedHashMap<String, String>(metadata));
@@ -23,6 +29,10 @@ public final class CastleSnapshotEvent {
 
     public UUID getEventId() {
         return eventId;
+    }
+
+    public boolean isComplete() {
+        return complete;
     }
 
     public List<CastleSnapshotEntry> getCastles() {
@@ -34,7 +44,11 @@ public final class CastleSnapshotEvent {
     }
 
     public Builder toBuilder() {
-        return new Builder().eventId(eventId).castles(castles).metadata(metadata);
+        return new Builder()
+                .eventId(eventId)
+                .complete(complete)
+                .castles(castles)
+                .metadata(metadata);
     }
 
     public static Builder builder() {
@@ -53,28 +67,36 @@ public final class CastleSnapshotEvent {
         if (this == o) return true;
         if (!(o instanceof CastleSnapshotEvent)) return false;
         CastleSnapshotEvent that = (CastleSnapshotEvent) o;
-        return Objects.equals(eventId, that.eventId)
+        return complete == that.complete
+                && Objects.equals(eventId, that.eventId)
                 && Objects.equals(castles, that.castles)
                 && Objects.equals(metadata, that.metadata);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(eventId, castles, metadata);
+        return Objects.hash(eventId, complete, castles, metadata);
     }
 
     @Override
     public String toString() {
-        return "CastleSnapshotEvent[eventId=" + eventId + ", castles=" + castles + ", metadata=" + metadata + "]";
+        return "CastleSnapshotEvent[eventId=" + eventId + ", complete=" + complete + ", castles=" + castles
+                + ", metadata=" + metadata + "]";
     }
 
     public static final class Builder {
         private UUID eventId;
+        private boolean complete;
         private @Nullable List<CastleSnapshotEntry> castles;
         private @Nullable Map<String, String> metadata;
 
         public Builder eventId(UUID eventId) {
             this.eventId = eventId;
+            return this;
+        }
+
+        public Builder complete(boolean complete) {
+            this.complete = complete;
             return this;
         }
 
@@ -89,7 +111,7 @@ public final class CastleSnapshotEvent {
         }
 
         public CastleSnapshotEvent build() {
-            return new CastleSnapshotEvent(eventId, castles, metadata);
+            return new CastleSnapshotEvent(eventId, complete, castles, metadata);
         }
     }
 }

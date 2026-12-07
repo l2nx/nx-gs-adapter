@@ -1,6 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.events.castle;
 
-import app.l2nx.gs.adapter.api.kafka.events.schedule.RecurringSchedule;
+import app.l2nx.gs.adapter.api.domain.residence.ResidenceSiege;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -9,41 +9,33 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One castle inside a {@link CastleSnapshotEvent}. {@code name} rides the wire because the platform has no castle
- * catalog; it is the English name, which the platform shows as the {@code en} translation. {@code ownerClanId} is
- * {@code null} when unowned (host maps its no-owner sentinel). {@code nextSiegeAt}, {@code registrationEndsAt} (locks
- * some hours before the siege) and {@code siegeEndsAt} are absolute and {@code null} when the host does not expose
- * them. {@code metadata} is an open map; consumers ignore unknown keys.
+ * One castle of a {@link CastleSnapshotEvent}. {@code name} is the English name and rides the wire because the platform
+ * has no castle catalog; blank becomes {@code null}. {@code ownerClanId} is {@code null} when unowned; {@code siege} is
+ * {@code null} when the host does not expose it.
  */
 public final class CastleSnapshotEntry {
 
     private final int castleId;
     private final @Nullable String name;
     private final @Nullable Long ownerClanId;
-    private final @Nullable Instant nextSiegeAt;
-    private final @Nullable Instant registrationEndsAt;
-    private final @Nullable Instant siegeEndsAt;
+    private final @Nullable Instant ownedSince;
+    private final @Nullable ResidenceSiege siege;
     private final @Nullable Map<String, String> metadata;
-    private final @Nullable RecurringSchedule schedule;
 
     public CastleSnapshotEntry(
             int castleId,
             @Nullable String name,
             @Nullable Long ownerClanId,
-            @Nullable Instant nextSiegeAt,
-            @Nullable Instant registrationEndsAt,
-            @Nullable Instant siegeEndsAt,
-            @Nullable Map<String, String> metadata,
-            @Nullable RecurringSchedule schedule) {
+            @Nullable Instant ownedSince,
+            @Nullable ResidenceSiege siege,
+            @Nullable Map<String, String> metadata) {
         this.castleId = castleId;
-        this.name = name;
+        this.name = name == null || name.trim().isEmpty() ? null : name;
         this.ownerClanId = ownerClanId;
-        this.nextSiegeAt = nextSiegeAt;
-        this.registrationEndsAt = registrationEndsAt;
-        this.siegeEndsAt = siegeEndsAt;
+        this.ownedSince = ownedSince;
+        this.siege = siege;
         this.metadata =
                 metadata == null ? null : Collections.unmodifiableMap(new LinkedHashMap<String, String>(metadata));
-        this.schedule = schedule;
     }
 
     public int getCastleId() {
@@ -58,25 +50,16 @@ public final class CastleSnapshotEntry {
         return ownerClanId;
     }
 
-    public @Nullable Instant getNextSiegeAt() {
-        return nextSiegeAt;
+    public @Nullable Instant getOwnedSince() {
+        return ownedSince;
     }
 
-    public @Nullable Instant getRegistrationEndsAt() {
-        return registrationEndsAt;
-    }
-
-    public @Nullable Instant getSiegeEndsAt() {
-        return siegeEndsAt;
+    public @Nullable ResidenceSiege getSiege() {
+        return siege;
     }
 
     public @Nullable Map<String, String> getMetadata() {
         return metadata;
-    }
-
-    /** Derived from the castle's fixed weekly siege schedule; {@code null} when unavailable. */
-    public @Nullable RecurringSchedule getSchedule() {
-        return schedule;
     }
 
     public Builder toBuilder() {
@@ -84,11 +67,9 @@ public final class CastleSnapshotEntry {
                 .castleId(castleId)
                 .name(name)
                 .ownerClanId(ownerClanId)
-                .nextSiegeAt(nextSiegeAt)
-                .registrationEndsAt(registrationEndsAt)
-                .siegeEndsAt(siegeEndsAt)
-                .metadata(metadata)
-                .schedule(schedule);
+                .ownedSince(ownedSince)
+                .siege(siege)
+                .metadata(metadata);
     }
 
     public static Builder builder() {
@@ -103,17 +84,14 @@ public final class CastleSnapshotEntry {
         return castleId == that.castleId
                 && Objects.equals(name, that.name)
                 && Objects.equals(ownerClanId, that.ownerClanId)
-                && Objects.equals(nextSiegeAt, that.nextSiegeAt)
-                && Objects.equals(registrationEndsAt, that.registrationEndsAt)
-                && Objects.equals(siegeEndsAt, that.siegeEndsAt)
-                && Objects.equals(metadata, that.metadata)
-                && Objects.equals(schedule, that.schedule);
+                && Objects.equals(ownedSince, that.ownedSince)
+                && Objects.equals(siege, that.siege)
+                && Objects.equals(metadata, that.metadata);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(
-                castleId, name, ownerClanId, nextSiegeAt, registrationEndsAt, siegeEndsAt, metadata, schedule);
+        return Objects.hash(castleId, name, ownerClanId, ownedSince, siege, metadata);
     }
 
     @Override
@@ -121,22 +99,18 @@ public final class CastleSnapshotEntry {
         return "CastleSnapshotEntry[castleId=" + castleId
                 + ", name=" + name
                 + ", ownerClanId=" + ownerClanId
-                + ", nextSiegeAt=" + nextSiegeAt
-                + ", registrationEndsAt=" + registrationEndsAt
-                + ", siegeEndsAt=" + siegeEndsAt
-                + ", metadata=" + metadata
-                + ", schedule=" + schedule + "]";
+                + ", ownedSince=" + ownedSince
+                + ", siege=" + siege
+                + ", metadata=" + metadata + "]";
     }
 
     public static final class Builder {
         private int castleId;
         private @Nullable String name;
         private @Nullable Long ownerClanId;
-        private @Nullable Instant nextSiegeAt;
-        private @Nullable Instant registrationEndsAt;
-        private @Nullable Instant siegeEndsAt;
+        private @Nullable Instant ownedSince;
+        private @Nullable ResidenceSiege siege;
         private @Nullable Map<String, String> metadata;
-        private @Nullable RecurringSchedule schedule;
 
         public Builder castleId(int castleId) {
             this.castleId = castleId;
@@ -153,18 +127,13 @@ public final class CastleSnapshotEntry {
             return this;
         }
 
-        public Builder nextSiegeAt(@Nullable Instant nextSiegeAt) {
-            this.nextSiegeAt = nextSiegeAt;
+        public Builder ownedSince(@Nullable Instant ownedSince) {
+            this.ownedSince = ownedSince;
             return this;
         }
 
-        public Builder registrationEndsAt(@Nullable Instant registrationEndsAt) {
-            this.registrationEndsAt = registrationEndsAt;
-            return this;
-        }
-
-        public Builder siegeEndsAt(@Nullable Instant siegeEndsAt) {
-            this.siegeEndsAt = siegeEndsAt;
+        public Builder siege(@Nullable ResidenceSiege siege) {
+            this.siege = siege;
             return this;
         }
 
@@ -173,14 +142,8 @@ public final class CastleSnapshotEntry {
             return this;
         }
 
-        public Builder schedule(@Nullable RecurringSchedule schedule) {
-            this.schedule = schedule;
-            return this;
-        }
-
         public CastleSnapshotEntry build() {
-            return new CastleSnapshotEntry(
-                    castleId, name, ownerClanId, nextSiegeAt, registrationEndsAt, siegeEndsAt, metadata, schedule);
+            return new CastleSnapshotEntry(castleId, name, ownerClanId, ownedSince, siege, metadata);
         }
     }
 }

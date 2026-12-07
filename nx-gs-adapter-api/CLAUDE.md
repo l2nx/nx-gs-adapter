@@ -32,7 +32,7 @@ Root package `app.l2nx.gs.adapter.api`.
 | `kafka.events.<family>`        | outbound discrete-fact / snapshot event DTOs, grouped by family                                                                                                                                                                                                                                                                                                                                                                                | per family                   |
 | `kafka.commands.<group>`       | inbound command DTOs; the package root holds `NxCommand`, `CommandInitiator`, `CommandResult`, `CommandStatus` (+ nested `Tier`), `CommandProblem` and the `OwnerVerified` marker                                                                                                                                                                                                                                                              | 009                          |
 | `kafka.ops`                    | `HeartbeatEvent`; its stats and state payloads in `kafka.ops.model`                                                                                                                                                                                                                                                                                                                                                                            | 001                          |
-| `domain`                       | game vocabulary and value objects shared by wire forms; `domain.item`: `ItemSnapshot`, `ItemAugmentation`, `ItemSource`, `ItemSkillType`; `domain.character`: `CharacterSnapshot`, `ExperienceSource`, `ActivityType`, `CharacterLockType`, `clazz` (`CharacterClass`, `CharacterClassRef`, ...); `domain.clan`: `ClanSnapshot`; `domain.alliance`: `AllianceSnapshot`; `domain.world`: `LocationType`; `domain.server`: `Chronicle`         | 022, 034, 042, 043, 044, 045 |
+| `domain`                       | game vocabulary and value objects shared by wire forms; `domain.item`: `ItemSnapshot`, `ItemAugmentation`, `ItemSource`, `ItemSkillType`; `domain.character`: `CharacterSnapshot`, `ExperienceSource`, `ActivityType`, `CharacterLockType`, `clazz` (`CharacterClass`, `CharacterClassRef`, ...); `domain.clan`: `ClanSnapshot`, `ClanSubunitType`; `domain.alliance`: `AllianceSnapshot`; `domain.residence`: `ResidenceSiege`; `domain.world`: `LocationType`; `domain.server`: `Chronicle` | 018, 022, 034, 042-045, 047 |
 | `spi`                          | `AdapterModule`, the two contexts, package-private `NoOp*`; sub-packages `provider`, `model` (+ `model.session`, `model.appsettings`, `model.receipt`), `capability`                                                                                                                                                                                                                                                                           | 002, 034                     |
 
 Current entity / family / group names (the directory listing is authoritative — check it before
@@ -47,7 +47,7 @@ assuming):
 - **runtime sync**: `character`, `character.activity.usage` (entity name `characteractivityusage`: a per-character usage pack, also rides the db channel,
   routed by entity name)
 - **settings sync**: `app` (entity name `appsettings`), `game` (entity name `gamesettings`)
-- **events**: `account`, `castle`, `character`, `characterlog`, `chat`, `gameevents`,
+- **events**: `account`, `castle`, `character`, `characterlog`, `chat`, `clan`, `clanhall`, `fortress`, `gameevents`,
   `mail`, `olympiad`, `premiumpurchase`, `privatestore`, `privatetrade`, `raid`, `schedule`,
   `server.online` (family key `serveronline`), `sync`; `push` — facts published by platform services (not the host) to
   `<tenant>.push.events` for nx-social pushes
@@ -120,7 +120,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   stamped with the host time of a change (`BanResult.observedAt`) by it, on one host clock.
 - **Closed vocabularies are enums, constant name on the wire.** `ActivityType`, `CharacterLockType` (`domain.character`),
   `SessionSource`, `LogoutReason`, `KillerType`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`,
-  `SendChatMessageRefusalReason`, `ItemSource`, `ExperienceSource`, `Chronicle` (identity only, no behaviour: the names
+  `SendChatMessageRefusalReason`, `ItemSource`, `ExperienceSource`, `ClanSubunitType`, `Chronicle` (identity only, no behaviour: the names
   are the platform's stored `game_servers.chronicle` values, chronicle-dependent player wording is platform data), `ItemSkillType` (item-template and item-option
   skills: the pairing of `chancePercent` / `minEnchantLevel` with the type is checked by the builders only, spec 030
   §8.2). A new value is an api
@@ -222,6 +222,10 @@ They all live here so a host provider depends on the contracts artifact alone.
 - **Presence is encoded by omission.** `CharacterRuntimeDto.online`: `null`/omitted = ONLINE (byte
   budget), explicit `false` = one-shot OFFLINE tombstone, explicit `true` is allowed but redundant.
   Consumers MUST read omitted/`null` as `true`.
+- **Clan membership travels only in `ClanDbDto`** (spec 047; `CharacterDbDto` has no clan). `membersComplete = true`:
+  `members` replaces the stored composition and `leftCharacterIds` is `null`; `false`: upsert the listed members and
+  remove only `leftCharacterIds`; `null` `members` touches nothing. Residence snapshots (`castle`, `fortress`,
+  `clanhall`, spec 018) carry the same idea as `complete`: a partial snapshot deletes no residence.
 - **`CharacterDbDto.classes` is the full roster, and it does not say which class is active.** Exactly
   one entry is `MAIN`; the class being played is `CharacterDbDto.classId`. Per-class `exp` / `sp` are
   deliberate UNHASHED ride-alongs — read in `mapRow` but absent from `hashedColumns()`, because they

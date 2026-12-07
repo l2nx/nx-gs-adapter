@@ -67,7 +67,6 @@ class CharacterDbDtoTest {
                 .classId(new CharacterClassRef(CharacterClass.EVA_SAINT, CharacterClassTier.THIRD))
                 .baseClassId(new CharacterClassRef(CharacterClass.ELDER, CharacterClassTier.SECOND))
                 .classes(roster())
-                .clanId(909L)
                 .pvpCounter(1200)
                 .pkCounter(7)
                 .reputation(-120)
@@ -98,7 +97,6 @@ class CharacterDbDtoTest {
         assertEquals(new CharacterClassRef(CharacterClass.EVA_SAINT, CharacterClassTier.THIRD), ch.getClassId());
         assertEquals(new CharacterClassRef(CharacterClass.ELDER, CharacterClassTier.SECOND), ch.getBaseClassId());
         assertEquals(roster(), ch.getClasses());
-        assertEquals(Long.valueOf(909L), ch.getClanId());
         assertEquals(Integer.valueOf(1200), ch.getPvpCounter());
         assertEquals(Integer.valueOf(7), ch.getPkCounter());
         assertEquals(Integer.valueOf(-120), ch.getReputation());
@@ -115,7 +113,7 @@ class CharacterDbDtoTest {
         assertEquals(locks(), ch.getLocks());
     }
 
-    private static CharacterDbDto withEmptyTitleAndNoClan() {
+    private static CharacterDbDto withEmptyTitle() {
         return new CharacterDbDto(
                 1L,
                 "X",
@@ -138,7 +136,6 @@ class CharacterDbDtoTest {
                                 .kind(CharacterClassKind.SUB)
                                 .level(76)
                                 .build()),
-                null,
                 0,
                 0,
                 0,
@@ -162,7 +159,6 @@ class CharacterDbDtoTest {
                         "Hellbound",
                         new CharacterClassRef(CharacterClass.EVA_SAINT, CharacterClassTier.THIRD),
                         new CharacterClassRef(CharacterClass.ELDER, CharacterClassTier.SECOND),
-                        909L,
                         Boolean.TRUE),
                 Arguments.of(
                         fullyPopulated()
@@ -173,14 +169,12 @@ class CharacterDbDtoTest {
                         "Hellbound",
                         new CharacterClassRef(CharacterClass.SOULTAKER, CharacterClassTier.THIRD),
                         new CharacterClassRef(CharacterClass.HUMAN_FIGHTER, CharacterClassTier.BASE),
-                        909L,
                         Boolean.TRUE),
                 Arguments.of(
-                        withEmptyTitleAndNoClan(),
+                        withEmptyTitle(),
                         "",
                         new CharacterClassRef(CharacterClass.HUMAN_FIGHTER, CharacterClassTier.BASE),
                         new CharacterClassRef(CharacterClass.HUMAN_FIGHTER, CharacterClassTier.BASE),
-                        null,
                         Boolean.FALSE));
     }
 
@@ -191,7 +185,6 @@ class CharacterDbDtoTest {
             String title,
             CharacterClassRef classId,
             CharacterClassRef baseClassId,
-            Long clanId,
             Boolean noblesse) {
         CharacterDbDto copy = original.toBuilder().build();
 
@@ -200,7 +193,6 @@ class CharacterDbDtoTest {
         assertEquals(title, copy.getTitle());
         assertEquals(classId, copy.getClassId());
         assertEquals(baseClassId, copy.getBaseClassId());
-        assertEquals(clanId, copy.getClanId());
         assertEquals(noblesse, copy.getNoblesse());
         assertEquals(2, copy.getClasses().size());
         assertEquals(CharacterClassKind.MAIN, copy.getClasses().get(0).getKind());
@@ -220,7 +212,6 @@ class CharacterDbDtoTest {
         assertNull(ch.getClassId());
         assertNull(ch.getBaseClassId());
         assertNull(ch.getClasses());
-        assertNull(ch.getClanId());
         assertNull(ch.getPvpCounter());
         assertNull(ch.getPkCounter());
         assertNull(ch.getReputation());

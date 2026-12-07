@@ -189,8 +189,6 @@ class CdcEngineE2ETest {
             ConsumerRecord<byte[], byte[]> tombstone1 = expectSingleTombstone(consumer);
             assertEquals(2L, decodeKey(tombstone1.key()));
 
-            // Regression: deleting the current MAX row must still fire a DELETE; the envelope includes max(MAX_db,
-            // MAX_snapshot).
             try (Connection c = jdbc();
                     Statement st = c.createStatement()) {
                 st.executeUpdate("DELETE FROM clan_data WHERE clan_id = 3");
@@ -296,7 +294,7 @@ class CdcEngineE2ETest {
 
     private static void assertSkillsContain(ClanDbDto dto, int skillId, int skillLevel) {
         for (ClanSkillDbDto s : dto.getSkills()) {
-            if (s.getId() == skillId && s.getLevel() == skillLevel) {
+            if (s.getSkillId() == skillId && s.getLevel() == skillLevel) {
                 return;
             }
         }

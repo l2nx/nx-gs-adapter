@@ -4,25 +4,27 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import nl.jqno.equalsverifier.EqualsVerifier;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AllianceDbDtoTest {
 
     @Test
     void builder_shouldMapEachFieldToConstructorPosition() {
-        byte[] icon = new byte[] {0x11, 0x22, 0x33};
+        byte[] crest = new byte[] {0x11, 0x22, 0x33};
         AllianceDbDto alliance =
-                AllianceDbDto.builder().id(42L).name("Crusaders").icon(icon).build();
+                AllianceDbDto.builder().id(42L).name("Crusaders").crest(crest).build();
 
         assertEquals(42L, alliance.getId());
         assertEquals("Crusaders", alliance.getName());
-        assertArrayEquals(icon, alliance.getIcon());
+        assertArrayEquals(crest, alliance.getCrest());
         assertEquals(alliance, alliance.toBuilder().build());
     }
 
     @Test
-    void icon_shouldBeNull_whenTenantDoesNotSyncCrests() {
+    void crest_shouldBeNull_whenTenantDoesNotSyncCrests() {
         AllianceDbDto alliance = AllianceDbDto.builder().id(1L).name("X").build();
-        assertNull(alliance.getIcon());
+        assertNull(alliance.getCrest());
     }
 
     @Test
@@ -35,5 +37,13 @@ class AllianceDbDtoTest {
         AllianceDbDto.Builder b = AllianceDbDto.builder().id(1L);
 
         assertThrows(NullPointerException.class, b::build);
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = {"", "  "})
+    void build_shouldReject_whenNameIsBlank(String name) {
+        AllianceDbDto.Builder b = AllianceDbDto.builder().id(1L).name(name);
+
+        assertThrows(IllegalArgumentException.class, b::build);
     }
 }

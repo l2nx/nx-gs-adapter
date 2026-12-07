@@ -228,7 +228,9 @@ module authors (datapack sync, metrics).
   vanilla `nx-gs-db-l2j` to inherit from in MVP), plus a
   `META-INF/services/app.l2nx.gs.adapter.api.spi.provider.DbSchemaProvider` resource
   pointing to it. The host declares `implementation
-  'app.l2nx:nx-gs-adapter-api:0.7.0'` from Maven Central. Provider contract:
+  'app.l2nx:nx-gs-adapter-api:0.7.0'` from Maven Central. The `ClanDbDto` field names below are the MVP shape and
+  no longer the wire: the current clan contract (composition, subunits, members) lives in
+  [047-clan-sync](../047-clan-sync.md). Provider contract:
     - `schemaName()` = `"my-server"` (any host-chosen label)
     - `mappings()` returns exactly one `EntityMapping<ClanDbDto>` for the `clan`
       entity:

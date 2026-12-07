@@ -156,6 +156,9 @@ class EventsPublisherTest {
         topics.put("account", "acme.ls.events.account");
         topics.put("gameevents", "acme.gs.events.gameevents");
         topics.put("castle", "acme.gs.events.castle");
+        topics.put("fortress", "acme.gs.events.fortress");
+        topics.put("clanhall", "acme.gs.events.clanhall");
+        topics.put("clan", "acme.gs.events.clan");
         topics.put("sync", "acme.gs.events.sync");
         topics.put("chat", "acme.gs.events.chat");
         publisher = new EventsPublisher(

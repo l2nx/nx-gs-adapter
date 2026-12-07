@@ -2,19 +2,18 @@ package app.l2nx.gs.adapter.api.kafka.sync.db.clan;
 
 import java.util.Objects;
 
-/** Wire DTO for one {@code clan_skills} row, carried in {@link ClanDbDto#getSkills()}. */
 public final class ClanSkillDbDto {
 
-    private final int id;
+    private final int skillId;
     private final int level;
 
-    public ClanSkillDbDto(int id, int level) {
-        this.id = id;
+    public ClanSkillDbDto(int skillId, int level) {
+        this.skillId = skillId;
         this.level = level;
     }
 
-    public int getId() {
-        return id;
+    public int getSkillId() {
+        return skillId;
     }
 
     public int getLevel() {
@@ -22,7 +21,7 @@ public final class ClanSkillDbDto {
     }
 
     public Builder toBuilder() {
-        return new Builder().id(id).level(level);
+        return new Builder().skillId(skillId).level(level);
     }
 
     public static Builder builder() {
@@ -34,25 +33,25 @@ public final class ClanSkillDbDto {
         if (this == o) return true;
         if (!(o instanceof ClanSkillDbDto)) return false;
         ClanSkillDbDto that = (ClanSkillDbDto) o;
-        return id == that.id && level == that.level;
+        return skillId == that.skillId && level == that.level;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, level);
+        return Objects.hash(skillId, level);
     }
 
     @Override
     public String toString() {
-        return "ClanSkillDbDto[id=" + id + ", level=" + level + "]";
+        return "ClanSkillDbDto[skillId=" + skillId + ", level=" + level + "]";
     }
 
     public static final class Builder {
-        private int id;
+        private int skillId;
         private int level;
 
-        public Builder id(int id) {
-            this.id = id;
+        public Builder skillId(int skillId) {
+            this.skillId = skillId;
             return this;
         }
 
@@ -62,7 +61,7 @@ public final class ClanSkillDbDto {
         }
 
         public ClanSkillDbDto build() {
-            return new ClanSkillDbDto(id, level);
+            return new ClanSkillDbDto(skillId, level);
         }
     }
 }
