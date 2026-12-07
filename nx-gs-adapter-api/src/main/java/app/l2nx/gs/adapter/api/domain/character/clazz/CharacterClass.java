@@ -184,6 +184,7 @@ public enum CharacterClass {
     SOUL_FINDER,
     SOULBREAKER,
     SOULHOUND,
+    SOUL_RANGER,
     DEATH_PILGRIM,
     DEATH_BLADE,
     DEATH_MESSENGER,

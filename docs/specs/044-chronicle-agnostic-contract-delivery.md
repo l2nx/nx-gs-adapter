@@ -217,7 +217,7 @@ Owner decisions taken while building D2 (2026-12-02), each refining a step 2 ite
 
 ### 3.1 `CharacterClass`
 
-The 103 existing tokens are unchanged. 85 tokens are new (188 in total); a token is the profession's client name,
+The 103 existing tokens are unchanged. 86 tokens are new (189 in total); a token is the profession's client name,
 and the numeric class ids of each build stay in the host mapping (they differ between builds of one chronicle), so
 they are not listed here. The class-level Javadoc "Canonical Salvation/High-Five class set" goes.
 
@@ -293,6 +293,7 @@ they are not listed here. The class-level Javadoc "Canonical Salvation/High-Five
 | `SOUL_FINDER`            | Soul Finder                                  | Classic, Essence |
 | `SOULBREAKER`            | Soul Breaker                                 | Classic, Essence |
 | `SOULHOUND`              | Soul Hound                                   | Classic, Essence |
+| `SOUL_RANGER`            | Soul Ranger                                  | Essence          |
 | `DEATH_PILGRIM`          | Death Pilgrim                                | Essence          |
 | `DEATH_BLADE`            | Death Blade                                  | Essence          |
 | `DEATH_MESSENGER`        | Death Messenger                              | Essence          |

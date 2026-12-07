@@ -38,7 +38,7 @@ a `null` token.
 
 | Enum                 | Values                                                                               | Package                  |
 | -------------------- | ------------------------------------------------------------------------------------ | ------------------------ |
-| `CharacterClass`     | 188 professions of every chronicle (below)                                           | `domain.character.clazz` |
+| `CharacterClass`     | 189 professions of every chronicle (below)                                           | `domain.character.clazz` |
 | `CharacterClassTier` | `BASE`, `FIRST`, `SECOND`, `THIRD`, `FOURTH`                                         | `domain.character.clazz` |
 | `CharacterClassRef`  | value object `clazz` + `tier` (§2.4)                                                 | `domain.character.clazz` |
 | `CharacterClassType` | `FIGHTER`, `MYSTIC`                                                                  | `domain.character.clazz` |
@@ -48,8 +48,8 @@ a `null` token.
 
 ### 2.1 `CharacterClass`: token = profession by its client name
 
-- **One closed enum of every chronicle.** 188 tokens: the 103 HighFive tokens plus 85 for Classic, Main (Ertheia,
-  Awakening, Death Knight, Shine Maker, Warg, Samurai lines) and Essence. The 85 tokens with their client names and the
+- **One closed enum of every chronicle.** 189 tokens: the 103 HighFive tokens plus 86 for Classic, Main (Ertheia,
+  Awakening, Death Knight, Shine Maker, Warg, Samurai lines) and Essence. The 86 tokens with their client names and the
   chronicles that have them are listed in [`044`](044-chronicle-agnostic-contract-delivery.md) §3.1.
 - **The token is the profession's name in the game client**, upper-snake. Race, sex and tier are not in the token: the
   tier travels with the token in `CharacterClassRef` (§2.4), race and sex are separate fields (`ClassTemplate.race`,
@@ -140,7 +140,7 @@ ClassTemplate {
 
 The adapter sends no names. nx-gamedata keeps a global seeded table `gd_class_names(clazz PK, name JSONB)` with a
 `LocalizedText` per token (EN seeded from client data, other languages merged later); nx-wiki joins
-`gd_class_templates.clazz → gd_class_names.clazz` and returns `LocalizedText`. The 85 new tokens get their `en` names
+`gd_class_templates.clazz → gd_class_names.clazz` and returns `LocalizedText`. The 86 new tokens get their `en` names
 from client data in the delivery of [`044`](044-chronicle-agnostic-contract-delivery.md).
 
 ## Decisions
