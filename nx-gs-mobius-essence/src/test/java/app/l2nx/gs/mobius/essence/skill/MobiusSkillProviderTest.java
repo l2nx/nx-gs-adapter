@@ -3,6 +3,7 @@ package app.l2nx.gs.mobius.essence.skill;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.l2nx.gs.adapter.api.domain.skill.effect.SkillEffectCategory;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.skill.Skill;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class MobiusSkillProviderTest {
 
@@ -41,6 +43,18 @@ class MobiusSkillProviderTest {
                 assertFalse(skill.getLevels().isEmpty(), () -> "levels of skill " + skill.getId());
             });
         }
+
+        @ParameterizedTest(name = "skill {0}")
+        @ValueSource(ints = {367, 437}) // the datapack defines sub-level 1000 for them
+        void snapshot_shouldEmitOnlyEnchantNodesAboveZero(int skillId) {
+            final Skill actual = skills.get(skillId);
+
+            assertNotNull(actual.getEnchantRoutes(), () -> "enchant routes of skill " + skillId);
+            actual.getEnchantRoutes()
+                    .forEach(route -> assertTrue(
+                            route.getRoute() > 0 && route.getEnchantLevel() > 0,
+                            () -> "route " + route.getRoute() + " enchant level " + route.getEnchantLevel()));
+        }
     }
 
     @Nested
@@ -52,10 +66,10 @@ class MobiusSkillProviderTest {
 
             assertEquals("Power Strike", actual.getName().get("en"));
             assertEquals("""
-                    Accumulates power to make a devastating blow.
-                    Power 45.
-                    No critical.\
-                    """, actual.getDescription().get("en"));
+                Accumulates power to make a devastating blow.
+                Power 45.
+                No critical.\
+                """, actual.getDescription().get("en"));
         }
 
         @Test

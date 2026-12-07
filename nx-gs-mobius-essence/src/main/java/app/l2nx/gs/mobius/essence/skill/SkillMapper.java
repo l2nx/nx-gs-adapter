@@ -36,8 +36,10 @@ final class SkillMapper {
                 .filter(variant -> variant.getSubLevel() == 0)
                 .sorted(Comparator.comparingInt(Skill::getLevel))
                 .toList();
+        // A route starts at enchant level 1: a sub-level N000 that the datapack names in a value range is a variant no
+        // player can reach.
         final List<Skill> enchanted = variants.stream()
-                .filter(variant -> variant.getSubLevel() != 0)
+                .filter(variant -> variant.getSubLevel() % ROUTE_SPAN != 0)
                 .sorted(Comparator.comparingInt(Skill::getLevel).thenComparingInt(Skill::getSubLevel))
                 .toList();
         final Skill header = levels.getFirst();
