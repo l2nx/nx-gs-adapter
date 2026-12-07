@@ -8,7 +8,7 @@ import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
 import app.l2nx.gs.adapter.api.domain.character.resource.CharacterResource;
 import app.l2nx.gs.adapter.api.domain.character.resource.SoulType;
 import app.l2nx.gs.adapter.api.domain.character.state.MountType;
-import app.l2nx.gs.adapter.api.domain.clan.ResidenceType;
+import app.l2nx.gs.adapter.api.domain.residence.ResidenceType;
 import app.l2nx.gs.adapter.api.domain.npc.NpcRace;
 import app.l2nx.gs.adapter.api.domain.skill.condition.SkillConditionAction;
 import app.l2nx.gs.adapter.api.domain.skill.condition.SkillConditionType;
