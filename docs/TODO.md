@@ -27,3 +27,4 @@ removes its line.
 - [#49](https://github.com/l2nx/nx-gs-adapter/issues/49) Drop the numeric `classId` from olympiad events
 - [#71](https://github.com/l2nx/nx-gs-adapter/issues/71) `WeaponSpecialAbilityProvider`: weapon special abilities from the engine (`ENGINE` rows)
 - [#77](https://github.com/l2nx/nx-gs-adapter/issues/77) Trade canon: `ItemSource.PRIVATE_STORE` → `TRADE` after the gate of spec 044
+- [nx-gamedata#81](https://github.com/l2nx/nx-gamedata/issues/81) `ItemTemplate` description and additional name, item display from the adapter
