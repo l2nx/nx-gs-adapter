@@ -11,7 +11,7 @@ contract every web-side caller of `NxCommandSender.sendSync(...)` is
 coding against.
 
 All commands ship under `app.l2nx.gs.adapter.api.kafka.commands.<group>.*`
-where group is one of: `announcement`, `ban`, `captcha`, `character`, `chat`, `gd`,
+where group is one of: `announcement`, `ban`, `captcha`, `character`, `chat`, `clan`, `gd`,
 `item`, `mail`, `offlinefishing`, `privatestore`, `sync`, `telegram`. The group is purely a
 code-organization split; on the wire every command travels on the single
 `<tenant>.gs.commands` topic, routed by the `Message-Type` header.
@@ -447,6 +447,42 @@ player is `initiator.userId`.
 (`ClassChangeRefusal.REASON`) from the closed enum `ClassChangeRefusalReason`: `FEATURE_DISABLED`, `CHARACTER_ONLINE`,
 `DEAD`, `ALREADY_ACTIVE`, `NOT_IN_PEACE_ZONE` are `INVALID_STATE`; `CLASS_NOT_OWNED` is `VALIDATION_FAILED`;
 `CHARACTER_BANNED` / `CHARACTER_JAILED` are `FORBIDDEN`. A passed deadline is the rail's `COMMAND_EXPIRED`.
+
+---
+
+## Clan commands
+
+### `ChangeClanDivisionsCommand`
+
+Package `clan.division`. Full contract: [`clan-divisions.md`](./clan-divisions.md); the division model and the
+snapshot: [`050`](../050-clan-divisions.md).
+
+**Purpose.** Add one clan to some divisions and remove it from others in one step, all or nothing. The host checks
+every code and its game rules against the clan's resulting set before it changes anything, applies the change and
+publishes a new `ClanDivisionSnapshotEvent` at once. Idempotent by construction (joining a division the clan is in or
+leaving one it is not in changes nothing), so no `idempotencyKey`. Not owner-scoped: a staff action.
+
+**Inputs**
+
+| Field      | Type          | Required | Notes                                                                                                      |
+| ---------- | ------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `clanId`   | `long`        | yes      | Target clan, positive                                                                                      |
+| `add`      | `Set<String>` | yes      | Division codes the clan joins; may be empty                                                                |
+| `remove`   | `Set<String>` | yes      | Division codes the clan leaves; may be empty. Not both empty, and no code in both                          |
+| `deadline` | `Instant`     | yes      | Moment after which the host MUST refuse with `COMMAND_EXPIRED`; checked before anything is read or changed |
+
+**Result** (`ChangeClanDivisionsResult`)
+
+| Field           | Type          | Notes                                                                                      |
+| --------------- | ------------- | ------------------------------------------------------------------------------------------ |
+| `clanId`        | `long`        | Echo                                                                                       |
+| `divisionCodes` | `Set<String>` | The clan's divisions after the change; for the reply only, the mirror follows the snapshot |
+
+**Errors.** A missing clan is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
+(`ClanDivisionRefusal.REASON`) from the closed enum `ClanDivisionRefusalReason`: `UNKNOWN_DIVISION` is
+`VALIDATION_FAILED`; `DIVISION_CONFLICT` is `INVALID_STATE`, with `extensions.conflicts` (`ClanDivisionRefusal.CONFLICTS`)
+listing the codes that cannot coexist. A failure while applying is `INTERNAL_ERROR`. A host that has not finished
+loading its world answers `UNAVAILABLE` (transient). A passed deadline is the rail's `COMMAND_EXPIRED`.
 
 ---
 

@@ -18,6 +18,7 @@ import app.l2nx.gs.adapter.api.kafka.events.character.result.SessionResult;
 import app.l2nx.gs.adapter.api.kafka.events.characterlog.CharacterLogEvent;
 import app.l2nx.gs.adapter.api.kafka.events.chat.ChatMessageEvent;
 import app.l2nx.gs.adapter.api.kafka.events.clan.ClanLogEvent;
+import app.l2nx.gs.adapter.api.kafka.events.clan.division.ClanDivisionSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.clan.model.ClanLogType;
 import app.l2nx.gs.adapter.api.kafka.events.clanhall.ClanHallSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.fortress.FortressSnapshotEvent;
@@ -101,6 +102,7 @@ class EventTypeRegistryTest {
                 Arguments.of(FortressSnapshotEvent.class, "fortress", "FortressSnapshotEvent"),
                 Arguments.of(ClanHallSnapshotEvent.class, "clanhall", "ClanHallSnapshotEvent"),
                 Arguments.of(ClanLogEvent.class, "clan", "ClanLogEvent"),
+                Arguments.of(ClanDivisionSnapshotEvent.class, "clan", "ClanDivisionSnapshotEvent"),
                 Arguments.of(MailSentEvent.class, "mail", "MailSentEvent"),
                 Arguments.of(MailAcceptedEvent.class, "mail", "MailAcceptedEvent"),
                 Arguments.of(MailCancelledEvent.class, "mail", "MailCancelledEvent"),
@@ -271,6 +273,9 @@ class EventTypeRegistryTest {
                         .eventId(UUIDv7.generate())
                         .build()),
                 unkeyed(ClanHallSnapshotEvent.builder()
+                        .eventId(UUIDv7.generate())
+                        .build()),
+                unkeyed(ClanDivisionSnapshotEvent.builder()
                         .eventId(UUIDv7.generate())
                         .build()));
     }

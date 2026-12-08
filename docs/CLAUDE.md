@@ -60,6 +60,7 @@ work lives in [`TODO.md`](TODO.md). Retired specs: [`archive/`](archive/).
 | 047 | clan-sync (composition: subunits, members with `ClanSubunitType`, `membersComplete` / `leftCharacterIds`; `CharacterDbDto.clanId` removed) | 2026-12-07 | [spec](specs/047-clan-sync.md) |
 | 048 | clan-log-events (`ClanLogEvent`, family `clan`, typed snapshots of people and clans) | 2026-12-07 | [spec](specs/048-clan-log-events.md) |
 | 049 | inventory-sync (`InventoryDbDto`, entity `inventory` on the item topic: a character's complete inventory, replaced wholesale) | 2026-12-08 | [spec](specs/049-inventory-sync.md) |
+| 050 | clan-divisions (`ClanDivisionSnapshotEvent` on family `clan`, host-owned set with `LocalizedText` names, `complete` flag; command in `009-commands/clan-divisions.md`) | 2026-12-08 | [spec](specs/050-clan-divisions.md) |
 
 Companion docs of the folder-form specs:
 
@@ -78,4 +79,4 @@ Companion docs of the folder-form specs:
 - `009-commands/guide.md` — handler author's guide (lifecycle, threading, registration).
 - `009-commands/<command>.md` — one per command family: `send-mail`, `send-player-mail`, `accept-mail`, `read-mail`,
   `ban`, `send-chat-message`, `character-admin`, `captcha`, `offline-fishing`, `item-modification` (also the app-phantom
-  session type and the enchant / attribute / augmentation-fee catalog), `revive-character`, `change-character-class`, `session` (start, stop, account character sync).
+  session type and the enchant / attribute / augmentation-fee catalog), `revive-character`, `change-character-class`, `session` (start, stop, account character sync), `clan-divisions`.

@@ -48,11 +48,11 @@ assuming):
 - **runtime sync**: `character`, `character.activity.usage` (entity name `characteractivityusage`: a per-character usage pack, also rides the db channel,
   routed by entity name)
 - **settings sync**: `app` (entity name `appsettings`), `game` (entity name `gamesettings`)
-- **events**: `account`, `castle`, `character`, `characterlog`, `chat`, `clan`, `clanhall`, `fortress`, `gameevents`,
+- **events**: `account`, `castle`, `character`, `characterlog`, `chat`, `clan` (+ `clan.division`), `clanhall`, `fortress`, `gameevents`,
   `mail`, `olympiad`, `premiumpurchase`, `privatestore`, `privatetrade`, `raid`, `schedule`,
   `server.online` (family key `serveronline`), `sync`; `push` — facts published by platform services (not the host) to
   `<tenant>.push.events` for nx-social pushes
-- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `gd`, `item`,
+- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `clan.division`, `gd`, `item`,
   `mail`, `offline.fishing`, `privatestore`, `session` (shared app-session refusal vocabulary, `AppSessionCheckResult`, and the session commands
   `StartSession` / `StopSession` / `SyncAccountCharacters` with `SessionCredential`, spec 009 `session.md`),
   `sync`, `telegram`
@@ -120,7 +120,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   spec 005 R12; runtime-sync-core 0.7.0+, spec 006 R5 SC1): consumers order the sync streams against command replies
   stamped with the host time of a change (`BanResult.observedAt`) by it, on one host clock.
 - **Closed vocabularies are enums, constant name on the wire.** `ActivityType`, `CharacterLockType` (`domain.character`),
-  `SessionSource`, `LogoutReason`, `KillerType`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`,
+  `SessionSource`, `LogoutReason`, `KillerType`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`,
   `SendChatMessageRefusalReason`, `ItemSource`, `ExperienceSource`, `ClanSubunitType`, `Chronicle` (identity only, no behaviour: the names
   are the platform's stored `game_servers.chronicle` values, chronicle-dependent player wording is platform data), `ItemSkillType` (item-template and item-option
   skills: the pairing of `chancePercent` / `minEnchantLevel` with the type is checked by the builders only, spec 030
@@ -205,6 +205,11 @@ They all live here so a host provider depends on the contracts artifact alone.
   of their own; `ChangeCharacterClassCommand.clazz` is a `CharacterClassRef`, never a numeric id or a slot. Gson
   bypasses the ref's constructor, so a token this api lacks arrives as a ref whose `clazz` or `tier` is `null`: the host
   checks both parts and refuses such a command with `VALIDATION_FAILED`.
+- **Clan divisions belong to the host** (spec 050, command `009-commands/clan-divisions.md`): `ClanDivisionSnapshotEvent`
+  (`clan` family, unkeyed) lists every division with its full `clanIds`, `complete` as on residence snapshots; the
+  division `code` (UPPER_SNAKE, unique per snapshot) is the identifier, `name` is display only.
+  `ChangeClanDivisionsCommand` carries `add` + `remove` codes for one clan (a move is one atomic command), no
+  `idempotencyKey`; refusals carry `reason` (`ClanDivisionRefusal.REASON`) and, for `DIVISION_CONFLICT`, `conflicts`.
 - **`BanRecord.source` / `BanRef.source` are `String` tokens of the open `BanSource`**, required and non-blank, so a
   Jackson consumer does not fail a whole `BanResult` / `UnbanResult` on a newer token. The source names the id space
   (`STANDARD` = host ban row id, sync entity `ban`; `SHADOW` = char id, sync entity `shadowban`): a ban is source + id.

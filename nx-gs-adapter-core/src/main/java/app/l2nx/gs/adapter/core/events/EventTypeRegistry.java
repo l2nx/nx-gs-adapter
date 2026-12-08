@@ -11,6 +11,7 @@ import app.l2nx.gs.adapter.api.kafka.events.character.result.SessionResult;
 import app.l2nx.gs.adapter.api.kafka.events.characterlog.CharacterLogEvent;
 import app.l2nx.gs.adapter.api.kafka.events.chat.ChatMessageEvent;
 import app.l2nx.gs.adapter.api.kafka.events.clan.ClanLogEvent;
+import app.l2nx.gs.adapter.api.kafka.events.clan.division.ClanDivisionSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.clanhall.ClanHallSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.fortress.FortressSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.gameevents.GameEventSnapshotEvent;
@@ -118,6 +119,7 @@ final class EventTypeRegistry {
                 ClanLogEvent.class,
                 "clan",
                 evt -> LongBytes.bigEndian(((ClanLogEvent) evt).getClanId()));
+        register(map, families, ClanDivisionSnapshotEvent.class, "clan", evt -> null);
         register(
                 map,
                 families,
