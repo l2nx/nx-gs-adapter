@@ -60,6 +60,7 @@ work lives in [`TODO.md`](TODO.md).
 | 046 | mobius-essence-binding (L2J Mobius Essence 542 items and skills with client display, exported to the common catalog `essence`)                                                                                  | 2026-12-07 | [spec](specs/046-mobius-essence-binding.md)               |
 | 047 | clan-sync (composition: subunits, members with `ClanSubunitType`, `membersComplete` / `leftCharacterIds`; `CharacterDbDto.clanId` removed) | 2026-12-07 | [spec](specs/047-clan-sync.md) |
 | 048 | clan-log-events (`ClanLogEvent`, family `clan`, typed snapshots of people and clans) | 2026-12-07 | [spec](specs/048-clan-log-events.md) |
+| 049 | inventory-sync (`InventoryDbDto`, entity `inventory` on the item topic: a character's complete inventory, replaced wholesale) | 2026-12-08 | [spec](specs/049-inventory-sync.md) |
 
 Companion docs of the folder-form specs:
 

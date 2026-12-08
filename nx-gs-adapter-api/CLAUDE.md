@@ -38,7 +38,8 @@ Root package `app.l2nx.gs.adapter.api`.
 Current entity / family / group names (the directory listing is authoritative — check it before
 assuming):
 
-- **db sync**: `alliance`, `announcement`, `ban`, `character`, `clan`, `item`, `rating`
+- **db sync**: `alliance`, `announcement`, `ban`, `character`, `clan`, `item` (also `InventoryDbDto`, entity name
+  `inventory`, on the item topic), `rating`
 - **gd sync**: `armorsettemplate`, `augmentation.lifestone` (entity `lifestone`), `augmentation.targetgroup` (entity
   `augmentationtargetgroup`), `classtemplate`, `experiencelevel`, `fishing` (entities `fishingbait`, `fishingrod`,
   `fishingshot`), `gearscore`, `instancetemplate`, `itemoption`, `itemtemplate`, `npctemplate`, `recipetemplate`,
@@ -146,6 +147,9 @@ They all live here so a host provider depends on the contracts artifact alone.
 - **`characteractivityusage` is packed per character.** One row per `characterId`, payload = the COMPLETE set of that
   character's usage rows (`CharacterActivityUsagesDto`); the platform replaces the character's rows with it, so an
   empty list means "no rows", not "unchanged". At most one row per `(type, key)`.
+- **`inventory` is a character's complete inventory** (`InventoryDbDto`, spec 049): every item it holds in `INVENTORY`
+  and `EQUIP`, which the platform replaces wholesale; sent only by a provider that cannot see what left the inventory
+  while it was away. The constructor checks one row per item, the owner and the two locations.
 - **`LocationType` carries its display texts** (ru, en, uk, es) and `sortOrder()`, the only vocabulary that does:
   the platform renders the kind of a place as `{code, name}` from several services, and this enum is the one source of
   those texts. A new constant ships with all four texts (`LocationTypeTest`).
