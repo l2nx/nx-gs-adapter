@@ -69,9 +69,8 @@ class ClanDivisionSnapshotEventTest {
         assertEquals(2, first.getSortOrder());
         assertEquals(Arrays.asList(SIEGE, BOSS_A, BOSS_B), first.getParts());
         assertEquals(268476304L, first.getClans().get(0).getClanId());
-        assertTrue(first.getClans().get(0).isMember());
+        assertEquals(Collections.emptyList(), first.getClans().get(0).getMissing());
         assertEquals(Collections.singletonList(BOSS_B), first.getClans().get(1).getMissing());
-        assertFalse(first.getClans().get(1).isMember());
         assertEquals(event, event.toBuilder().build());
         assertEquals(first, first.toBuilder().build());
     }

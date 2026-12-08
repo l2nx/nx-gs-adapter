@@ -46,10 +46,6 @@ public final class ClanDivisionClan {
         return missing;
     }
 
-    public boolean isMember() {
-        return missing.isEmpty();
-    }
-
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
