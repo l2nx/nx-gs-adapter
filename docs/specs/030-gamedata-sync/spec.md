@@ -86,6 +86,11 @@ its snapshot accessor and primary-key extractor, so adding an entity is one regi
 | `fishingbait`             | `FishingBaitProvider`             | `bait.itemTemplateId`                  |
 | `fishingrod`              | `FishingRodProvider`              | `rod.itemTemplateId`                   |
 | `fishingshot`             | `FishingShotProvider`             | `shot.itemTemplateId`                  |
+| `location`                | `LocationProvider`                | position in the burst (diagnostic)     |
+
+The `location` entity (world places: tree, levels, marker, pieces as polygon rings with a Z slice, keyed by the
+writer's source keys) is specified in [`location-contract.md`](location-contract.md); the platform applies its snapshot
+whole on `SNAPSHOT_COMPLETE`.
 
 [done] The fishing gear entities (`fishingbait`, `fishingrod`, `fishingshot`): implemented in the adapter, not yet
 released. Their DTOs are specified in [`fishing-gear-contract.md`](fishing-gear-contract.md).

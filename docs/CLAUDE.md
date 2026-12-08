@@ -12,7 +12,7 @@ catalog entry. A feature that also ships events keeps its event spec at the top 
 across.
 
 Any spec change (new spec, rename, re-scope, deletion) updates this table in the same pass. Deferred
-work lives in [`TODO.md`](TODO.md).
+work lives in [`TODO.md`](TODO.md). Retired specs: [`archive/`](archive/).
 
 | #   | Feature                                                                                                                                                                                                         | Date       | File                                                      |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------- |
@@ -43,7 +43,7 @@ work lives in [`TODO.md`](TODO.md).
 | 027 | etctype-consumable-market-signals                                                                                                                                                                               | 2026-07-22 | [spec](specs/027-etctype-consumable-market-signals.md)    |
 | 028 | character-inventory-capacity                                                                                                                                                                                    | 2026-07-26 | [spec](specs/028-character-inventory-capacity.md)         |
 | 029 | character-class-state-sync (roster, active and base class as `CharacterClassRef`)                                                                                                                               | 2026-07-27 | [spec](specs/029-character-class-state-sync.md)           |
-| 030 | gamedata-sync (fishing gear entities; `ItemSkillType` for item and option skills, `soulcrystal`, reduced consumption `Stat` tokens; class template identity `CharacterClassRef` + race; `SkillLearn.clazz` ref) | 2026-08-15 | [spec](specs/030-gamedata-sync/spec.md)                   |
+| 030 | gamedata-sync (fishing gear entities; `ItemSkillType` for item and option skills, `soulcrystal`, reduced consumption `Stat` tokens; class template identity `CharacterClassRef` + race; `SkillLearn.clazz` ref; `location` entity) | 2026-08-15 | [spec](specs/030-gamedata-sync/spec.md)                   |
 | 031 | character-log-events                                                                                                                                                                                            | 2026-09-01 | [spec](specs/031-character-log-events.md)                 |
 | 034 | api-package-layout                                                                                                                                                                                              | 2026-10-02 | [spec](specs/034-api-package-layout.md)                   |
 | 035 | character-display (`CharacterRace` of every chronicle)                                                                                                                                                          | 2026-10-06 | [spec](specs/035-character-display.md)                    |
@@ -57,7 +57,6 @@ work lives in [`TODO.md`](TODO.md).
 | 043 | session-results (`result` on the session end, `ItemSource` with `EXCHANGE`, `ExperienceSource`, `takeSessionResult`, native store sessions)                                                                     | 2026-11-04 | [spec](specs/043-session-results.md)                      |
 | 044 | chronicle-agnostic contract delivery (one-time: api, platform straddle, host, gate; old → new value tables incl. class refs and the Q22 renames)                                                                | 2026-12-02 | [spec](specs/044-chronicle-agnostic-contract-delivery.md) |
 | 045 | character-snapshot (`CharacterSnapshot`, `ClanSnapshot`, `AllianceSnapshot`; `PvpKillType` / `PvpKillContext` on the death event)                                                                               | 2026-12-02 | [spec](specs/045-character-snapshot.md)                   |
-| 046 | mobius-essence-binding (L2J Mobius Essence 542 items and skills with client display, exported to the common catalog `essence`)                                                                                  | 2026-12-07 | [spec](specs/046-mobius-essence-binding.md)               |
 | 047 | clan-sync (composition: subunits, members with `ClanSubunitType`, `membersComplete` / `leftCharacterIds`; `CharacterDbDto.clanId` removed) | 2026-12-07 | [spec](specs/047-clan-sync.md) |
 | 048 | clan-log-events (`ClanLogEvent`, family `clan`, typed snapshots of people and clans) | 2026-12-07 | [spec](specs/048-clan-log-events.md) |
 | 049 | inventory-sync (`InventoryDbDto`, entity `inventory` on the item topic: a character's complete inventory, replaced wholesale) | 2026-12-08 | [spec](specs/049-inventory-sync.md) |
@@ -73,7 +72,8 @@ Companion docs of the folder-form specs:
   `skill` entity and of the augmentation catalog (`itemoption`, `lifestone`, `augmentationtargetgroup`); the item-skill
   type and the `soulcrystal` entity are in `030-gamedata-sync/spec.md` §8;
   `030-gamedata-sync/fishing-gear-contract.md` — contract of the fishing gear catalog (`fishingbait`,
-  `fishingrod`, `fishingshot`).
+  `fishingrod`, `fishingshot`); `030-gamedata-sync/location-contract.md` — contract of the world places entity
+  `location`.
 - `009-commands/catalog.md` — per-command wire contract (inputs, results, error statuses).
 - `009-commands/guide.md` — handler author's guide (lifecycle, threading, registration).
 - `009-commands/<command>.md` — one per command family: `send-mail`, `send-player-mail`, `accept-mail`, `read-mail`,

@@ -1,3 +1,5 @@
+> Archived 2026-12-08: the common catalog `essence` export moved out of this public repository into the private `nx-gamedata` (module `tools/essence-export`, spec `nx-gamedata/docs/specs/033-essence-catalog-export.md`), because it decodes official client files; the module `nx-gs-mobius-essence` was removed. Issue: l2nx/nx-gamedata#82.
+
 # Mobius Essence binding and common catalog export
 
 > Owner: @n1rmataqq. Issues: [nx-gamedata#80](https://github.com/l2nx/nx-gamedata/issues/80) (first load),
