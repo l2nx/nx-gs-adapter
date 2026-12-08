@@ -32,7 +32,8 @@ own, fill this".
   a constant); any change to the `gd.skill` DTOs or the skill vocabulary enums updates
   `docs/specs/030-gamedata-sync/skill-contract.md`, and any change to the `gd.itemoption` / `gd.augmentation` DTOs or
   their enums updates `docs/specs/030-gamedata-sync/augmentation-contract.md`, and any change to the `gd.fishing*` DTOs
-  updates `docs/specs/030-gamedata-sync/fishing-gear-contract.md`, in the same commit.
+  updates `docs/specs/030-gamedata-sync/fishing-gear-contract.md`, and any change to the `gd.location` DTOs updates
+  `docs/specs/030-gamedata-sync/location-contract.md`, in the same commit.
 - Platform storage follows meaning, not the writer: see `nx-gamedata/CLAUDE.md` → first principle.
 - **The adapter is transport plus a generic session engine: no game rules live in it.** The engine (spec 038) owns
   the session table, idempotency, `active_ms`, end by time, the restore and one session per character / one character
@@ -80,7 +81,6 @@ when a feature carries companion docs). `NNN` is a zero-padded sequential id; th
 | `:nx-gs-db-migrations`          | `app/l2nx/gs/db/migrations` (resources) | Liquibase changelog of the adapter-owned `l2nx_*` tables; no code                                                                                                                                           | 037-schema-migrations                  |
 | `:nx-gs-db-migrator-liquibase5` | `app.l2nx.gs.db.migrator.liquibase5`    | `SchemaMigrator` on Liquibase 5.x, Java 17; `liquibase-core` is `compileOnly`, the host brings it                                                                                                           | 037-schema-migrations                  |
 | `:nx-gs-log`                    | `app.l2nx.gs.log`                       | internal logging facade — NOT published, bundled into the jars above                                                                                                                                        | —                                      |
-| `:nx-gs-mobius-essence`         | `app.l2nx.gs.mobius.essence`            | L2J Mobius Essence binding and the common catalog `essence` export; NOT published, included only when `-PmobiusEssenceDir` names a local Mobius checkout                                                    | 046                                    |
 
 Every published module shadow-includes `:nx-gs-log`. Library code never imports SLF4J directly:
 the facade auto-detects it by reflection and falls back to console output.
@@ -208,9 +208,8 @@ namespaces are independent on purpose — `l2nx.cdc-engine.*`, `l2nx.runtime-syn
   other core-specific logic into adapter Javadoc / spec. Generalizes the proprietary-schema rule
   (Distribution & licensing) from table/column names to _logic_: we focus on L2 game logic, not a
   specific core's implementation.
-- **Java 8 source + target** — host JVMs span Java 8 to 25+. Exceptions: `nx-gs-db-migrator-liquibase5` (Java 17,
-  because Liquibase 5 is) and the local-only `nx-gs-mobius-essence` (Java 27, because the Mobius sources are); nothing
-  else may depend on them. No `var`, no `Stream.toList()`, no
+- **Java 8 source + target** — host JVMs span Java 8 to 25+. Sole exception: `nx-gs-db-migrator-liquibase5` (Java 17,
+  because Liquibase 5 is); nothing else may depend on it. No `var`, no `Stream.toList()`, no
   records, no `Map.of`, no text blocks, no switch expressions, no pattern matching. Stream API +
   lambda + Optional + `try-with-resources` are fine.
 - **No Spring** — the adapter loads into a host JVM that may have its own classpath; Spring would
@@ -227,8 +226,7 @@ namespaces are independent on purpose — `l2nx.cdc-engine.*`, `l2nx.runtime-syn
 
 Open-core. This repo and every artifact published from it is public under Apache 2.0 and published
 to `maven-oss`. The vanilla sync modules (`nx-gs-db-l2j`, `nx-gs-dp-lucera`, …) — when they land —
-ship from this repo on the same terms. `nx-gs-mobius-essence` is the exception: it compiles against a local GPLv3
-L2J Mobius checkout and is never built in CI nor published; it runs on the platform operator's machine only.
+ship from this repo on the same terms.
 
 Per-client overrides (`nx-gs-db-l2j-<client>`, `nx-gs-dp-<core>-<client>`) live in private repos and
 are shipped privately to that client only — never to `maven-oss` — to avoid leaking

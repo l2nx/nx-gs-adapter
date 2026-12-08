@@ -15,9 +15,8 @@ import java.util.function.ToLongFunction;
 import org.apache.kafka.clients.producer.ProducerRecord;
 
 /**
- * Publishes one snapshot burst for a single gd entity: an {@link #OP_UPSERT} per template, then one
- * {@link #OP_SNAPSHOT_COMPLETE} marker with the count, all keyed by the raw 16-byte {@code serverId} so the
- * burst stays ordered on one partition. Never throws into the caller.
+ * One snapshot burst per gd entity: an {@link #OP_UPSERT} per template, then an {@link #OP_SNAPSHOT_COMPLETE} marker
+ * with the count, all keyed by the raw {@code serverId} so the burst stays ordered on one partition.
  */
 public final class GameDataSnapshotPublisher {
 
@@ -48,12 +47,24 @@ public final class GameDataSnapshotPublisher {
     }
 
     /**
-     * @param items null means "provider has nothing yet" (nothing published); empty is legal and emits count=0, on
-     *     which the platform deletes every row of the entity for this server
-     * @return {@code null} when nothing was published (items null / topic absent)
+     * @param items null = provider not ready, nothing published; empty emits count=0, on which the platform deletes
+     *     the entity's rows for this server
+     * @return {@code null} when nothing was published (items null or topic absent)
      */
     public <T> Result publishSnapshot(
             String entity, Collection<T> items, ToLongFunction<T> pkOf, UUID serverId, String topic) {
+        return publish(entity, items, (item, position) -> pkOf.applyAsLong(item), serverId, topic);
+    }
+
+    /**
+     * Same as {@link #publishSnapshot}, for an entity whose records have no numeric identity: the pk of each record is
+     * its 0-based position in the burst, diagnostic only.
+     */
+    public <T> Result publishSnapshotByPosition(String entity, Collection<T> items, UUID serverId, String topic) {
+        return publish(entity, items, (item, position) -> position, serverId, topic);
+    }
+
+    private <T> Result publish(String entity, Collection<T> items, PkOf<T> pkOf, UUID serverId, String topic) {
         if (topic == null || topic.isEmpty()) {
             log.warn("gd-sync snapshot for entity '{}' skipped — no topic configured", entity);
             return null;
@@ -73,7 +84,7 @@ public final class GameDataSnapshotPublisher {
                         .entityName(entity)
                         .op(OP_UPSERT)
                         .syncId(syncId)
-                        .pk(pkOf.applyAsLong(item))
+                        .pk(pkOf.pk(item, count))
                         .payload(item)
                         .timestampEpochMs(System.currentTimeMillis())
                         .build();
@@ -142,6 +153,10 @@ public final class GameDataSnapshotPublisher {
                 log.warn("gd-sync publish failed for topic {}: {}", topic, exception.getMessage(), exception);
             }
         });
+    }
+
+    private interface PkOf<T> {
+        long pk(T item, int position);
     }
 
     public static final class Result {

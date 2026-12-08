@@ -42,8 +42,8 @@ assuming):
   `inventory`, on the item topic), `rating`
 - **gd sync**: `armorsettemplate`, `augmentation.lifestone` (entity `lifestone`), `augmentation.targetgroup` (entity
   `augmentationtargetgroup`), `classtemplate`, `experiencelevel`, `fishing` (entities `fishingbait`, `fishingrod`,
-  `fishingshot`), `gearscore`, `instancetemplate`, `itemoption`, `itemtemplate`, `npctemplate`, `recipetemplate`,
-  `skill`, `soulcrystal`; the gd root holds the envelope
+  `fishingshot`), `gearscore`, `instancetemplate`, `itemoption`, `itemtemplate`, `location`, `npctemplate`,
+  `recipetemplate`, `skill`, `soulcrystal`; the gd root holds the envelope
   `GameDataSyncEvent` and `StatModifier`, shared by `skill` and `itemoption`
 - **runtime sync**: `character`, `character.activity.usage` (entity name `characteractivityusage`: a per-character usage pack, also rides the db channel,
   routed by entity name)
@@ -153,6 +153,9 @@ They all live here so a host provider depends on the contracts artifact alone.
 - **`LocationType` carries its display texts** (ru, en, uk, es) and `sortOrder()`, the only vocabulary that does:
   the platform renders the kind of a place as `{code, name}` from several services, and this enum is the one source of
   those texts. A new constant ships with all four texts (`LocationTypeTest`).
+- **`location` records carry no ids** (spec 030 `location-contract.md`): a place is its `sourceKeys`, its parent any key
+  of the parent, and the platform applies the snapshot whole, so the pk is only the position in the burst. Rings are
+  flat closed `int[]` arrays (`x0, y0, ...`), copied in and out of `LocationPolygon`.
 - **`ServerOnlineSnapshotEvent.buckets` keys are `ServerOnlineBucket` constant names.** Buckets are independent axes
   and overlap; `TOTAL` and `UNIQUE` are required, nothing is derived by summing.
 - **Settings ride one topic.** `SyncTopics.settings` maps every settings entity to `<tenant>.gs.settings.sync`; the

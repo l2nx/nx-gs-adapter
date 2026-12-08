@@ -21,6 +21,7 @@ import app.l2nx.gs.adapter.api.kafka.sync.gd.gearscore.GearScoreRuleset;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.instancetemplate.InstanceTemplate;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.itemoption.ItemOption;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.itemtemplate.ItemTemplate;
+import app.l2nx.gs.adapter.api.kafka.sync.gd.location.Location;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.npctemplate.NpcTemplate;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.recipetemplate.RecipeTemplate;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.skill.Skill;
@@ -40,6 +41,7 @@ import app.l2nx.gs.adapter.api.spi.provider.InstanceTemplateProvider;
 import app.l2nx.gs.adapter.api.spi.provider.ItemOptionProvider;
 import app.l2nx.gs.adapter.api.spi.provider.ItemTemplateProvider;
 import app.l2nx.gs.adapter.api.spi.provider.LifeStoneProvider;
+import app.l2nx.gs.adapter.api.spi.provider.LocationProvider;
 import app.l2nx.gs.adapter.api.spi.provider.NpcTemplateProvider;
 import app.l2nx.gs.adapter.api.spi.provider.RecipeTemplateProvider;
 import app.l2nx.gs.adapter.api.spi.provider.SkillProvider;
@@ -61,6 +63,7 @@ import java.util.function.Supplier;
 import java.util.function.ToLongFunction;
 import org.apache.kafka.clients.producer.Callback;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Publishes game-data catalogs onto the {@code gd} sync stream, one {@link EntitySync} per present provider SPI.
@@ -191,6 +194,8 @@ public final class GameDataSyncModule implements AdapterModule {
                 GearScoreRulesetProvider::entityName,
                 p -> p.snapshot().map(Collections::singletonList).orElse(Collections.<GearScoreRuleset>emptyList()),
                 t -> 0L));
+        list.add(new EntityDescriptor<LocationProvider, Location>(
+                LocationProvider.class, LocationProvider::entityName, LocationProvider::snapshot, null));
         return Collections.unmodifiableList(list);
     }
 
@@ -300,7 +305,6 @@ public final class GameDataSyncModule implements AdapterModule {
         try {
             ctx.commands().on(GdResyncCommand.class, this::handleGdResync);
         } catch (Throwable t) {
-            // only the remote-resync RPC is lost; snapshots still publish
             log.warn(
                     "Failed to register gd-sync resync command handler: {}",
                     t.getClass().getName(),
@@ -357,7 +361,6 @@ public final class GameDataSyncModule implements AdapterModule {
             NxGameData gameData = ctx.gameData();
             gameData.registerSnapshotTrigger(() -> runAllSnapshots(ctx, pub));
         } catch (Throwable t) {
-            // only the on-demand re-publish is lost
             log.warn(
                     "Failed to register gd-sync snapshot trigger: {}",
                     t.getClass().getName(),
@@ -593,13 +596,14 @@ public final class GameDataSyncModule implements AdapterModule {
         private final Class<P> spi;
         private final Function<P, String> entityNameFn;
         private final Function<P, Collection<T>> snapshotFn;
-        private final ToLongFunction<T> pkFn;
+        private final @Nullable ToLongFunction<T> pkFn;
 
+        /** {@code pkFn == null}: the records have no numeric identity, the pk is the position in the burst. */
         EntityDescriptor(
                 Class<P> spi,
                 Function<P, String> entityNameFn,
                 Function<P, Collection<T>> snapshotFn,
-                ToLongFunction<T> pkFn) {
+                @Nullable ToLongFunction<T> pkFn) {
             this.spi = spi;
             this.entityNameFn = entityNameFn;
             this.snapshotFn = snapshotFn;
@@ -636,14 +640,14 @@ public final class GameDataSyncModule implements AdapterModule {
 
         private final String entityName;
         private final Supplier<Collection<T>> snapshotSupplier;
-        private final ToLongFunction<T> pkOf;
+        private final @Nullable ToLongFunction<T> pkOf;
 
         private final AtomicLong published = new AtomicLong();
         private volatile long lastSyncAtEpochMs;
         private volatile int lastSnapshotItemCount;
         private volatile boolean lastSnapshotComplete;
 
-        EntitySync(String entityName, Supplier<Collection<T>> snapshotSupplier, ToLongFunction<T> pkOf) {
+        EntitySync(String entityName, Supplier<Collection<T>> snapshotSupplier, @Nullable ToLongFunction<T> pkOf) {
             this.entityName = entityName;
             this.snapshotSupplier = snapshotSupplier;
             this.pkOf = pkOf;
@@ -668,8 +672,9 @@ public final class GameDataSyncModule implements AdapterModule {
                     lastSnapshotComplete = false;
                     return;
                 }
-                GameDataSnapshotPublisher.Result result =
-                        pub.publishSnapshot(entityName, items, pkOf, ctx.getServerId(), topic);
+                GameDataSnapshotPublisher.Result result = pkOf == null
+                        ? pub.publishSnapshotByPosition(entityName, items, ctx.getServerId(), topic)
+                        : pub.publishSnapshot(entityName, items, pkOf, ctx.getServerId(), topic);
                 if (result != null) {
                     published.addAndGet(result.count());
                     lastSnapshotItemCount = result.count();

@@ -52,9 +52,9 @@ Prefix `app.l2nx.gs.adapter.api.`:
 | field                  | type                 | null | meaning                                                                                                           |
 | ---------------------- | -------------------- | ---- | ----------------------------------------------------------------------------------------------------------------- |
 | `sourceKeys`           | `List<String>`       | no   | ≥1 opaque keys of the writer's sources, unique across the snapshot; the place keeps its id while any key survives |
-| `parentSourceKey`      | `String`             | yes  | any source key of the parent place in the same snapshot; `null` — a root                                          |
+| `parentSourceKey`      | `String`             | yes  | any source key of the parent place in the same snapshot; `null` — a root, never empty                             |
 | `type`                 | `LocationType`       | no   | kind of place                                                                                                     |
-| `typeRaw`              | `String`             | yes  | raw token of the source (`huntingzone:<type>`)                                                                    |
+| `typeRaw`              | `String`             | yes  | raw token of the source (`huntingzone:<type>`), never empty                                                       |
 | `levelMin`, `levelMax` | `Integer`            | yes  | recommended levels, `levelMin ≤ levelMax`                                                                         |
 | `marker`               | `LocationPoint`      | yes  | the place's marker in world coordinates                                                                           |
 | `floor`                | `LocationFloor`      | yes  | set when the place is a floor of a multi-floor place                                                              |
