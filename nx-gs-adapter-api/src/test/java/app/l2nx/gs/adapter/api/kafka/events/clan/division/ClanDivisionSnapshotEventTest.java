@@ -2,6 +2,7 @@ package app.l2nx.gs.adapter.api.kafka.events.clan.division;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import app.l2nx.gs.adapter.api.kafka.events.clan.division.model.ClanDivisionPartType;
 import app.l2nx.gs.adapter.api.localization.LocalizedText;
 import com.google.gson.Gson;
 import java.util.ArrayList;
@@ -23,6 +24,9 @@ class ClanDivisionSnapshotEventTest {
 
     private static final UUID EVENT_ID = UUID.fromString("018f5fa3-1e3d-7000-8000-000000000000");
     private static final Gson GSON = new Gson();
+    private static final ClanDivisionPart SIEGE = new ClanDivisionPart(ClanDivisionPartType.SIEGE, null);
+    private static final ClanDivisionPart BOSS_A = new ClanDivisionPart(ClanDivisionPartType.RAID_BOSS, 25696);
+    private static final ClanDivisionPart BOSS_B = new ClanDivisionPart(ClanDivisionPartType.RAID_BOSS, 25698);
 
     private static LocalizedText name(String en) {
         Map<String, String> values = new LinkedHashMap<String, String>();
@@ -36,7 +40,10 @@ class ClanDivisionSnapshotEventTest {
                 .code(code)
                 .name(name("Division " + code))
                 .sortOrder(2)
-                .clanIds(Arrays.asList(268476304L, 268476305L));
+                .parts(Arrays.asList(SIEGE, BOSS_A, BOSS_B))
+                .clans(Arrays.asList(
+                        new ClanDivisionClan(268476304L, null),
+                        new ClanDivisionClan(268476305L, Collections.singletonList(BOSS_B))));
     }
 
     private static ClanDivisionSnapshotEvent.Builder event() {
@@ -60,7 +67,11 @@ class ClanDivisionSnapshotEventTest {
         assertEquals("SIEGE_A", first.getCode());
         assertEquals(name("Division SIEGE_A"), first.getName());
         assertEquals(2, first.getSortOrder());
-        assertEquals(Arrays.asList(268476304L, 268476305L), first.getClanIds());
+        assertEquals(Arrays.asList(SIEGE, BOSS_A, BOSS_B), first.getParts());
+        assertEquals(268476304L, first.getClans().get(0).getClanId());
+        assertTrue(first.getClans().get(0).isMember());
+        assertEquals(Collections.singletonList(BOSS_B), first.getClans().get(1).getMissing());
+        assertFalse(first.getClans().get(1).isMember());
         assertEquals(event, event.toBuilder().build());
         assertEquals(first, first.toBuilder().build());
     }
@@ -76,28 +87,36 @@ class ClanDivisionSnapshotEventTest {
     void collections_shouldBeUnmodifiableCopies_andEmptyWhenOmitted() {
         List<ClanDivisionSnapshotEntry> divisions = new ArrayList<ClanDivisionSnapshotEntry>();
         divisions.add(entry("SIEGE_A").build());
-        List<Long> clanIds = new ArrayList<Long>(Collections.singletonList(1L));
+        List<ClanDivisionClan> clans = new ArrayList<ClanDivisionClan>();
+        clans.add(new ClanDivisionClan(1L, null));
+        List<ClanDivisionPart> missing = new ArrayList<ClanDivisionPart>(Collections.singletonList(SIEGE));
+        ClanDivisionClan partial = new ClanDivisionClan(3L, missing);
         ClanDivisionSnapshotEvent event = ClanDivisionSnapshotEvent.builder()
                 .eventId(EVENT_ID)
                 .divisions(divisions)
                 .build();
-        ClanDivisionSnapshotEntry entry = entry("SIEGE_B").clanIds(clanIds).build();
+        ClanDivisionSnapshotEntry entry = entry("SIEGE_B").clans(clans).build();
 
         divisions.add(entry("SIEGE_B").build());
-        clanIds.add(2L);
+        clans.add(new ClanDivisionClan(2L, null));
+        missing.add(BOSS_A);
 
         assertEquals(1, event.getDivisions().size());
-        assertEquals(Collections.singletonList(1L), entry.getClanIds());
+        assertEquals(1, entry.getClans().size());
+        assertEquals(Collections.singletonList(SIEGE), partial.getMissing());
         assertThrows(
                 UnsupportedOperationException.class, () -> event.getDivisions().clear());
+        assertThrows(UnsupportedOperationException.class, () -> entry.getClans().clear());
+        assertThrows(UnsupportedOperationException.class, () -> entry.getParts().clear());
         assertThrows(
-                UnsupportedOperationException.class, () -> entry.getClanIds().clear());
+                UnsupportedOperationException.class, () -> partial.getMissing().clear());
         assertTrue(ClanDivisionSnapshotEvent.builder()
                 .eventId(EVENT_ID)
                 .build()
                 .getDivisions()
                 .isEmpty());
-        assertTrue(entry("SIEGE_C").clanIds(null).build().getClanIds().isEmpty());
+        assertTrue(entry("SIEGE_C").clans(null).build().getClans().isEmpty());
+        assertTrue(new ClanDivisionClan(4L, null).getMissing().isEmpty());
     }
 
     @Test
@@ -142,17 +161,57 @@ class ClanDivisionSnapshotEventTest {
         assertEquals("ZONE_2_B", entry("ZONE_2_B").build().getCode());
     }
 
-    static Stream<Arguments> invalidClanIds() {
+    static Stream<Arguments> invalidEntries() {
+        ClanDivisionClan member = new ClanDivisionClan(1L, null);
         return Stream.of(
-                Arguments.of("duplicate", Arrays.asList(1L, 2L, 1L)), Arguments.of("null", Arrays.asList(1L, null)));
+                Arguments.of("no parts", entry("SIEGE_A").parts(null)),
+                Arguments.of("repeated part", entry("SIEGE_A").parts(Arrays.asList(SIEGE, BOSS_A, BOSS_A))),
+                Arguments.of("null part", entry("SIEGE_A").parts(Arrays.asList(SIEGE, null))),
+                Arguments.of("repeated clan", entry("SIEGE_A").clans(Arrays.asList(member, member))),
+                Arguments.of("null clan", entry("SIEGE_A").clans(Arrays.asList(member, null))),
+                Arguments.of(
+                        "missing part outside parts",
+                        entry("SIEGE_A")
+                                .parts(Collections.singletonList(SIEGE))
+                                .clans(Collections.singletonList(
+                                        new ClanDivisionClan(2L, Collections.singletonList(BOSS_A))))));
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("invalidClanIds")
-    void build_shouldReject_whenClanIdsAreInvalid(String name, List<Long> clanIds) {
-        ClanDivisionSnapshotEntry.Builder builder = entry("SIEGE_A").clanIds(clanIds);
-
+    @MethodSource("invalidEntries")
+    void build_shouldReject_whenPartsOrClansAreInvalid(String name, ClanDivisionSnapshotEntry.Builder builder) {
         assertThrows(IllegalArgumentException.class, builder::build);
+    }
+
+    static Stream<Arguments> invalidParts() {
+        return Stream.of(
+                Arguments.of("siege with npc", ClanDivisionPartType.SIEGE, 25696),
+                Arguments.of("zero npc", ClanDivisionPartType.EPIC_BOSS, 0),
+                Arguments.of("negative npc", ClanDivisionPartType.RAID_BOSS, -1));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("invalidParts")
+    void part_shouldReject_whenNpcIdDoesNotFitType(String name, ClanDivisionPartType type, Integer npcId) {
+        assertThrows(IllegalArgumentException.class, () -> new ClanDivisionPart(type, npcId));
+    }
+
+    @Test
+    void part_shouldAcceptABossListWithoutNpcId() {
+        assertNull(new ClanDivisionPart(ClanDivisionPartType.EPIC_BOSS, null).getNpcId());
+    }
+
+    static Stream<Arguments> invalidClans() {
+        return Stream.of(
+                Arguments.of("zero id", 0L, null),
+                Arguments.of("repeated missing", 1L, Arrays.asList(SIEGE, SIEGE)),
+                Arguments.of("null missing", 1L, Arrays.asList(SIEGE, null)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("invalidClans")
+    void clan_shouldReject_whenIdOrMissingAreInvalid(String name, long clanId, List<ClanDivisionPart> missing) {
+        assertThrows(IllegalArgumentException.class, () -> new ClanDivisionClan(clanId, missing));
     }
 
     @Test
@@ -161,7 +220,13 @@ class ClanDivisionSnapshotEventTest {
                 .withNonnullFields("eventId", "divisions")
                 .verify();
         EqualsVerifier.forClass(ClanDivisionSnapshotEntry.class)
-                .withNonnullFields("code", "name", "clanIds")
+                .withNonnullFields("code", "name", "parts", "clans")
+                .verify();
+        EqualsVerifier.forClass(ClanDivisionPart.class)
+                .withNonnullFields("type")
+                .verify();
+        EqualsVerifier.forClass(ClanDivisionClan.class)
+                .withNonnullFields("missing")
                 .verify();
     }
 }

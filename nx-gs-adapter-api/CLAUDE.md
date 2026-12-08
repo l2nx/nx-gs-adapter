@@ -206,7 +206,8 @@ They all live here so a host provider depends on the contracts artifact alone.
   bypasses the ref's constructor, so a token this api lacks arrives as a ref whose `clazz` or `tier` is `null`: the host
   checks both parts and refuses such a command with `VALIDATION_FAILED`.
 - **Clan divisions belong to the host** (spec 050, command `009-commands/clan-divisions.md`): `ClanDivisionSnapshotEvent`
-  (`clan` family, unkeyed) lists every division with its full `clanIds`, `complete` as on residence snapshots; the
+  (`clan` family, unkeyed) lists every division with its `parts` (`SIEGE` / `EPIC_BOSS` / `RAID_BOSS`, boss `npcId` per list) and every clan
+  holding at least one part with the parts it `missing`, `complete` as on residence snapshots; the
   division `code` (UPPER_SNAKE, unique per snapshot) is the identifier, `name` is display only.
   `ChangeClanDivisionsCommand` carries `add` + `remove` codes for one clan (a move is one atomic command), no
   `idempotencyKey`; refusals carry `reason` (`ClanDivisionRefusal.REASON`) and, for `DIVISION_CONFLICT`, `conflicts`.

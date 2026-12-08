@@ -26,7 +26,8 @@ remove it from others in one step; the host applies it with its own rules and pu
   re-validated by the host (`VALIDATION_FAILED`).
 
 - R2. Idempotent by construction: joining a division the clan is in, or leaving one it is not in, changes nothing,
-  so no `idempotencyKey`. Re-delivery is also dropped by the host's correlation dedup.
+  so no `idempotencyKey`. Joining a division the clan holds only some parts of writes the missing ones, leaving it
+  clears the held ones: this is how a partial clan (050 R4) is repaired. Re-delivery is also dropped by the host's correlation dedup.
 - R3. All or nothing on checks: the host validates every code and its game rules against the clan's resulting set
   before it changes anything. A failure while applying (storage down) answers `INTERNAL_ERROR`; the snapshot then
   shows the real state.
