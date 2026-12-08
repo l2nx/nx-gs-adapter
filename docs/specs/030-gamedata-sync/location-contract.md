@@ -32,7 +32,8 @@ flowchart TB
 | ------------ | ---------------------------------- | ---------- | ------------------ |
 | `location`   | position of the place in the burst | `Location` | `LocationProvider` |
 
-The pk is diagnostic only (as for `classtemplate`): the consumer keys by `sourceKeys`. The snapshot is the whole set of
+The pk carries no identity: the platform keys a place by its `sourceKeys`. It only tells the records of one burst
+apart: the platform stages them by pk and applies them in pk order. The snapshot is the whole set of
 places of the catalog the writer serves; a place missing from it is removed on the platform.
 
 ## 2. Packages
