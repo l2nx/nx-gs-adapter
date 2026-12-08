@@ -70,8 +70,8 @@ so the wire carries the complete list.
   empty list removes every point. A row older than the stored set is ignored. A character with no row has no known points: its server does not report them. A deleted character takes its points
   with it (the consumer's cascade); the producer sends no `DELETED` for this entity.
 - [planned] R4. A producer that sees the server only through its client (nx-pulse) MUST publish the list each time the
-  game sends it: once after entering the world, on its own request made as the client makes it, and after every
-  change. It MUST NOT poll the list on a timer: the real client does not, and the server would see a pattern no player
+  game sends it: once after entering the world (the server sends it on its own, without a request) and after every
+  change. It sends no request of its own for the list. It MUST NOT poll the list on a timer: the real client does not, and the server would see a pattern no player
   produces.
 
 ## Decisions
