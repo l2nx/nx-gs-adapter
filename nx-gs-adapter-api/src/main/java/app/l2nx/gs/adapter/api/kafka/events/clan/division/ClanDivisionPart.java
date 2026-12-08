@@ -5,9 +5,8 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One part of a division that a clan holds or misses. {@code npcId} is the boss's NPC template id when the host keeps
- * an access list per boss, {@code null} when one list covers every boss of that type in the division; always
- * {@code null} for {@link ClanDivisionPartType#SIEGE}.
+ * {@code npcId} is the boss's NPC template id when the host keeps an access list per boss, {@code null} when one list
+ * covers every boss of that type; always {@code null} for {@link ClanDivisionPartType#SIEGE}.
  */
 public final class ClanDivisionPart {
 

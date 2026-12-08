@@ -11,9 +11,8 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One division of a {@link ClanDivisionSnapshotEvent}. {@code code} identifies it on the wire and in commands;
- * {@code name} is display only. {@code parts} is what the division is made of; {@code clans} is every clan holding at
- * least one part, each {@code missing} drawn from {@code parts}. Empty {@code clans} means no clans.
+ * {@code code} identifies the division on the wire and in commands; {@code name} is display only. {@code clans} is
+ * every clan holding at least one part, each {@code missing} drawn from {@code parts}.
  */
 public final class ClanDivisionSnapshotEntry {
 
