@@ -501,32 +501,37 @@ pending `TeleportCharacterCommand` answers `CAST_CANCELLED`. The game's cost alr
 Package `clan.division`. Full contract: [`clan-divisions.md`](./clan-divisions.md); the division model and the
 snapshot: [`050`](../050-clan-divisions.md).
 
-**Purpose.** Add one clan to some divisions and remove it from others in one step, all or nothing. The host checks
-every code and its game rules against the clan's resulting set before it changes anything, applies the change and
-publishes a new `ClanDivisionSnapshotEvent` at once. Idempotent by construction (joining a division the clan is in or
-leaving one it is not in changes nothing), so no `idempotencyKey`. Not owner-scoped: a staff action.
+**Purpose.** Add parts of divisions to one clan and remove others in one step, all or nothing: a whole division is
+every part the snapshot lists, a partial assign is some of them. The host checks only that each division and part exists
+on this server, applies the change and publishes a new `ClanDivisionSnapshotEvent` at once; which combinations are
+allowed is the platform's policy, checked before sending. Idempotent by construction (adding a part the clan holds or
+removing one it does not hold changes nothing), so no `idempotencyKey`. Not owner-scoped: a staff action.
 
 **Inputs**
 
-| Field      | Type          | Required | Notes                                                                                                      |
-| ---------- | ------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| `clanId`   | `long`        | yes      | Target clan, positive                                                                                      |
-| `add`      | `Set<String>` | yes      | Division codes the clan joins; may be empty                                                                |
-| `remove`   | `Set<String>` | yes      | Division codes the clan leaves; may be empty. Not both empty, and no code in both                          |
-| `deadline` | `Instant`     | yes      | Moment after which the host MUST refuse with `COMMAND_EXPIRED`; checked before anything is read or changed |
+| Field      | Type                        | Required | Notes                                                                                                      |
+| ---------- | --------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `clanId`   | `long`                      | yes      | Target clan, positive                                                                                      |
+| `add`      | `List<ClanDivisionPartRef>` | yes      | Parts the clan gets; may be empty                                                                          |
+| `remove`   | `List<ClanDivisionPartRef>` | yes      | Parts the clan loses; may be empty. Not both empty, no repeat, and no part in both                         |
+| `deadline` | `Instant`                   | yes      | Moment after which the host MUST refuse with `COMMAND_EXPIRED`; checked before anything is read or changed |
+
+`ClanDivisionPartRef { code String, type ClanDivisionPartType, npcId Integer? }`: the division code plus the part key
+(050 §2).
 
 **Result** (`ChangeClanDivisionsResult`)
 
-| Field           | Type          | Notes                                                                                      |
-| --------------- | ------------- | ------------------------------------------------------------------------------------------ |
-| `clanId`        | `long`        | Echo                                                                                       |
-| `divisionCodes` | `Set<String>` | The clan's divisions after the change; for the reply only, the mirror follows the snapshot |
+| Field    | Type                        | Notes                                                                                            |
+| -------- | --------------------------- | ------------------------------------------------------------------------------------------------ |
+| `clanId` | `long`                      | Echo                                                                                             |
+| `parts`  | `List<ClanDivisionPartRef>` | Every part the clan holds after the change; for the reply only, the mirror follows the snapshot |
 
 **Errors.** A missing clan is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
-(`ClanDivisionRefusal.REASON`) from the closed enum `ClanDivisionRefusalReason`: `UNKNOWN_DIVISION` is
-`VALIDATION_FAILED`; `DIVISION_CONFLICT` is `INVALID_STATE`, with `extensions.conflicts` (`ClanDivisionRefusal.CONFLICTS`)
-listing the codes that cannot coexist. A failure while applying is `INTERNAL_ERROR`. A host that has not finished
-loading its world answers `UNAVAILABLE` (transient). A passed deadline is the rail's `COMMAND_EXPIRED`.
+(`ClanDivisionRefusal.REASON`) from the closed enum `ClanDivisionRefusalReason`, both `VALIDATION_FAILED`:
+`UNKNOWN_DIVISION` (a code this server does not have) and `UNKNOWN_PART` (the division has no such part on this
+server); `extensions.part` (`ClanDivisionRefusal.PART`) names the first offending reference. A failure while applying
+is `INTERNAL_ERROR`. A host that has not finished loading its world answers `UNAVAILABLE` (transient). A passed
+deadline is the rail's `COMMAND_EXPIRED`.
 
 ---
 

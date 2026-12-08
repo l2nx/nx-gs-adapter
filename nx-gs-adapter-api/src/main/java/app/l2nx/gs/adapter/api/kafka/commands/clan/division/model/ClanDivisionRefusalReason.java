@@ -9,11 +9,13 @@ import app.l2nx.gs.adapter.api.kafka.commands.clan.division.ClanDivisionRefusal;
  * <table>
  *   <caption>Status per reason</caption>
  *   <tr><th>CommandStatus</th><th>Reasons</th></tr>
- *   <tr><td>{@code VALIDATION_FAILED}</td><td>{@link #UNKNOWN_DIVISION}</td></tr>
- *   <tr><td>{@code INVALID_STATE}</td><td>{@link #DIVISION_CONFLICT}</td></tr>
+ *   <tr><td>{@code VALIDATION_FAILED}</td><td>{@link #UNKNOWN_DIVISION}, {@link #UNKNOWN_PART}</td></tr>
  * </table>
  */
 public enum ClanDivisionRefusalReason {
+    /** A division code this server does not have. */
     UNKNOWN_DIVISION,
-    DIVISION_CONFLICT
+
+    /** The division has no part with that key on this server. */
+    UNKNOWN_PART
 }

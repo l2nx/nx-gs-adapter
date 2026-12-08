@@ -10,6 +10,6 @@ public final class ClanDivisionRefusal {
 
     public static final String REASON = "reason";
 
-    /** With {@code DIVISION_CONFLICT}: the list of division codes that cannot coexist in the clan's resulting set. */
-    public static final String CONFLICTS = "conflicts";
+    /** With either reason: the first offending {@link ClanDivisionPartRef} of the command. */
+    public static final String PART = "part";
 }

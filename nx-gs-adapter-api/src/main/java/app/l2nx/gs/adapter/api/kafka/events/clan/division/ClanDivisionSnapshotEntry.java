@@ -1,5 +1,7 @@
 package app.l2nx.gs.adapter.api.kafka.events.clan.division;
 
+import app.l2nx.gs.adapter.api.domain.clan.division.ClanDivisionCode;
+import app.l2nx.gs.adapter.api.domain.clan.division.ClanDivisionPartKey;
 import app.l2nx.gs.adapter.api.localization.LocalizedText;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -7,16 +9,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@code code} identifies the division on the wire and in commands; {@code name} is display only. {@code clans} is
- * every clan holding at least one part, each {@code missing} drawn from {@code parts}.
+ * {@code code} identifies the division on the wire and in commands; {@code name} is display only. No two
+ * {@code parts} share a key. {@code clans} is every clan holding at least one part, each {@code missing} key the key
+ * of one of {@code parts}.
  */
 public final class ClanDivisionSnapshotEntry {
-
-    private static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]*");
 
     private final String code;
     private final LocalizedText name;
@@ -30,12 +30,7 @@ public final class ClanDivisionSnapshotEntry {
             int sortOrder,
             @Nullable List<ClanDivisionPart> parts,
             @Nullable List<ClanDivisionClan> clans) {
-        Objects.requireNonNull(code, "ClanDivisionSnapshotEntry.code is required");
-        if (!CODE.matcher(code).matches()) {
-            throw new IllegalArgumentException(
-                    "ClanDivisionSnapshotEntry.code must be UPPER_SNAKE, got '" + code + "'");
-        }
-        this.code = code;
+        this.code = ClanDivisionCode.require("ClanDivisionSnapshotEntry.code", code);
         this.name = Objects.requireNonNull(name, "ClanDivisionSnapshotEntry.name is required");
         this.sortOrder = sortOrder;
         this.parts = copyParts(code, parts);
@@ -46,13 +41,14 @@ public final class ClanDivisionSnapshotEntry {
         if (parts == null || parts.isEmpty()) {
             throw new IllegalArgumentException("ClanDivisionSnapshotEntry.parts of " + code + " must not be empty");
         }
-        Set<ClanDivisionPart> seen = new HashSet<ClanDivisionPart>();
+        Set<ClanDivisionPartKey> keys = new HashSet<ClanDivisionPartKey>();
         for (ClanDivisionPart part : parts) {
             if (part == null) {
                 throw new IllegalArgumentException("ClanDivisionSnapshotEntry.parts of " + code + " contain null");
             }
-            if (!seen.add(part)) {
-                throw new IllegalArgumentException("ClanDivisionSnapshotEntry.parts of " + code + " repeat " + part);
+            if (!keys.add(part.key())) {
+                throw new IllegalArgumentException(
+                        "ClanDivisionSnapshotEntry.parts of " + code + " repeat key " + part.key());
             }
         }
         return Collections.unmodifiableList(new ArrayList<ClanDivisionPart>(parts));
@@ -63,6 +59,10 @@ public final class ClanDivisionSnapshotEntry {
         if (clans == null || clans.isEmpty()) {
             return Collections.<ClanDivisionClan>emptyList();
         }
+        Set<ClanDivisionPartKey> keys = new HashSet<ClanDivisionPartKey>();
+        for (ClanDivisionPart part : parts) {
+            keys.add(part.key());
+        }
         Set<Long> seen = new HashSet<Long>();
         for (ClanDivisionClan clan : clans) {
             if (clan == null) {
@@ -72,7 +72,7 @@ public final class ClanDivisionSnapshotEntry {
                 throw new IllegalArgumentException(
                         "ClanDivisionSnapshotEntry.clans of " + code + " repeat " + clan.getClanId());
             }
-            if (!parts.containsAll(clan.getMissing())) {
+            if (!keys.containsAll(clan.getMissing())) {
                 throw new IllegalArgumentException("ClanDivisionSnapshotEntry.clans of " + code + ": clan "
                         + clan.getClanId() + " misses a part the division does not have");
             }
