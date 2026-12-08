@@ -9,7 +9,7 @@ Integration guide, configuration reference and changelog: **https://l2nx.dev/ada
 
 - **Organization:** l2nx
 - **Group:** `app.l2nx`
-- **Java:** 8 (source + target); `nx-gs-db-migrator-liquibase5` is Java 17 (Liquibase 5), the local-only `nx-gs-mobius-essence` Java 27
+- **Java:** 8 (source + target); `nx-gs-db-migrator-liquibase5` alone is Java 17 (Liquibase 5)
 - **Build:** Gradle (Kotlin DSL), multimodule, per-module versioning
 
 ## Modules
@@ -26,7 +26,6 @@ Integration guide, configuration reference and changelog: **https://l2nx.dev/ada
 | `nx-gs-db-migrations` | `app.l2nx:nx-gs-db-migrations` | yes                 | Liquibase changelog of the adapter-owned `l2nx_*` tables (resources only)          |
 | `nx-gs-db-migrator-liquibase5` | `app.l2nx:nx-gs-db-migrator-liquibase5` | yes | `SchemaMigrator` on Liquibase 5.x (Java 17+); the host brings `liquibase-core` |
 | `nx-gs-log`          | —                             | no (shadow-included) | Internal logging facade — bundled into `nx-gs-kafka` and `nx-gs-adapter-core` jars |
-| `nx-gs-mobius-essence` | —                           | no (local only)      | L2J Mobius Essence binding: exports the common catalog `essence` (Java 27, built only with `-PmobiusEssenceDir`) |
 
 Future modules:
 
