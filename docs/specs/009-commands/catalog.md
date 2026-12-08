@@ -174,7 +174,7 @@ rather than posting twice.
 | `text`                | `String`   | yes      | Body in the neutral chat micro-format, at most 300 characters (spec R29): plain text, LF hard line breaks, bare `http(s)://` URLs for auto-linking; URL translation is a host concern. Planned (spec R25): item links as game-native `\b\tType=1 \tID=<objectId> ...\b` tokens built by the platform and ownership-verified by the host (foreign / missing item is `VALIDATION_FAILED`)                                                                                    |
 | `targetCharacterName` | `String?`  | cond.    | Whisper addressee by name, used with audience `CHARACTER` when `audienceId` is `null`; trailing `*` stripped. Exactly one of the two for `CHARACTER`; both or neither is `VALIDATION_FAILED` (planned, spec R24)                                                                                                                                                                                                                                                           |
 | `offlineDelivery`     | `Boolean?` | no       | `WHISPER` only: whether an addressee out of game may get the whisper in the app only. `false`: the host refuses with reason `TARGET_OFFLINE` and publishes nothing; `true` or absent (an older platform) delivers it, the echo carrying `ChatMetadataKey.UNDELIVERED` and the reply `targetInGame = false` (spec R32)                                                                                                                                                      |
-| `ownerVerified`       | `boolean`  | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                                                                                                                                                                                                                                                                                        |
+| `ownerVerified`       | `boolean`  | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                                                                                                                                                                                                                                                                                           |
 
 **Result** (`SendChatMessageResult`)
 
@@ -447,6 +447,50 @@ player is `initiator.userId`.
 (`ClassChangeRefusal.REASON`) from the closed enum `ClassChangeRefusalReason`: `FEATURE_DISABLED`, `CHARACTER_ONLINE`,
 `DEAD`, `ALREADY_ACTIVE`, `NOT_IN_PEACE_ZONE` are `INVALID_STATE`; `CLASS_NOT_OWNED` is `VALIDATION_FAILED`;
 `CHARACTER_BANNED` / `CHARACTER_JAILED` are `FORBIDDEN`. A passed deadline is the rail's `COMMAND_EXPIRED`.
+
+### `TeleportCharacterCommand`
+
+Planned. Package `character.teleport`. Full contract, reason-code table and edge flows:
+[`teleport-character.md`](./teleport-character.md).
+
+**Purpose.** Move a character that is in the world to a typed destination (today `BOOKMARK`, a point the player saved
+in the game), the way the game does it for the player's own request: the game's conditions, cost and cast. The reply
+is the outcome, sent once the character has arrived. Owner-scoped: the player is `initiator.userId`. Idempotent by
+`idempotencyKey` (embedded host: command receipts, [`040`](../040-command-receipts.md); nx-pulse: the platform never
+resends a key).
+
+**Inputs**
+
+| Field            | Type                  | Required | Notes                                                                                                                                                                        |
+| ---------------- | --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `characterId`    | `long`                | yes      | Character to teleport                                                                                                                                                        |
+| `destination`    | `TeleportDestination` | yes      | `{type, bookmarkId}`: `type` a `TeleportDestinationType` token (open vocabulary, today `BOOKMARK`; unknown: `DESTINATION_UNSUPPORTED`), `bookmarkId` required for `BOOKMARK` |
+| `ownerVerified`  | `boolean`             | no       | See Cross-cutting › Owner verification; absent reads as `false`                                                                                                              |
+| `deadline`       | `Instant`             | yes      | Checked only before the host acts: past it, the host refuses with `COMMAND_EXPIRED`; once the request reached the game, the host replies the real outcome even late (R4)     |
+| `idempotencyKey` | `UUID`                | yes      | Business identity of the teleport, stable across retries                                                                                                                     |
+
+**Result** (`TeleportCharacterResult`): `x`, `y`, `z` (`int`), where the character stands after the teleport.
+
+**Errors.** A missing character is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
+(`TeleportRefusal.REASON`) from the closed enum `TeleportRefusalReason`: `DESTINATION_UNSUPPORTED` is
+`VALIDATION_FAILED`; `NOT_IN_GAME`, `DESTINATION_NOT_FOUND`, `NO_TELEPORT_ITEM`, `IN_COMBAT`,
+`CHARACTER_DEAD`, `RESTRICTED_STATE`, `RESTRICTED_ZONE`, `TELEPORT_IN_PROGRESS`, `CAST_CANCELLED`, `CAST_INTERRUPTED`
+are `INVALID_STATE`; `CHARACTER_BANNED` / `CHARACTER_JAILED` are `FORBIDDEN`. A passed deadline is the rail's
+`COMMAND_EXPIRED`; a host without a handler answers `UNSUPPORTED_COMMAND`.
+
+### `CancelTeleportCommand`
+
+Planned. Package `character.teleport`. Contract: [`teleport-character.md`](./teleport-character.md) R6, R7.
+
+**Purpose.** Abort a teleport of the character still being cast, as the player's own cancel in the client does; the
+pending `TeleportCharacterCommand` answers `CAST_CANCELLED`. The game's cost already spent stays spent. Owner-scoped.
+
+**Inputs.** `characterId` (`long`), `ownerVerified`, `deadline`, `idempotencyKey`.
+
+**Result** (`CancelTeleportResult`): `cancelled` (`boolean`); `false` when no teleport was in progress, a success.
+
+**Errors.** No reasons of its own: only the rail statuses (`COMMAND_EXPIRED`, `VALIDATION_FAILED`,
+`UNSUPPORTED_COMMAND`, `UNAVAILABLE`).
 
 ---
 
@@ -960,7 +1004,7 @@ it (sell, package sell, buy); `StopPrivateStoreCommand` never waits for it.
 | `lines`            | `List<SellLine>` | yes      | Offered stacks, non-empty. Each `SellLine`: `itemId` (`int`, inventory instance object-id), `count` (`long`, positive), `priceAdena` (`long`, non-negative on the wire, the host refuses what its store rules forbid; engine charges `count * priceAdena` for the whole stack)                                                                                                                                       |
 | `sellerFeePercent` | `Integer?`       | no       | Seller fee, whole percent, not negative; `null` = no fee. The platform decides the rate; the host rejects a negative percent and one above `100` (proceeds cannot go negative). Declared on the sell branch (the abstract class shared by `StartPrivateStoreSellCommand` and `StartPrivateStorePackageSellCommand`), not on the base `StartPrivateStoreCommand`: a buy store has no seller. See **Seller fee** below |
 | `offlineAllowed`   | `Boolean`        | no       | Platform's verdict on the offline-store quota, taken before dispatch. `false`: the host refuses with `OFFLINE_QUOTA_EXCEEDED` (`INVALID_STATE`) before loading anything. `null` (older platform) reads as allowed                                                                                                                                                                                                    |
-| `ownerVerified`    | `boolean`        | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                                                                                                                                                                                                                                  |
+| `ownerVerified`    | `boolean`        | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                                                                                                                                                                                                                                     |
 | `deadline`         | `Instant`        | yes      | Moment after which the host MUST refuse with `COMMAND_EXPIRED` instead of running the command; checked before anything is read or changed. `null` (older platform) reads as "no expiry"                                                                                                                                                                                                                              |
 
 The start commands also carry `idempotencyKey` (`UUID`, business identity of the start, becomes the session's
@@ -1029,7 +1073,7 @@ detail beyond that equivalence).
 | `lines`            | `List<SellLine>` | yes      | Bundled stacks, non-empty, all-or-nothing at purchase time (same `SellLine` shape as `StartPrivateStoreSellCommand`)                                                                                    |
 | `sellerFeePercent` | `Integer?`       | no       | Same as on `StartPrivateStoreSellCommand`; `null` = no fee                                                                                                                                              |
 | `offlineAllowed`   | `Boolean`        | no       | Same semantics as on `StartPrivateStoreSellCommand`: `false` refuses with `OFFLINE_QUOTA_EXCEEDED`; the start is offline-only too (`CHARACTER_ONLINE` / `RECENTLY_LOGGED_OUT`); `null` reads as allowed |
-| `ownerVerified`    | `boolean`        | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                     |
+| `ownerVerified`    | `boolean`        | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                        |
 | `deadline`         | `Instant`        | yes      | Moment after which the host MUST refuse with `COMMAND_EXPIRED` instead of running the command; checked before anything is read or changed. `null` (older platform) reads as "no expiry"                 |
 
 **Reasons.** Refusals carry a stable `extensions.reason` code (the platform localizes; known values include `IN_COMBAT`, `SELLING_BUFFS`, `CANNOT_ACT`, `NOT_IN_TRADE_ZONE`, `NO_FREE_SEAT`, `ADENA_OVERFLOW`, `TOO_MANY_LINES`, `CHARACTER_BANNED`, `CHARACTER_JAILED`, `OFFLINE_FEE_UNPAID`, `OFFLINE_QUOTA_EXCEEDED` (`INVALID_STATE`; `offlineAllowed = false`), `CHARACTER_ONLINE` and `RECENTLY_LOGGED_OUT` (`INVALID_STATE`, the latter with `retryAt`; start is offline-only), `COOLDOWN` (`INVALID_STATE` with `retryAt`; see **Start cooldown** under `StartPrivateStoreSellCommand`), `RESTORE_IN_PROGRESS`, `COMMAND_EXPIRED`, `ITEM_LOCKED`, `TRANSACTIONS_FORBIDDEN`, `DUPLICATE_ITEM_ID`, `LINES_REJECTED`, `TITLE_TOO_LONG`, `STORE_NOT_OPEN`, and for the buy start `NOT_ENOUGH_ADENA` and `DUPLICATE_ITEM_TEMPLATE_ID`; the set is open; the start and stop tokens are the constants of the one enum `PrivateStoreReason`, read with its lenient `fromToken`). When any line cannot be listed the reply is `VALIDATION_FAILED` with reason `LINES_REJECTED` carries `dropped[]` with per-line reasons (table above); the store is not opened. The per-line `reason` is as precise as the host can make it and falls back to `NOT_AVAILABLE` for a line the host's native availability checks refuse without a finer code. A duplicate `itemId` in `lines` is `VALIDATION_FAILED` (`DUPLICATE_ITEM_ID`). One reason set applies to the start and stop commands alike (the stop uses `STORE_NOT_OPEN`).
@@ -1148,7 +1192,7 @@ is never refused with `COOLDOWN`. For an app session the stop closes the session
 | Field           | Type      | Required | Notes                                                                                                                                                                                   |
 | --------------- | --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `characterId`   | `int`     | yes      | Character whose open store to close                                                                                                                                                     |
-| `ownerVerified` | `boolean` | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification     |
+| `ownerVerified` | `boolean` | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification        |
 | `deadline`      | `Instant` | yes      | Moment after which the host MUST refuse with `COMMAND_EXPIRED` instead of running the command; checked before anything is read or changed. `null` (older platform) reads as "no expiry" |
 
 **Result** (`StopPrivateStoreResult`)
@@ -1197,7 +1241,7 @@ verbatim — it composes no text of its own.
 | `mailSender`        | `String`        | yes      | Author shown on the delivery mail, non-blank. Platform-authored, player-facing, already localized; written verbatim                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `mailSubject`       | `String`        | yes      | Subject of the delivery mail, non-blank. Same rules as `mailSender`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `mailBody`          | `String`        | yes      | Body of the delivery mail, non-blank, final text (no placeholders). Same rules as `mailSender`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `ownerVerified`     | `boolean`       | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `ownerVerified`     | `boolean`       | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 **Result** (`BuyFromPrivateStoreResult`)
 
@@ -1248,7 +1292,7 @@ writes them verbatim.
 | `mailSender`        | `String`         | yes      | Author shown on the proceeds mail, non-blank. Platform-authored, already localized; written verbatim                                                                                                                                                                                                                                             |
 | `mailSubject`       | `String`         | yes      | Subject of the proceeds mail, non-blank. Same rules as `mailSender`                                                                                                                                                                                                                                                                              |
 | `mailBody`          | `String`         | yes      | Body of the proceeds mail, non-blank, final text (no placeholders). Same rules as `mailSender`                                                                                                                                                                                                                                                   |
-| `ownerVerified`     | `boolean`        | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                                                                                                                                                              |
+| `ownerVerified`     | `boolean`        | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                                                                                                                                                                 |
 
 Deserialization bypasses the constructor, so the host re-validates ids, lines, duplicates, the fee and the mail text.
 
@@ -1464,7 +1508,8 @@ Commands the platform sends on behalf of a player acting with their own characte
 `OwnerVerified` and carry `ownerVerified` (spec R28): `SendChatMessageCommand`,
 `StartPrivateStoreSellCommand`, `StartPrivateStorePackageSellCommand`, `StartPrivateStoreBuyCommand`,
 `StopPrivateStoreCommand`, `BuyFromPrivateStoreCommand`, `SellToPrivateStoreCommand`, `SendPlayerMailCommand`, `AcceptMailCommand`, `StartOfflineFishingCommand`,
-`StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`.
+`StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`,
+`TeleportCharacterCommand` and `CancelTeleportCommand` (planned).
 
 - `true` means the platform verified, against fresh user-portal data, that the acting user owns
   the character. Everything else sends `false`: staff actions, socially linked characters, the

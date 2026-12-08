@@ -104,10 +104,6 @@ class AppSettingsTest {
                         () -> appSession().trade(null).build()),
                 invalid("null character.revive", NullPointerException.class, () -> new CharacterSettings(null, null)),
                 invalid(
-                        "null appSession",
-                        NullPointerException.class,
-                        () -> valid().appSession(null).build()),
-                invalid(
                         "null character",
                         NullPointerException.class,
                         () -> valid().character(null).build()),
@@ -151,6 +147,17 @@ class AppSettingsTest {
         assertFalse(json.contains("classChange"), json);
         assertNull(actual.getCharacter().getClassChange());
         assertEquals(new ReviveSettings(true), actual.getCharacter().getRevive());
+    }
+
+    @Test
+    void gson_shouldReadNoAppSessions_whenTheHostRunsNone() {
+        String json = GSON.toJson(valid().appSession(null).build());
+
+        AppSettings actual = GSON.fromJson(json, AppSettings.class);
+
+        assertFalse(json.contains("appSession"), json);
+        assertNull(actual.getAppSession());
+        assertEquals(valid().appSession(null).build(), actual);
     }
 
     @Test

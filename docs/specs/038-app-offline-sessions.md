@@ -178,6 +178,12 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
 - [done] R28. **Capacity ends.** An action that stops because the character has no free slot ends with
   `INVENTORY_FULL`; one that stops because of weight ends with the new `OVERWEIGHT`, which
   `onActionEnded` accepts. `INVENTORY_FULL` no longer covers weight.
+- [planned] R29. **`appSession` nullable in the settings snapshot.** `AppSettings.appSession` MUST be nullable:
+  `null` = the host does not know app sessions (offline fishing, the app private store), read as "no app sessions on
+  this server", like `character.classChange`. The adapter's own publisher always fills it from `AppRules` (an embedded
+  host knows app sessions); a host that publishes the snapshot without the adapter's settings file and runs no app
+  sessions sends `null` (nx-pulse, once it publishes the snapshot: l2nx/nx-pulse#35). Consumers that read `appSession` values handle `null`. Owner decision 2026-12-08
+  (l2nx/nx-gameservers#287); consumer side: `nx-gameservers/docs/specs/090-settings.md` §5.1, §5.2.
 
 **Out of scope:**
 
@@ -599,7 +605,8 @@ host's own configuration, never in `l2nx-app.properties`.
 - Forbidden: a shared field at the root, a flag list (one list of `{type, enabled}` entries instead of groups), a
   feature prefix in a field name (`fishingMinDurationMs` instead of `fishing.minDurationMs`).
 - A group is `null` only for "this host does not know the feature": a group added after the canon (today
-  `character.classChange`) is nullable; every group that existed when the canon landed is always present.
+  `character.classChange`) is nullable; every group that existed when the canon landed is always present, except the
+  `appSession` domain, nullable for a host without app sessions (R29).
 - A key mirrors the snapshot path in kebab-case segments: `app.<domain>.<feature>.<field>`, with `app.session` for the
   `appSession` domain (`appSession.fishing.startCooldownMinutes` is `app.session.fishing.start-cooldown-minutes`). A key
   the snapshot does not carry (host-only, engine-only) still lives under its domain and feature
@@ -636,6 +643,10 @@ snapshot carries, with its snapshot path.
 | `app.chat.enabled`                                 | boolean | `true` / `false`                                                                  | `false`                       | chat with the app as a whole ([`send-chat-message`](009-commands/send-chat-message.md) R33); off: the host publishes no game chat, refuses every send from a character with `CHAT_DISABLED` (the platform's own lines still go out) and answers an in-game whisper to `Name*` out of game as to an unknown name. Snapshot `chat.enabled` |
 | `app.chat.online-send-channels`                    | list    | comma-separated `CLAN`, `ALLIANCE`, `PARTY`, `WHISPER`, no repeats; blank = empty | `CLAN,ALLIANCE,PARTY,WHISPER` | channels the app may send to while the character is in game (`CHANNEL_DISABLED` outside); empty: read-only. Snapshot `chat.onlineSendChannels`                                                                                                                                                                                           |
 | `app.chat.offline-send-channels`                   | list    | as above, `PARTY` invalid                                                         | `CLAN,ALLIANCE,WHISPER`       | channels the app may send to while the character is out of game (`CHANNEL_DISABLED` outside); empty: read-only. Snapshot `chat.offlineSendChannels`                                                                                                                                                                                      |
+
+The `app.session.*` keys fill the snapshot's `appSession` whenever the adapter publishes it; `appSession = null` comes
+only from a host that publishes without this file and runs no app sessions (R29). The public table
+(`docs/public/{en,ru}/configuration.md`) gets the same note in the delivery.
 
 A new session type adds one feature group `app.session.<type>.*` with its own `enabled` (and, in the snapshot, a
 nullable group `appSession.<type>`), not a new file layout; a new action on an out-of-game character adds
@@ -776,7 +787,7 @@ The adapter publishes the snapshot (R18) itself from the live `AppRules`. It rid
 
 | Class                         | Fields                                                                                                                                       |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AppSettings`                 | `appSession`, `character`, `chat` (all required), `updatedAt`; `ENTITY_NAME = "appsettings"`                                                 |
+| `AppSettings`                 | `appSession` (nullable, R29), `character`, `chat` (required), `updatedAt`; `ENTITY_NAME = "appsettings"`                                     |
 | `AppSessionSettings`          | `recentlyLeftGameMinutes`, `returnThresholdMinutes`, `restartWindowMinutes`, `fishing`, `trade` (both groups required)                       |
 | `FishingSessionSettings`      | `enabled`, `startCooldownMinutes`, `minDurationMs`, `maxDurationMs` (`0 <= minDurationMs <= maxDurationMs`)                                  |
 | `TradeSessionSettings`        | `enabled`, `startCooldownMinutes` (`0`: no rule)                                                                                             |
@@ -1062,7 +1073,8 @@ Each host phase goes to a test server first.
   thing as a group).
 - **`null` group only for a feature added after the canon.** Existing groups are always present, so a consumer never
   guards a group every host has; a later group (`character.classChange`) is `null` from a host that does not know it.
-  Rejected: every group nullable (null checks for facts that cannot be missing).
+  Rejected: every group nullable (null checks for facts that cannot be missing). Exception (owner, 2026-12-08, R29):
+  `appSession`, since a host that runs no app sessions (nx-pulse) exists and cannot fill it truthfully.
 - **One breaking release, the straddle on the platform** (root `CLAUDE.md`, breaking wire changes). Rejected: a
   `@Deprecated` flat copy next to the groups for a second release (it invites new code to keep using it), and the host
   sending both shapes.

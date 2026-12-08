@@ -1,6 +1,7 @@
 package app.l2nx.gs.adapter.api.kafka.sync.runtime.character;
 
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
+import app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model.CharacterCast;
 import app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model.CharacterEffect;
 import app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model.Intention;
 import java.util.ArrayList;
@@ -44,6 +45,7 @@ public final class CharacterRuntimeDto {
     private final @Nullable List<CharacterEffect> effects;
     private final @Nullable Integer privateStoreSellSlots;
     private final @Nullable Integer privateStoreBuySlots;
+    private final @Nullable CharacterCast cast;
 
     /**
      * Must stay the only constructor: an overload makes creator detection ambiguous and consumers stop deserializing
@@ -76,7 +78,8 @@ public final class CharacterRuntimeDto {
             @Nullable Integer maxWeight,
             @Nullable List<CharacterEffect> effects,
             @Nullable Integer privateStoreSellSlots,
-            @Nullable Integer privateStoreBuySlots) {
+            @Nullable Integer privateStoreBuySlots,
+            @Nullable CharacterCast cast) {
         this.id = id;
         this.curHp = curHp;
         this.maxHp = maxHp;
@@ -104,6 +107,7 @@ public final class CharacterRuntimeDto {
         this.effects = copy(effects);
         this.privateStoreSellSlots = privateStoreSellSlots;
         this.privateStoreBuySlots = privateStoreBuySlots;
+        this.cast = cast;
     }
 
     private static <T> @Nullable List<T> copy(@Nullable List<T> values) {
@@ -143,7 +147,8 @@ public final class CharacterRuntimeDto {
                 || maxWeight != null
                 || effects != null
                 || privateStoreSellSlots != null
-                || privateStoreBuySlots != null;
+                || privateStoreBuySlots != null
+                || cast != null;
     }
 
     public @Nullable Integer getCurHp() {
@@ -267,6 +272,14 @@ public final class CharacterRuntimeDto {
         return privateStoreBuySlots;
     }
 
+    /**
+     * The character's own cast; {@code null} on a state-carrying row clears the stored cast, as for
+     * {@link #getEffects()}, and is what a host that does not report casts always sends.
+     */
+    public @Nullable CharacterCast getCast() {
+        return cast;
+    }
+
     public boolean isOnlineEffective() {
         return online == null || online;
     }
@@ -299,7 +312,8 @@ public final class CharacterRuntimeDto {
                 .maxWeight(maxWeight)
                 .effects(effects)
                 .privateStoreSellSlots(privateStoreSellSlots)
-                .privateStoreBuySlots(privateStoreBuySlots);
+                .privateStoreBuySlots(privateStoreBuySlots)
+                .cast(cast);
     }
 
     public static Builder builder() {
@@ -337,7 +351,8 @@ public final class CharacterRuntimeDto {
                 && Objects.equals(maxWeight, that.maxWeight)
                 && Objects.equals(effects, that.effects)
                 && Objects.equals(privateStoreSellSlots, that.privateStoreSellSlots)
-                && Objects.equals(privateStoreBuySlots, that.privateStoreBuySlots);
+                && Objects.equals(privateStoreBuySlots, that.privateStoreBuySlots)
+                && Objects.equals(cast, that.cast);
     }
 
     @Override
@@ -369,7 +384,8 @@ public final class CharacterRuntimeDto {
                 maxWeight,
                 effects,
                 privateStoreSellSlots,
-                privateStoreBuySlots);
+                privateStoreBuySlots,
+                cast);
     }
 
     @Override
@@ -392,7 +408,8 @@ public final class CharacterRuntimeDto {
                 + ", curWeight=" + curWeight + ", maxWeight=" + maxWeight
                 + ", effects=" + effects
                 + ", privateStoreSellSlots=" + privateStoreSellSlots
-                + ", privateStoreBuySlots=" + privateStoreBuySlots + "]";
+                + ", privateStoreBuySlots=" + privateStoreBuySlots
+                + ", cast=" + cast + "]";
     }
 
     public static final class Builder {
@@ -423,6 +440,7 @@ public final class CharacterRuntimeDto {
         private @Nullable List<CharacterEffect> effects;
         private @Nullable Integer privateStoreSellSlots;
         private @Nullable Integer privateStoreBuySlots;
+        private @Nullable CharacterCast cast;
 
         public Builder id(long id) {
             this.id = id;
@@ -559,6 +577,11 @@ public final class CharacterRuntimeDto {
             return this;
         }
 
+        public Builder cast(@Nullable CharacterCast cast) {
+            this.cast = cast;
+            return this;
+        }
+
         public CharacterRuntimeDto build() {
             return new CharacterRuntimeDto(
                     id,
@@ -587,7 +610,8 @@ public final class CharacterRuntimeDto {
                     maxWeight,
                     effects,
                     privateStoreSellSlots,
-                    privateStoreBuySlots);
+                    privateStoreBuySlots,
+                    cast);
         }
     }
 }

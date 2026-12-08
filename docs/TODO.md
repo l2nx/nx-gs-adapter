@@ -27,6 +27,8 @@ removes its line.
 - [#49](https://github.com/l2nx/nx-gs-adapter/issues/49) Drop the numeric `classId` from olympiad events
 - [#71](https://github.com/l2nx/nx-gs-adapter/issues/71) `WeaponSpecialAbilityProvider`: weapon special abilities from the engine (`ENGINE` rows)
 - [#77](https://github.com/l2nx/nx-gs-adapter/issues/77) Trade canon: `ItemSource.PRIVATE_STORE` → `TRADE` after the gate of spec 044
+- [nx-pulse#35](https://github.com/l2nx/nx-pulse/issues/35) Per-server switch of teleport by bookmarks (`app.character.teleport.bookmark.enabled`, `FEATURE_DISABLED`) and the `APP` snapshot of nx-pulse servers
+- [nx-gameservers#288](https://github.com/l2nx/nx-gameservers/issues/288) Images of `teleport-bookmark` icons (v1 carries the client icon number only)
 - [nx-gamedata#81](https://github.com/l2nx/nx-gamedata/issues/81) `ItemTemplate` description and additional name, item display from the adapter
 - [#83](https://github.com/l2nx/nx-gs-adapter/issues/83) Character log events into the `character` event family
 - [nx-gameservers#278](https://github.com/l2nx/nx-gameservers/issues/278) Clan war sync

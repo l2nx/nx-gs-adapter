@@ -227,7 +227,7 @@ entity '<name>'"`), entity transitions to `DEGRADED`, no publishes for that
 
   Later slices extend the set; each owns its fields: `online` (013), `intention` (017),
   `classId` (`CharacterClassRef`) / `level` / `exp` / `sp` (029), inventory capacity (028), `effects`
-  (036), store slots (028).
+  (036), store slots (028), `cast` (052).
 
   Java 8 POJO, hand-written builder, equals/hashCode/toString. Same shape conventions
   as the existing `CharacterDbDto` in `kafka.sync.db.character`.

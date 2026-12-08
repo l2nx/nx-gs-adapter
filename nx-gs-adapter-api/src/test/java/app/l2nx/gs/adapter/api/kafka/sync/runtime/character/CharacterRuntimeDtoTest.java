@@ -6,9 +6,11 @@ import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import app.l2nx.gs.adapter.api.domain.skill.effect.SkillEffectCategory;
+import app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model.CharacterCast;
 import app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model.CharacterEffect;
 import app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model.CharacterEffectOffline;
 import app.l2nx.gs.adapter.api.kafka.sync.runtime.character.model.Intention;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -29,6 +31,15 @@ class CharacterRuntimeDtoTest {
                 .category(SkillEffectCategory.BUFF)
                 .remainingSec(1180)
                 .offline(CharacterEffectOffline.FROZEN)
+                .build();
+    }
+
+    private static CharacterCast teleportCast() {
+        return CharacterCast.builder()
+                .skillId(2588)
+                .skillLevel(1)
+                .startedAt(Instant.parse("2026-12-08T12:00:00Z"))
+                .endsAt(Instant.parse("2026-12-08T12:00:20Z"))
                 .build();
     }
 
@@ -90,7 +101,8 @@ class CharacterRuntimeDtoTest {
                 60000,
                 Collections.singletonList(haste()),
                 24,
-                30);
+                30,
+                teleportCast());
 
         CharacterRuntimeDto actual = original.toBuilder().build();
 
@@ -122,6 +134,7 @@ class CharacterRuntimeDtoTest {
         assertEquals(Collections.singletonList(haste()), actual.getEffects());
         assertEquals(Integer.valueOf(24), actual.getPrivateStoreSellSlots());
         assertEquals(Integer.valueOf(30), actual.getPrivateStoreBuySlots());
+        assertEquals(teleportCast(), actual.getCast());
     }
 
     @Test
@@ -233,7 +246,10 @@ class CharacterRuntimeDtoTest {
                         CharacterRuntimeDto.builder()
                                 .id(1L)
                                 .privateStoreBuySlots(9)
-                                .build()));
+                                .build()),
+                Arguments.of(
+                        "cast",
+                        CharacterRuntimeDto.builder().id(1L).cast(teleportCast()).build()));
     }
 
     @Test
@@ -267,6 +283,7 @@ class CharacterRuntimeDtoTest {
         assertNull(dto.getEffects());
         assertNull(dto.getPrivateStoreSellSlots());
         assertNull(dto.getPrivateStoreBuySlots());
+        assertNull(dto.getCast());
     }
 
     @Test

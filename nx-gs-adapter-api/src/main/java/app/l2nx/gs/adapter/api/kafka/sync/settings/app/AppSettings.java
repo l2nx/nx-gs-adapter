@@ -13,20 +13,24 @@ public final class AppSettings {
 
     public static final String ENTITY_NAME = "appsettings";
 
-    private final AppSessionSettings appSession;
+    private final @Nullable AppSessionSettings appSession;
     private final CharacterSettings character;
     private final ChatSettings chat;
     private final Instant updatedAt;
 
     public AppSettings(
-            AppSessionSettings appSession, CharacterSettings character, ChatSettings chat, Instant updatedAt) {
-        this.appSession = Objects.requireNonNull(appSession, "AppSettings.appSession is required");
+            @Nullable AppSessionSettings appSession, CharacterSettings character, ChatSettings chat, Instant updatedAt) {
+        this.appSession = appSession;
         this.character = Objects.requireNonNull(character, "AppSettings.character is required");
         this.chat = Objects.requireNonNull(chat, "AppSettings.chat is required");
         this.updatedAt = Objects.requireNonNull(updatedAt, "AppSettings.updatedAt is required");
     }
 
-    public AppSessionSettings getAppSession() {
+    /**
+     * {@code null}: the host does not know app sessions (offline fishing, the app private store); read as none on this
+     * server. The adapter's own publisher always fills it.
+     */
+    public @Nullable AppSessionSettings getAppSession() {
         return appSession;
     }
 
@@ -84,7 +88,7 @@ public final class AppSettings {
         private @Nullable ChatSettings chat;
         private @Nullable Instant updatedAt;
 
-        public Builder appSession(AppSessionSettings appSession) {
+        public Builder appSession(@Nullable AppSessionSettings appSession) {
             this.appSession = appSession;
             return this;
         }

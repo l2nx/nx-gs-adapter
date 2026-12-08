@@ -12,6 +12,10 @@ import app.l2nx.gs.adapter.api.domain.item.ItemSnapshot;
 import app.l2nx.gs.adapter.api.kafka.commands.character.clazz.change.ChangeCharacterClassCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.character.revive.ReviveCharacterCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.character.revive.model.RestartPoint;
+import app.l2nx.gs.adapter.api.kafka.commands.character.teleport.CancelTeleportCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.character.teleport.TeleportCharacterCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.character.teleport.model.TeleportDestination;
+import app.l2nx.gs.adapter.api.kafka.commands.character.teleport.model.TeleportDestinationType;
 import app.l2nx.gs.adapter.api.kafka.commands.chat.SendChatMessageCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.chat.model.ChatAudience;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.AcceptMailCommand;
@@ -161,6 +165,24 @@ class OwnerVerifiedTest {
                         .ownerVerified(true)
                         .deadline(Instant.parse("2026-11-29T12:00:00Z"))
                         .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000021"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
+                Arguments.of(TeleportCharacterCommand.builder()
+                        .characterId(5)
+                        .destination(TeleportDestination.builder()
+                                .type(TeleportDestinationType.BOOKMARK)
+                                .bookmarkId(3)
+                                .build())
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-12-08T12:00:30Z"))
+                        .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000031"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
+                Arguments.of(CancelTeleportCommand.builder()
+                        .characterId(5)
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-12-08T12:00:30Z"))
+                        .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000032"))
                         .initiator(TestInitiators.USER)
                         .build()),
                 Arguments.of(StartOfflineFishingCommand.builder()
