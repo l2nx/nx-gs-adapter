@@ -1,4 +1,4 @@
-package app.l2nx.gs.adapter.api.kafka.events.clan.division;
+package app.l2nx.gs.adapter.api.kafka.events.clan.division.model;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -81,7 +81,7 @@ class ClanDivisionPartTest {
         }
 
         @ParameterizedTest(name = "{0}")
-        @MethodSource("app.l2nx.gs.adapter.api.kafka.events.clan.division.ClanDivisionPartTest#invalidLists")
+        @MethodSource("app.l2nx.gs.adapter.api.kafka.events.clan.division.model.ClanDivisionPartTest#invalidLists")
         void build_shouldReject_whenAListDoesNotFitThePart(String name, ClanDivisionPart.Builder builder) {
             assertThrows(IllegalArgumentException.class, builder::build);
         }

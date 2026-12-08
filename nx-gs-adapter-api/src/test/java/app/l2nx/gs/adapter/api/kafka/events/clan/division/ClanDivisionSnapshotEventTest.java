@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.domain.clan.division.ClanDivisionPartKey;
 import app.l2nx.gs.adapter.api.domain.clan.division.ClanDivisionPartType;
+import app.l2nx.gs.adapter.api.kafka.events.clan.division.model.ClanDivisionClan;
+import app.l2nx.gs.adapter.api.kafka.events.clan.division.model.ClanDivisionPart;
+import app.l2nx.gs.adapter.api.kafka.events.clan.division.model.ClanDivisionSnapshotEntry;
 import app.l2nx.gs.adapter.api.localization.LocalizedText;
 import com.google.gson.Gson;
 import java.util.ArrayList;

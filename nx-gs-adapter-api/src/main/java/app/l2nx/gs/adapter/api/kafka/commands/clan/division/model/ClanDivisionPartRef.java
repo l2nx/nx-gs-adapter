@@ -1,4 +1,4 @@
-package app.l2nx.gs.adapter.api.kafka.commands.clan.division;
+package app.l2nx.gs.adapter.api.kafka.commands.clan.division.model;
 
 import app.l2nx.gs.adapter.api.domain.clan.division.ClanDivisionCode;
 import app.l2nx.gs.adapter.api.domain.clan.division.ClanDivisionPartKey;

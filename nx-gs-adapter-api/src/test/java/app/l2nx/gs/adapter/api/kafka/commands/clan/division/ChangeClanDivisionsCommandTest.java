@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.domain.clan.division.ClanDivisionPartType;
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
+import app.l2nx.gs.adapter.api.kafka.commands.clan.division.model.ClanDivisionPartRef;
 import app.l2nx.gs.adapter.api.kafka.commands.clan.division.model.ClanDivisionRefusalReason;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;

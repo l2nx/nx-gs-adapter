@@ -1,5 +1,7 @@
 package app.l2nx.gs.adapter.api.kafka.commands.clan.division;
 
+import app.l2nx.gs.adapter.api.kafka.commands.clan.division.model.ClanDivisionPartRef;
+
 /**
  * Keys a clan-division refusal puts in {@code CommandProblem.extensions}; {@link #REASON} holds a
  * {@code ClanDivisionRefusalReason} name.

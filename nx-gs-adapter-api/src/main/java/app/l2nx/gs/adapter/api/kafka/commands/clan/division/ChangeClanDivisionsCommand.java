@@ -2,6 +2,7 @@ package app.l2nx.gs.adapter.api.kafka.commands.clan.division;
 
 import app.l2nx.gs.adapter.api.kafka.commands.CommandInitiator;
 import app.l2nx.gs.adapter.api.kafka.commands.NxCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.clan.division.model.ClanDivisionPartRef;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;

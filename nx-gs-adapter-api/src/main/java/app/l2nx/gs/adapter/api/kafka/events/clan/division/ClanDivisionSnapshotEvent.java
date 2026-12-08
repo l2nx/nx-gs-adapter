@@ -1,5 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.events.clan.division;
 
+import app.l2nx.gs.adapter.api.kafka.events.clan.division.model.ClanDivisionSnapshotEntry;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
 

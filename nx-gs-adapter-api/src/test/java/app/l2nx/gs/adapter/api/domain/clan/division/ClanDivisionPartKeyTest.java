@@ -2,7 +2,7 @@ package app.l2nx.gs.adapter.api.domain.clan.division;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import app.l2nx.gs.adapter.api.kafka.events.clan.division.ClanDivisionPart;
+import app.l2nx.gs.adapter.api.kafka.events.clan.division.model.ClanDivisionPart;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import java.util.Arrays;

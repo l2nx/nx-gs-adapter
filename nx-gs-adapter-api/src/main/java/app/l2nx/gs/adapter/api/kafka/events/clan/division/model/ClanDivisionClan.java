@@ -1,4 +1,4 @@
-package app.l2nx.gs.adapter.api.kafka.events.clan.division;
+package app.l2nx.gs.adapter.api.kafka.events.clan.division.model;
 
 import app.l2nx.gs.adapter.api.domain.clan.division.ClanDivisionPartKey;
 import java.util.ArrayList;
