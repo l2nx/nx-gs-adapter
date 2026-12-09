@@ -54,6 +54,7 @@ import app.l2nx.gs.log.NxLog;
 import app.l2nx.gs.log.NxLogFactory;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -72,6 +73,8 @@ public final class NxAdapter {
     private static final AtomicBoolean wasActive = new AtomicBoolean(false);
     /** {@link #appRules()} could not tell the host type; it stays undecided until {@link #start()}. */
     private static volatile boolean appRulesUnresolved;
+
+    private static volatile Duration sessionResultCheckpointInterval;
 
     private static final Object transitionLock = new Object();
     private static final Object shutdownLock = new Object();
@@ -173,6 +176,21 @@ public final class NxAdapter {
         schemaMigration.run();
     }
 
+    /**
+     * Session-result cut interval ({@code l2nx.session.result.checkpoint-interval-seconds}, default 300 s, minimum 60 s);
+     * a call before {@link #start()} resolves the key itself.
+     *
+     * @throws IllegalStateException the key holds an invalid value
+     */
+    public static Duration sessionResultCheckpointInterval() {
+        Duration resolved = sessionResultCheckpointInterval;
+        if (resolved == null) {
+            resolved = new ConfigResolver().resolveSessionResultCheckpointInterval();
+            sessionResultCheckpointInterval = resolved;
+        }
+        return resolved;
+    }
+
     public static NxAdapter start() {
         if (!started.compareAndSet(false, true)) {
             log.warn(
@@ -188,6 +206,7 @@ public final class NxAdapter {
         try {
             config = new ConfigResolver().resolve();
             configFile = ConfigResolver.configFilePath();
+            sessionResultCheckpointInterval = config.getSessionResultCheckpointInterval();
         } catch (Throwable t) {
             log.error("Adapter failed to start due to config error: {}", t.getMessage(), t);
             AppSessionsRuntime.disable("adapter config error");
@@ -240,7 +259,8 @@ public final class NxAdapter {
                         flow.run();
                     } else if (migrateBeforeConnect()) {
                         // Before the platform connect: a login must find the open sessions even while it is down.
-                        AppSessionsRuntime.boot(ioExecutor, config.getIoWorkers());
+                        AppSessionsRuntime.boot(
+                                ioExecutor, config.getIoWorkers(), config.getSessionResultCheckpointInterval());
                         flow.run();
                     }
                 },
@@ -846,6 +866,7 @@ public final class NxAdapter {
         RUNTIME_SYNC.resetForTesting();
         AppSettingsRuntime.resetForTesting();
         appRulesUnresolved = false;
+        sessionResultCheckpointInterval = null;
     }
 
     static void failEventsBootstrapForTesting(boolean fail) {

@@ -40,6 +40,7 @@ assuming):
 
 - **db sync**: `alliance`, `announcement`, `ban`, `character`, `clan`, `item` (also `InventoryDbDto`, entity name
   `inventory`, on the item topic), `rating`; `character` also carries `TeleportBookmarksDbDto` (entity name `teleportbookmarks`, spec 051)
+  and `AutoHuntDbDto` (entity name `autohunt`, spec 053; `AutoHuntSettings` and its enums in `character.model`)
 - **gd sync**: `armorsettemplate`, `augmentation.lifestone` (entity `lifestone`), `augmentation.targetgroup` (entity
   `augmentationtargetgroup`), `classtemplate`, `experiencelevel`, `fishing` (entities `fishingbait`, `fishingrod`,
   `fishingshot`), `gearscore`, `instancetemplate`, `itemoption`, `itemtemplate`, `location`, `npctemplate`,
@@ -52,7 +53,7 @@ assuming):
   `mail`, `npc`, `olympiad`, `premiumpurchase`, `privatestore`, `privatetrade`, `schedule`,
   `server.online` (family key `serveronline`), `sync`; `push` — facts published by platform services (not the host) to
   `<tenant>.push.events` for nx-social pushes
-- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.teleport` (`TeleportCharacterCommand`, `CancelTeleportCommand`), `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `clan.division`, `gd`, `item`,
+- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.teleport` (`TeleportCharacterCommand`, `CancelTeleportCommand`), `character.autohunt` (`StartAutoHuntCommand`, `StopAutoHuntCommand`, `UpdateAutoHuntSettingsCommand`), `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `clan.division`, `gd`, `item`,
   `mail`, `offline.fishing`, `privatestore`, `session` (shared app-session refusal vocabulary, `AppSessionCheckResult`, and the session commands
   `StartSession` / `StopSession` / `SyncAccountCharacters` with `SessionCredential`, spec 009 `session.md`),
   `sync`, `telegram`
@@ -120,7 +121,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   spec 005 R12; runtime-sync-core 0.7.0+, spec 006 R5 SC1): consumers order the sync streams against command replies
   stamped with the host time of a change (`BanResult.observedAt`) by it, on one host clock.
 - **Closed vocabularies are enums, constant name on the wire.** `ActivityType`, `CharacterLockType` (`domain.character`),
-  `SessionSource`, `LogoutReason`, `KillerType`, `NpcRespawnStatus`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`, `TeleportRefusalReason`,
+  `SessionSource`, `LogoutReason`, `KillerType`, `NpcRespawnStatus`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`, `TeleportRefusalReason`, `AutoHuntRefusalReason`, `AutoHuntTargetMode`, `AutoHuntRangePreset`, `AutoHuntAoeMode`,
   `SendChatMessageRefusalReason`, `ItemSource`, `ExperienceSource`, `ClanSubunitType`, `Chronicle` (identity only, no behaviour: the names
   are the platform's stored `game_servers.chronicle` values, chronicle-dependent player wording is platform data), `ItemSkillType` (item-template and item-option
   skills: the pairing of `chancePercent` / `minEnchantLevel` with the type is checked by the builders only, spec 030
@@ -221,6 +222,13 @@ They all live here so a host provider depends on the contracts artifact alone.
   host refuses a newer type with `DESTINATION_UNSUPPORTED` instead of failing to deserialize. The reply comes after the
   arrival; cast progress rides `CharacterRuntimeDto.cast` (spec 052); `CancelTeleportCommand` answers `cancelled = false`
   when nothing is pending (spec `009-commands/teleport-character.md`).
+- **Auto hunt settings are concepts, `null` = the server has no such setting** (spec 053): the three core concepts of
+  `AutoHuntSettings` are required, every other one nullable, never "off"; there is no capability flag. `AutoHuntDbDto` is
+  the complete state, replaced wholesale. The commands (`009-commands/auto-hunt.md`) reply with the state the game
+  confirmed (`AutoHuntResult`, `StopAutoHuntResult` with `stopped = false` when nothing ran); Update carries the full
+  settings. Refusals carry `reason` (`AutoHuntRefusal.REASON`, an `AutoHuntRefusalReason` name) and, for a settings
+  refusal, the concept under `AutoHuntRefusal.FIELD`; `REFUSED_BY_GAME` is the fallback, never a substitute for a
+  known reason.
 - **Class-change refusals** carry `reason` (`ClassChangeRefusal.REASON`, a `ClassChangeRefusalReason` name), a vocabulary
   of their own; `ChangeCharacterClassCommand.clazz` is a `CharacterClassRef`, never a numeric id or a slot. Gson
   bypasses the ref's constructor, so a token this api lacks arrives as a ref whose `clazz` or `tier` is `null`: the host

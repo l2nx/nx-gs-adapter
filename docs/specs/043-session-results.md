@@ -34,7 +34,7 @@ derived from that data on the platform.
 **Must:**
 
 - [done] R1. `CharacterPresenceEvent` MUST gain a nullable `result` (`SessionResult`), allowed only with
-  `online = false`, on `CLIENT` and `APP` sessions alike. [todo] It is the last block of the session (R13), not the
+  `online = false`, on `CLIENT` and `APP` sessions alike. It is the last block of the session (R13), not the
   whole session.
 - [done] R2. `CharacterPresenceEvent.charId` MUST become `characterId` in the same release, partition key included.
 - [done] R3. The block MUST carry the sections `items`, `uniques`, `experience`, `kills`, `deaths`, `untracked` and the
@@ -46,10 +46,10 @@ derived from that data on the platform.
   a session never depends on its result ([Byte budget](#byte-budget)).
 - [done] R7. `OfflineSessionHost` MUST gain `takeSessionResult`, called by the engine once after every `removeFromWorld`
   and once per session left open by a graceful stop ([SPI](#spi)). An end that races a graceful stop whose block the stop
-  already kept skips the call and uses the kept block. [todo] Its answer is what accrued since the last
+  already kept skips the call and uses the kept block. Its answer is what accrued since the last
   `cutSessionResult` (R18), the whole session when there was none.
 - [done] R8. An `APP` end MUST be identical on its first send and on every republish, `result` included, so the
-  result is stored in the JSON column `result` of `l2nx_offline_sessions`, written by the close. [todo] `resultSequence`
+  result is stored in the JSON column `result` of `l2nx_offline_sessions`, written by the close. `resultSequence`
   too: the close writes it into `result_sequence` (R17); `resultActivity` is the session's `activity`, so the row
   already holds it.
 - [done] R9. `result` MUST survive a graceful restart of an `APP` session. The graceful stop takes the running block of every
@@ -68,10 +68,10 @@ derived from that data on the platform.
 - [done] R12. `LogoutReason` MUST carry `SOLD_OUT`, the end of an offline store that sold or bought everything, native
   or app alike (the former `APP_SOLD_OUT` merged into it,
   [`044`](044-chronicle-agnostic-contract-delivery.md)).
-- [todo] R13. The api MUST ship `kafka.events.character.SessionResultCheckpointEvent`: one block of a running session,
+- [done] R13. The api MUST ship `kafka.events.character.SessionResultCheckpointEvent`: one block of a running session,
   what accrued since the previous block, on the `character` family keyed by `characterId`, so a session's start, its
   checkpoints and its end stay in one partition and in order ([Shapes](#shapes)). A block with no rows is never sent.
-- [todo] R14. A host MUST cut a running session's recorder every `l2nx.session.result.checkpoint-interval-seconds`
+- [done] R14. A host MUST cut a running session's recorder every `l2nx.session.result.checkpoint-interval-seconds`
   (default `300`, at least `60`, read by `nx-gs-adapter-core`) and send the block. The interval counts
   from the previous cut of either kind (R15), so no block spans more than one interval.
 - [todo] R15. A host MUST also cut on every change of the character's primary activity, so one block covers one
@@ -79,29 +79,31 @@ derived from that data on the platform.
   moment, by one precedence for every host: `OFFLINE_TRADE` > `OFFLINE_FISHING` > `OFFLINE_AUTO_HUNT` > `AUTO_HUNT` >
   `FISHING` > `TRADE` > `AUTO_MACRO`. A change inside the set that keeps the primary one is no cut. The checkpoint
   carries it as `activity`, the end as `resultActivity`; `null` means no activity.
-- [todo] R16. The blocks of a session MUST be numbered from 1 without reuse: a checkpoint carries `sequence`, the end
+- [done] R16. The blocks of a session MUST be numbered from 1 without reuse: a checkpoint carries `sequence`, the end
   `resultSequence`, the number of its own block: the numbers occupied so far + 1, where a block dropped or never sent still occupies its
   number. `resultSequence` is required exactly when the
   end carries `result`. A missing number makes the platform mark the session's result `partial`.
-- [todo] R17. On an `APP` session the `result` column MUST hold only what accrued since the last checkpoint, and the
+- [done] R17. On an `APP` session the `result` column MUST hold only what accrued since the last checkpoint, and the
   number of the next block MUST outlive a restart, graceful or not: the engine writes it into `result_sequence` before
-  it sends a checkpoint, and the close writes the end's own number there.
-- [todo] R18. `OfflineSessionHost` MUST gain `cutSessionResult`, called by the engine for a running `APP` session on the
+  it sends a checkpoint, the graceful stop writes it again with the block, and the close writes the end's own number
+  there. A restore that cannot read the number re-reads it before the next cut or close; while it stays unknown the
+  engine cuts nothing and the end goes out with `result = null`, since a guessed number could repeat one already sent.
+- [done] R18. `OfflineSessionHost` MUST gain `cutSessionResult`, called by the engine for a running `APP` session on the
   interval: what accrued since the previous cut or the session start, the recorder starting again from empty
   ([SPI](#spi)). A host that does not override it sends no checkpoints, and its end carries the whole session as
   block 1.
 - [todo] R19. On a `CLIENT` session the host owns the cut: its presence publisher side arms the interval, cuts on an
   change of the primary activity, publishes the checkpoint through `NxEvents` and puts `resultSequence` and `resultActivity` on the
   end. It reads the interval from `NxAdapter.sessionResultCheckpointInterval()`.
-- [todo] R20. A checkpoint is sent once. One the producer could not deliver (a full queue, a failed send, a crash
+- [done] R20. A checkpoint is sent once. One the producer could not deliver (a full queue, a failed send, a crash
   before the send) is a gap: no host keeps or retries it, and the platform marks the result `partial`.
-- [todo] R21. Every block, each checkpoint and the end's, MUST fit `SessionResult.MAX_JSON_BYTES` on its own (R6). A
+- [done] R21. Every block, each checkpoint and the end's, MUST fit `SessionResult.MAX_JSON_BYTES` on its own (R6). A
   checkpoint still over it is dropped whole, which is a gap (R20); an end still over it goes out without `result`,
   `resultSequence` and `resultActivity` ([Byte budget](#byte-budget)).
-- [todo] R22. `SessionResultExperience` MUST gain a nullable `process` (the raw token, blank becomes `null`): experience
+- [done] R22. `SessionResultExperience` MUST gain a nullable `process` (the raw token, blank becomes `null`): experience
   or SP that no `ExperienceSource` explains travels with `source = null` and a non-blank `process`, the mirror of
   `untracked` for items. `source` is `null` only then.
-- [todo] R23. The end MUST carry a block whenever the host recorded the session, its sections empty when nothing
+- [done] R23. The end MUST carry a block whenever the host recorded the session, its sections empty when nothing
   accrued since the last cut, so `result = null` keeps meaning "result unknown".
 
 **Non-goals:**
@@ -132,8 +134,11 @@ derived from that data on the platform.
 - **An activity that flips back and forth:** each change of the primary one is a cut; a block with no rows is not sent, so short flips
   cost only the blocks that hold something.
 - **The write of the next number fails:** logged and counted, the checkpoint still goes out and the engine counts on in
-  memory. Only a crash before a later write lands leaves the old number in the row, and the platform then reads the
-  reused number as a gap.
+  memory. A graceful stop writes the number again with the block, so a restart after it reuses nothing; only a crash
+  before a later write lands leaves the old number in the row, and the platform then reads the reused number as a gap.
+- **A restore cannot read `result_sequence`:** logged and counted; the engine reads it again before the next cut or the
+  close. While it stays unknown no cut runs and the end goes out with `result = null` (the platform marks the result
+  `partial`): a guessed number could repeat one already sent, and the platform would drop that block as a duplicate.
 - **A crash of an `APP` session's server:** the checkpoints sent stay; the block since the last of them is lost, the
   row's number is already past the last block sent, so the end after the restore carries the next number and
   `partial = true` (R9).
@@ -187,7 +192,7 @@ sequenceDiagram
 
 ### Structure
 
-- `nx-gs-adapter-api` `kafka.events.character.result`: `SessionResult` (+ `isEmpty()`), `SessionResultItem`,
+- `nx-gs-adapter-api` `kafka.events.character.result`: `SessionResult` (+ `recordsNothing()`), `SessionResultItem`,
   `SessionResultUnique`, `SessionResultExperience`, `SessionResultKill`, `SessionResultDeath`,
   `SessionResultUntracked`.
 - `nx-gs-adapter-api` `kafka.events.character`: `SessionResultCheckpointEvent`; `CharacterPresenceEvent` gains
@@ -241,8 +246,11 @@ public final class SessionResult {
     private final List<SessionResultDeath> deaths;
     private final List<SessionResultUntracked> untracked;
 
-    /** No row in any section and overflow = 0: a block that records nothing. */
-    public boolean isEmpty();
+    /**
+     * No row in any section and overflow = 0: a block that records nothing. Not named isEmpty: bean mappers such as
+     * Jackson would emit it as a wire field.
+     */
+    public boolean recordsNothing();
 }
 
 public final class SessionResultItem {
@@ -311,7 +319,7 @@ never appears here: only inventory and equipment count as the character's items,
 A folded row loses `sourceRefId` and `sourceCharacterId` and joins the row of the remaining key.
 
 Constructor checks of the checkpoint: `eventId`, `sessionId`, `source` and `result` are required, `sequence` is at
-least 1, `result` is not empty (`isEmpty()`) and not `partial`. `activity` is allowed with every `source`: it is the
+least 1, `result` records something (`recordsNothing()` is false) and not `partial`. `activity` is allowed with every `source`: it is the
 activity of the block, not of the session, so a client or headless block of an auto hunt carries `AUTO_HUNT`. The
 presence constructor adds: `resultSequence` is required when `result` is set and forbidden without it, at least 1;
 `resultActivity` is forbidden without `result`. Builder, `toBuilder` and the value methods carry the new fields.
@@ -504,9 +512,11 @@ one block).
 - **The adapter is the backstop.** On the end, a `result` still over the budget is replaced by `null` with one ERROR,
   `resultSequence` and `resultActivity` with it, so the end goes out. A checkpoint still over the budget has nothing
   to send without its block: it is dropped whole with one ERROR and counted, which the platform sees as a gap (R21).
-  On `APP` the check runs before the row closes or the checkpoint is sent, so the stored `result` and every send
-  agree, and a dropped checkpoint still uses its number. On `CLIENT` it runs on the events publisher thread as a send
-  guard of the event type, not in the wire normalizer: that one runs on the caller's game thread.
+  On `APP` the engine measures the block before the row closes or before it takes the checkpoint's number, so the
+  stored `result` and every send agree and a dropped checkpoint still uses its number; its checkpoints skip the send
+  guard, which would only measure them twice. A checkpoint a host sends itself (`CLIENT`) passes the send guard of
+  the event type, on the events publisher thread, not in the wire normalizer: that one runs on the caller's game
+  thread.
 - The size counts the JSON the producer sends, before compression, which is what the producer's limit checks.
 
 ### Checkpoints
@@ -606,8 +616,8 @@ The first send and every republish build `result` and `resultSequence` from the 
 Only the republish and a restore read the two columns, in one read. `JdbcOfflineSessionStore.COLUMNS` stays without
 them, so reads of open rows and the `038` R21 reads never load a `result`, and `OfflineSession` carries only
 `getCarriedResult()`, set on the views a restore hands over: the host has no use for a closed session's block or the
-engine's numbering. A restore reads the columns before the placement, keeps the next number in the session's slot and
-clears `result` once the character is placed, so a stop between two attempts loses nothing. A republish page reads each `result` when its end is sent, not with the page, so a page of 500 ends holds one
+engine's numbering. A restore reads the columns before the placement, keeps the next number in the session's slot
+(re-read before the next cut or close when that read failed) and clears `result` once the character is placed, so a stop between two attempts loses nothing. A republish page reads each `result` when its end is sent, not with the page, so a page of 500 ends holds one
 block at a time. Queues stay bounded by event count, not bytes: a typical block is a few KB.
 
 ### Data model
@@ -619,7 +629,7 @@ root includes, one statement for every engine family):
 | Column            | Type        | Purpose                                                                                                                                                                                                                                                                                                                   |
 | ----------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `result`          | `clob` NULL | The last block of a closed session as JSON, written by the close; `NULL` when there is none. On an open row: the block since the last checkpoint, from a graceful stop until a restore placed the character (R9). Never written while the session runs                                                                    |
-| `result_sequence` | `int` NULL  | On an open row: the number of the next block, written before each checkpoint is sent (R17); `NULL` reads as `1`. On a closed row: the number of the end's block, written with `result`; a row closed before this changeset has `NULL` beside its `result`, which the republish reads as `1`. CHECK `result_sequence >= 1` |
+| `result_sequence` | `int` NULL  | On an open row: the number of the next block, written before each checkpoint is sent and again by a graceful stop with the block (R17); `NULL` reads as `1`. On a closed row: the number of the end's block, written with `result`; a row closed before this changeset has `NULL` beside its `result`, which the republish reads as `1`. CHECK `result_sequence >= 1` |
 
 Nullable, no backfill: an older row has none, its end was published long ago or, when open across the upgrade, it sent
 no checkpoint yet, which is what `NULL` means. An older adapter names its columns and ignores these. The row leaves with
@@ -718,7 +728,9 @@ exists.
 - **The number is written ahead, every cut.** One integer by primary key per session per interval is what it costs to
   keep numbers unique across a crash; written only at the graceful stop, a restore after a crash would reuse numbers
   already sent, and the platform would read real blocks as duplicates. Written before the send, a crash between the
-  two leaves a gap, which is the truth.
+  two leaves a gap, which is the truth. The graceful stop writes the number again with the block
+  (`result_sequence = COALESCE(?, result_sequence)`: a session without a known number keeps the stored one), so a
+  failed write-ahead followed by a graceful restart cannot reuse numbers either.
 - **A separate SPI method for the cut** ([SPI](#spi)): the take gives the recorder up, the cut keeps it, and a host
   that knows only the take stays correct.
 - **The same column.** An open row holds the carried block, a closed row the final one; a restore clears it, so a crash
@@ -759,7 +771,7 @@ block, so the platform must store checkpoints before any host sends them; an old
 only by its last block.
 
 1. **Adapter:** `SessionResultCheckpointEvent`, `resultSequence` and `resultActivity` with their constructor checks,
-   `SessionResult.isEmpty()`, `ActivityType.primaryOf`, `SessionResultExperience.process` with the nullable `source`,
+   `SessionResult.recordsNothing()`, `ActivityType.primaryOf`, `SessionResultExperience.process` with the nullable `source`,
    `cutSessionResult`, the key and `NxAdapter.sessionResultCheckpointInterval()`, the
    engine's timer and write-ahead number, changeset `0023`. The presence constructor now requires `resultSequence` with
    `result`, so a host that builds an end with a `result` sets it from the release it takes on.

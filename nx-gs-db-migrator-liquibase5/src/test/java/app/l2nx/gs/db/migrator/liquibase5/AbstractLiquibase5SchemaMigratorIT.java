@@ -50,7 +50,7 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
     }
 
     private int changesetCount() {
-        return mysqlFamily() ? 18 : 17;
+        return mysqlFamily() ? 19 : 18;
     }
 
     protected TestConnectionSource source() {
@@ -103,6 +103,7 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
                             ? "0022-offline-sessions-user-indexes-mariadb-mysql"
                             : "0021-offline-sessions-user-indexes-postgresql",
                     "EXECUTED");
+            expected.put("0023-offline-sessions-result-sequence", "EXECUTED");
             assertEquals(expected, actual);
             assertTrue(columnExists(RECEIPTS, "steps_done_at"));
         }
@@ -174,6 +175,15 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
             insertSession(7, 7, "giran_harbor:1");
 
             assertThrows(SQLException.class, () -> insertSession(8, 8, "giran_harbor:1"));
+        }
+
+        @Test
+        void update_shouldRejectAResultSequenceBelowOne() throws Exception {
+            insertSession(7, null, null);
+
+            assertThrows(SQLException.class, () -> execute("UPDATE " + SESSIONS + " SET result_sequence = 0"));
+            execute("UPDATE " + SESSIONS + " SET result_sequence = 1");
+            assertEquals(1, count("SELECT COUNT(*) FROM " + SESSIONS + " WHERE result_sequence = 1"));
         }
 
         private void insertSession(int characterId, Integer activeCharacterId, String activeSpotKey)

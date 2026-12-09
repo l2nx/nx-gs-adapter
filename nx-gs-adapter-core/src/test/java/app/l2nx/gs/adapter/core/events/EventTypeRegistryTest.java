@@ -12,6 +12,7 @@ import app.l2nx.gs.adapter.api.kafka.events.castle.SiegeFinishedEvent;
 import app.l2nx.gs.adapter.api.kafka.events.character.AppSessionsSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.character.CharacterDeathEvent;
 import app.l2nx.gs.adapter.api.kafka.events.character.CharacterPresenceEvent;
+import app.l2nx.gs.adapter.api.kafka.events.character.SessionResultCheckpointEvent;
 import app.l2nx.gs.adapter.api.kafka.events.character.model.LogoutReason;
 import app.l2nx.gs.adapter.api.kafka.events.character.model.SessionSource;
 import app.l2nx.gs.adapter.api.kafka.events.character.result.SessionResult;
@@ -95,6 +96,7 @@ class EventTypeRegistryTest {
                 Arguments.of(PrivateStorePurchaseEvent.class, "privatestore", "PrivateStorePurchaseEvent"),
                 Arguments.of(PrivateStoreStateEvent.class, "privatestore", "PrivateStoreStateEvent"),
                 Arguments.of(CharacterPresenceEvent.class, "character", "CharacterPresenceEvent"),
+                Arguments.of(SessionResultCheckpointEvent.class, "character", "SessionResultCheckpointEvent"),
                 Arguments.of(CharacterDeathEvent.class, "character", "CharacterDeathEvent"),
                 Arguments.of(CharacterLogEvent.class, "characterlog", "CharacterLogEvent"),
                 Arguments.of(NpcDeathEvent.class, "npc", "NpcDeathEvent"),
@@ -156,6 +158,11 @@ class EventTypeRegistryTest {
                                 .online(true)
                                 .source(SessionSource.CLIENT)
                                 .build(),
+                        0xCAFEBABEL),
+                keyed(
+                        checkpoint(
+                                0xCAFEBABEL,
+                                SessionResult.builder().overflow(1L).build()),
                         0xCAFEBABEL),
                 keyed(
                         CharacterDeathEvent.builder()
@@ -327,7 +334,9 @@ class EventTypeRegistryTest {
                     .source(SessionSource.CLIENT)
                     .activity(ActivityType.OFFLINE_TRADE)
                     .logoutReason(LogoutReason.SOLD_OUT)
-                    .result(SessionResult.builder().overflow(3L).build());
+                    .result(SessionResult.builder().overflow(3L).build())
+                    .resultSequence(4)
+                    .resultActivity(ActivityType.OFFLINE_TRADE);
         }
 
         @Test
@@ -341,6 +350,8 @@ class EventTypeRegistryTest {
             assertNull(actual.getIp());
             assertNull(actual.getHwid());
             assertEquals(event.getResult(), actual.getResult());
+            assertEquals(Integer.valueOf(4), actual.getResultSequence());
+            assertEquals(ActivityType.OFFLINE_TRADE, actual.getResultActivity());
             assertEquals(ActivityType.OFFLINE_TRADE, actual.getActivity());
         }
 
@@ -360,9 +371,53 @@ class EventTypeRegistryTest {
                     (CharacterPresenceEvent) binding.sendGuard().apply(event);
 
             assertNull(actual.getResult());
+            assertNull(actual.getResultSequence());
+            assertNull(actual.getResultActivity());
             assertEquals(LogoutReason.SOLD_OUT, actual.getLogoutReason());
             assertEquals(event.getEventId(), actual.getEventId());
         }
+    }
+
+    @Nested
+    class Checkpoint {
+
+        private final EventTypeBinding binding = new EventTypeRegistry().lookup(SessionResultCheckpointEvent.class);
+
+        @Test
+        void sendGuard_shouldKeepTheCheckpoint_whenItsBlockFits() {
+            SessionResultCheckpointEvent event =
+                    checkpoint(7L, SessionResult.builder().overflow(3L).build());
+
+            assertSame(event, binding.sendGuard().apply(event));
+        }
+
+        @Test
+        void sendGuard_shouldDropTheWholeCheckpoint_whenItsBlockIsOverTheBudget() {
+            SessionResultCheckpointEvent event = checkpoint(7L, SessionResultJsonTest.overBudget());
+
+            assertNull(binding.sendGuard().apply(event));
+        }
+
+        @Test
+        void sendGuard_shouldNotMeasureAppBlocks_whichTheEngineMeasuredBeforeTakingTheirNumber() {
+            SessionResultCheckpointEvent event = checkpoint(7L, SessionResultJsonTest.overBudget()).toBuilder()
+                    .source(SessionSource.APP)
+                    .build();
+
+            assertSame(event, binding.sendGuard().apply(event));
+        }
+    }
+
+    private static SessionResultCheckpointEvent checkpoint(long characterId, SessionResult block) {
+        return SessionResultCheckpointEvent.builder()
+                .eventId(UUIDv7.generate())
+                .sessionId(UUIDv7.generate())
+                .characterId(characterId)
+                .sequence(1)
+                .source(SessionSource.CLIENT)
+                .activity(ActivityType.AUTO_HUNT)
+                .result(block)
+                .build();
     }
 
     @Test

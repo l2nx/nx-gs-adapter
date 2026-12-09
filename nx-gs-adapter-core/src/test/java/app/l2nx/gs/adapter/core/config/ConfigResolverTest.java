@@ -7,10 +7,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -423,6 +425,49 @@ class ConfigResolverTest {
                 ex.getMessage().contains("l2nx.config-file"),
                 "expected config-file key in error, got: " + ex.getMessage());
         assertTrue(ex.getMessage().contains("invalid path"), "expected invalid-path wording, got: " + ex.getMessage());
+    }
+
+    @Nested
+    class SessionResultCheckpointInterval {
+
+        private static final String KEY = "l2nx.session.result.checkpoint-interval-seconds";
+
+        @Test
+        void resolveSessionResultCheckpointInterval_shouldDefaultToFiveMinutes_whenTheKeyIsAbsent() {
+            Duration actual = withFileValue(KEY, null).resolveSessionResultCheckpointInterval();
+
+            assertEquals(Duration.ofSeconds(300), actual);
+        }
+
+        @ParameterizedTest(name = "{0} s")
+        @ValueSource(strings = {"60", "900"})
+        void resolveSessionResultCheckpointInterval_shouldTakeTheSeconds_whenTheyAreAtLeastSixty(String seconds) {
+            Duration actual = withFileValue(KEY, seconds).resolveSessionResultCheckpointInterval();
+
+            assertEquals(Duration.ofSeconds(Long.parseLong(seconds)), actual);
+        }
+
+        @ParameterizedTest(name = "''{0}''")
+        @ValueSource(strings = {"59", "0", "-300", "5m", "PT5M"})
+        void resolveSessionResultCheckpointInterval_shouldFail_whenTheValueIsBelowSixtyOrNotANumber(String value) {
+            ConfigResolver resolver = withFileValue(KEY, value);
+
+            IllegalStateException actual =
+                    assertThrows(IllegalStateException.class, resolver::resolveSessionResultCheckpointInterval);
+            assertTrue(actual.getMessage().contains(KEY), actual.getMessage());
+        }
+
+        @Test
+        void resolve_shouldCarryTheInterval() {
+            Map<String, String> sys = new HashMap<>();
+            sys.put("l2nx.gs-key", VALID_KEY);
+            sys.put("l2nx.platform-url", VALID_PLATFORM_URL);
+            sys.put(KEY, "120");
+
+            AdapterConfig actual = new ConfigResolver(sys::get, new Properties()).resolve();
+
+            assertEquals(Duration.ofSeconds(120), actual.getSessionResultCheckpointInterval());
+        }
     }
 
     private static ConfigResolver withSysprop(String key, String value) {

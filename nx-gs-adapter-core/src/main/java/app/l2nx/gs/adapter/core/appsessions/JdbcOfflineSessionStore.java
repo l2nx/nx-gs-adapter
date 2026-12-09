@@ -226,47 +226,72 @@ final class JdbcOfflineSessionStore implements OfflineSessionStore {
     }
 
     @Override
-    public void close(UUID id, long activeMs, Instant endedAt, LogoutReason reason, @Nullable String resultJson) {
+    public void close(
+            UUID id,
+            long activeMs,
+            Instant endedAt,
+            LogoutReason reason,
+            @Nullable String resultJson,
+            @Nullable Integer resultSequence) {
         run("close session", c -> {
             try (PreparedStatement ps = c.prepareStatement("UPDATE " + TABLE
-                    + " SET active_ms = ?, ended_at = ?, end_reason = ?, result = ?, active_character_id = NULL,"
-                    + " active_spot_key = NULL WHERE id = ? AND ended_at IS NULL")) {
+                    + " SET active_ms = ?, ended_at = ?, end_reason = ?, result = ?, result_sequence = ?,"
+                    + " active_character_id = NULL, active_spot_key = NULL WHERE id = ? AND ended_at IS NULL")) {
                 ps.setLong(1, activeMs);
                 JdbcValues.setInstant(ps, 2, endedAt);
                 ps.setString(3, reason.name());
                 JdbcValues.setNullableString(ps, 4, resultJson);
-                setUuid(ps, 5, id);
+                JdbcValues.setNullableInt(ps, 5, resultSequence);
+                setUuid(ps, 6, id);
                 ps.executeUpdate();
             }
         });
     }
 
     @Override
-    public @Nullable String readResult(UUID id) {
+    public StoredResult readResult(UUID id) {
         return call("read session result", c -> {
-            try (PreparedStatement ps = c.prepareStatement("SELECT result FROM " + TABLE + " WHERE id = ?")) {
+            try (PreparedStatement ps =
+                    c.prepareStatement("SELECT result, result_sequence FROM " + TABLE + " WHERE id = ?")) {
                 setUuid(ps, 1, id);
                 try (ResultSet rs = ps.executeQuery()) {
-                    return rs.next() ? rs.getString("result") : null;
+                    if (!rs.next()) {
+                        return new StoredResult(null, null);
+                    }
+                    return new StoredResult(rs.getString("result"), JdbcValues.getNullableInt(rs, "result_sequence"));
                 }
             }
         });
     }
 
     @Override
-    public void writeOpenResults(Map<UUID, @Nullable String> resultJsonById) {
-        if (resultJsonById.isEmpty()) {
+    public void writeOpenResults(Map<UUID, StoredResult> resultsById) {
+        if (resultsById.isEmpty()) {
             return;
         }
         run("write open session results", c -> {
-            try (PreparedStatement ps =
-                    c.prepareStatement("UPDATE " + TABLE + " SET result = ? WHERE id = ? AND ended_at IS NULL")) {
-                for (Map.Entry<UUID, String> e : resultJsonById.entrySet()) {
-                    JdbcValues.setNullableString(ps, 1, e.getValue());
-                    setUuid(ps, 2, e.getKey());
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE " + TABLE
+                            + " SET result = ?, result_sequence = COALESCE(?, result_sequence) WHERE id = ? AND ended_at IS NULL")) {
+                for (Map.Entry<UUID, StoredResult> e : resultsById.entrySet()) {
+                    JdbcValues.setNullableString(ps, 1, e.getValue().json);
+                    JdbcValues.setNullableInt(ps, 2, e.getValue().sequence);
+                    setUuid(ps, 3, e.getKey());
                     ps.addBatch();
                 }
                 ps.executeBatch();
+            }
+        });
+    }
+
+    @Override
+    public void writeNextSequence(UUID id, int next) {
+        run("write next result sequence", c -> {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE " + TABLE + " SET result_sequence = ? WHERE id = ? AND ended_at IS NULL")) {
+                ps.setInt(1, next);
+                setUuid(ps, 2, id);
+                ps.executeUpdate();
             }
         });
     }

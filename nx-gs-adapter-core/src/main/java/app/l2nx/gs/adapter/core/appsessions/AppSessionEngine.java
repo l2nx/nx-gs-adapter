@@ -2,7 +2,9 @@ package app.l2nx.gs.adapter.core.appsessions;
 
 import app.l2nx.gs.adapter.api.domain.character.ActivityType;
 import app.l2nx.gs.adapter.api.kafka.events.character.CharacterPresenceEvent;
+import app.l2nx.gs.adapter.api.kafka.events.character.SessionResultCheckpointEvent;
 import app.l2nx.gs.adapter.api.kafka.events.character.model.LogoutReason;
+import app.l2nx.gs.adapter.api.kafka.events.character.model.SessionSource;
 import app.l2nx.gs.adapter.api.kafka.events.character.result.SessionResult;
 import app.l2nx.gs.adapter.api.spi.capability.NxAppRules;
 import app.l2nx.gs.adapter.api.spi.capability.NxEvents;
@@ -15,6 +17,7 @@ import app.l2nx.gs.adapter.api.spi.model.session.OfflineSession;
 import app.l2nx.gs.adapter.api.spi.model.session.OfflineSessionPlacement;
 import app.l2nx.gs.adapter.api.spi.provider.OfflineSessionHost;
 import app.l2nx.gs.adapter.core.appsessions.OfflineSessionStore.EndCursor;
+import app.l2nx.gs.adapter.core.appsessions.OfflineSessionStore.StoredResult;
 import app.l2nx.gs.adapter.core.appsessions.OfflineSessionStore.UnpublishedEnds;
 import app.l2nx.gs.adapter.core.events.SessionResultJson;
 import app.l2nx.gs.adapter.core.events.UndeliverableEventException;
@@ -24,6 +27,7 @@ import app.l2nx.gs.commons.concurrent.SafeRunnable;
 import app.l2nx.gs.commons.identifiers.ClientIdentifiers;
 import app.l2nx.gs.log.NxLog;
 import app.l2nx.gs.log.NxLogFactory;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -105,6 +109,7 @@ final class AppSessionEngine {
     private final AppSessionClock clock;
     private final PresencePublisher presence = new PresencePublisher();
     private final AppSessionsSnapshotPublisher snapshots;
+    private final long checkpointIntervalMs;
     private final long loginCloseTimeoutMs;
 
     private final ConcurrentMap<UUID, Slot> byId = new ConcurrentHashMap<UUID, Slot>();
@@ -129,6 +134,7 @@ final class AppSessionEngine {
 
     private final Set<UUID> unreadableResults = ConcurrentHashMap.newKeySet();
     private final AtomicLong resultColumnFailures = new AtomicLong();
+    private final AtomicLong droppedCheckpoints = new AtomicLong();
 
     private final ConcurrentLinkedQueue<Slot> restoreQueue = new ConcurrentLinkedQueue<Slot>();
     private final AtomicBoolean scheduled = new AtomicBoolean();
@@ -148,6 +154,7 @@ final class AppSessionEngine {
             int ioLimit,
             ScheduledExecutorService scheduler,
             AppSessionClock clock,
+            Duration checkpointInterval,
             long loginCloseTimeoutMs) {
         this.store = store;
         this.host = host;
@@ -156,6 +163,7 @@ final class AppSessionEngine {
         this.work = new BoundedExecutor(io, ioLimit);
         this.scheduler = scheduler;
         this.clock = clock;
+        this.checkpointIntervalMs = checkpointInterval.toMillis();
         this.loginCloseTimeoutMs = loginCloseTimeoutMs;
         this.snapshots = new AppSessionsSnapshotPublisher(this::openSessionIds, clock);
     }
@@ -250,11 +258,11 @@ final class AppSessionEngine {
         scheduler.shutdownNow();
         Map<UUID, Long> snapshot = activeSnapshot();
         CompletableFuture<Void> flushed = flushAtShutdown(snapshot);
-        Map<UUID, String> blocks = new ConcurrentHashMap<UUID, String>();
+        Map<UUID, StoredResult> blocks = new ConcurrentHashMap<UUID, StoredResult>();
         AtomicBoolean collecting = new AtomicBoolean(true);
         List<CompletableFuture<Void>> taken = new ArrayList<CompletableFuture<Void>>();
         for (Slot slot : byId.values()) {
-            slot.cancelEndTimer();
+            slot.cancelTimers();
             CompletableFuture<Void> done = new CompletableFuture<Void>();
             taken.add(done);
             slot.ops.execute(() -> {
@@ -302,7 +310,7 @@ final class AppSessionEngine {
      * Queued on every open session: a restore in flight may leave one running. No block in the column (a host failure
      * included) reads as a crash at the next restore; a host with nothing to give stores an empty block.
      */
-    private void collectRunningResult(Slot slot, Map<UUID, String> blocks) {
+    private void collectRunningResult(Slot slot, Map<UUID, StoredResult> blocks) {
         if (slot.phase != Phase.RUNNING) {
             return;
         }
@@ -316,7 +324,7 @@ final class AppSessionEngine {
         String json = blockJson(slot, block, row.getId());
         slot.keptResultJson = answer != null ? json : null;
         if (json != null) {
-            blocks.put(slot.id, json);
+            blocks.put(slot.id, new StoredResult(json, slot.nextSequence));
         }
     }
 
@@ -324,11 +332,11 @@ final class AppSessionEngine {
      * One batch, on a thread of its own: the pool may be held by slots stuck in the host, and those must not cost the
      * other sessions their blocks.
      */
-    private void writeRunningResults(Map<UUID, String> blocks, long budgetMs) {
+    private void writeRunningResults(Map<UUID, StoredResult> blocks, long budgetMs) {
         if (blocks.isEmpty()) {
             return;
         }
-        Map<UUID, String> batch = new LinkedHashMap<UUID, String>(blocks);
+        Map<UUID, StoredResult> batch = new LinkedHashMap<UUID, StoredResult>(blocks);
         CompletableFuture<Void> written = new CompletableFuture<Void>();
         DaemonThreadFactory.named("nx-app-sessions-stop", log)
                 .newThread(() -> {
@@ -759,6 +767,7 @@ final class AppSessionEngine {
         }
         slot.placed = true;
         slot.carriedRead = true;
+        slot.nextSequence = 1;
         // re-read: an inline updateTypeState from inside placeInWorld changed it
         row = slot.row;
         Instant startedAt = nowSeconds();
@@ -961,7 +970,9 @@ final class AppSessionEngine {
         slot.carriedRead = true;
         String json;
         try {
-            json = store.readResult(slot.id);
+            StoredResult stored = store.readResult(slot.id);
+            json = stored.json;
+            slot.nextSequence = orFirst(stored.sequence);
         } catch (RuntimeException e) {
             log.error(
                     "App sessions: reading the carried result of {} failed, read as lost ({} column failure(s)): {}",
@@ -997,7 +1008,7 @@ final class AppSessionEngine {
             return;
         }
         try {
-            store.writeOpenResults(Collections.<UUID, String>singletonMap(slot.id, null));
+            store.writeOpenResults(Collections.singletonMap(slot.id, new StoredResult(null, null)));
             slot.carriedInColumn = false;
         } catch (RuntimeException e) {
             log.error(
@@ -1021,7 +1032,7 @@ final class AppSessionEngine {
         if (phase == Phase.CLOSED || phase == Phase.STARTING) {
             return Optional.empty();
         }
-        slot.cancelEndTimer();
+        slot.cancelTimers();
         long activeMs = slot.stopCounting(clock.monotonicMs());
         OfflineSession row = slot.row.toBuilder().activeMs(activeMs).build();
         if (phase == Phase.RUNNING) {
@@ -1037,13 +1048,20 @@ final class AppSessionEngine {
         }
         removeQuietly(row, activeMs < returnThresholdMs(row));
         String resultJson = slot.resultKept ? slot.keptResultJson : endResultJson(slot, row);
+        Integer resultSequence = resultJson == null ? null : nextSequence(slot);
+        if (resultJson != null && resultSequence == null) {
+            log.error(
+                    "App sessions: the end of {} goes out without its result, the number of its block is unknown",
+                    row.getId());
+            resultJson = null;
+        }
         Instant endedAt = nowSeconds();
         OfflineSession closed =
                 row.toBuilder().endedAt(endedAt).endReason(reason).build();
         // before the row commits as closed, so a flush tick reading it finds the end claimed and does not send it too
         boolean claimed = endsInFlight.add(closed.getId());
         try {
-            store.close(row.getId(), activeMs, endedAt, reason, resultJson);
+            store.close(row.getId(), activeMs, endedAt, reason, resultJson, resultSequence);
         } catch (RuntimeException e) {
             log.error(
                     "App sessions: closing session {} with {} failed in the database, retried until the table takes"
@@ -1053,12 +1071,12 @@ final class AppSessionEngine {
                     e.getMessage(),
                     e);
             // before forget() frees the character, so a start in between sees it busy
-            pendingWrites.put(row.getCharacterId(), PendingWrite.close(closed, resultJson));
+            pendingWrites.put(row.getCharacterId(), PendingWrite.close(closed, resultJson, resultSequence));
         }
         slot.row = closed;
         forget(slot);
         if (claimed) {
-            sendEnd(closed, resultJson);
+            sendEnd(closed, resultJson, resultSequence);
         } else {
             log.warn("App sessions: the end of session {} is already being sent, not sent again", closed.getId());
         }
@@ -1067,15 +1085,15 @@ final class AppSessionEngine {
     }
 
     /**
-     * The text the row and every send of the end share. The host is asked after every {@code removeFromWorld} because
-     * it parks the recorder there; without a placement in this JVM its answer is dropped and the carried block stands.
+     * The text the row and every send of the end share. Asked after every {@code removeFromWorld}, where the host parks
+     * the recorder; without a placement in this JVM the answer is dropped and the carried block stands.
      */
     private @Nullable String endResultJson(Slot slot, OfflineSession row) {
         SessionResult answer = askHost(row);
         if (!slot.placed) {
             return carriedJson(slot);
         }
-        if (answer == HOST_FAILED || answer == null || !hasRows(answer)) {
+        if (answer == HOST_FAILED || answer == null || answer.recordsNothing()) {
             String carried = carriedJson(slot);
             if (carried != null) {
                 return carried;
@@ -1107,17 +1125,31 @@ final class AppSessionEngine {
             readCarriedResult(slot);
         }
         SessionResult carried = slot.carried;
-        return carried != null && !hasRows(carried) ? null : slot.carriedJson;
+        return carried != null && carried.recordsNothing() ? null : slot.carriedJson;
     }
 
-    private static boolean hasRows(SessionResult block) {
-        return block.getOverflow() > 0L
-                || !block.getItems().isEmpty()
-                || !block.getUniques().isEmpty()
-                || !block.getExperience().isEmpty()
-                || !block.getKills().isEmpty()
-                || !block.getDeaths().isEmpty()
-                || !block.getUntracked().isEmpty();
+    /**
+     * The number of the session's next block, {@code null} while the row cannot tell it: a guessed number could repeat
+     * one already sent, which the platform would drop as a duplicate.
+     */
+    private @Nullable Integer nextSequence(Slot slot) {
+        if (slot.nextSequence == null) {
+            try {
+                slot.nextSequence = orFirst(store.readResult(slot.id).sequence);
+            } catch (RuntimeException e) {
+                log.error(
+                        "App sessions: reading the next result number of {} failed ({} column failure(s)): {}",
+                        slot.id,
+                        resultColumnFailures.incrementAndGet(),
+                        e.getMessage(),
+                        e);
+            }
+        }
+        return slot.nextSequence;
+    }
+
+    private static int orFirst(@Nullable Integer stored) {
+        return stored != null ? stored : 1;
     }
 
     private void run(Slot slot) {
@@ -1128,6 +1160,86 @@ final class AppSessionEngine {
         slot.phase = Phase.RUNNING;
         slot.startCounting(now);
         armEndTimer(slot, now);
+        armCheckpointTimer(slot);
+    }
+
+    private void armCheckpointTimer(Slot slot) {
+        if (slot.phase != Phase.RUNNING || slot.resultKept || stopped.get()) {
+            return;
+        }
+        slot.setCheckpointTimer(schedule(() -> slot.ops.execute(() -> checkpoint(slot)), checkpointIntervalMs));
+    }
+
+    /** On the session's executor, so a cut never overlaps the close, the stop's take or another cut. */
+    private void checkpoint(Slot slot) {
+        if (slot.phase != Phase.RUNNING || slot.resultKept) {
+            return;
+        }
+        try {
+            cut(slot);
+        } finally {
+            armCheckpointTimer(slot);
+        }
+    }
+
+    /**
+     * The number is written ahead of the send: a crash after the send never reuses it, a crash in between leaves a
+     * gap. A throw occupies the number too, since the host may have given its tables up.
+     */
+    private void cut(Slot slot) {
+        Integer sequence = nextSequence(slot);
+        if (sequence == null) {
+            return;
+        }
+        OfflineSession row = slot.view(clock.monotonicMs());
+        SessionResult block;
+        try {
+            block = host.cutSessionResult(row);
+        } catch (Throwable t) {
+            log.error(
+                    "App sessions: cutSessionResult of {} threw {}, block {} is lost",
+                    row.getId(),
+                    t.getClass().getName(),
+                    sequence,
+                    t);
+            occupy(slot, sequence);
+            return;
+        }
+        if (block == null || block.recordsNothing()) {
+            return;
+        }
+        // a seeded carried block may say partial; only the end reports it
+        SessionResult sent =
+                block.isPartial() ? block.toBuilder().partial(false).build() : block;
+        String json = SessionResultJson.toJson(sent, row.getId());
+        occupy(slot, sequence);
+        if (json == null) {
+            droppedCheckpoints.incrementAndGet();
+            return;
+        }
+        presence.checkpoint(new SessionResultCheckpointEvent(
+                UUIDv7.generate(),
+                row.getId(),
+                row.getCharacterId(),
+                sequence,
+                SessionSource.APP,
+                row.getActivity(),
+                sent));
+    }
+
+    /** A failed write leaves the old number in the row only until a later write or the graceful stop's lands. */
+    private void occupy(Slot slot, int sequence) {
+        slot.nextSequence = sequence + 1;
+        try {
+            store.writeNextSequence(slot.id, sequence + 1);
+        } catch (RuntimeException e) {
+            log.error(
+                    "App sessions: storing the next result number of {} failed ({} column failure(s)): {}",
+                    slot.id,
+                    resultColumnFailures.incrementAndGet(),
+                    e.getMessage(),
+                    e);
+        }
     }
 
     private void armEndTimer(Slot slot, long now) {
@@ -1219,9 +1331,9 @@ final class AppSessionEngine {
      * table's answer would differ from its first send, so a failed read waits for the next tick.
      */
     private boolean resendEnd(OfflineSession closed) {
-        String resultJson;
+        StoredResult stored;
         try {
-            resultJson = store.readResult(closed.getId());
+            stored = store.readResult(closed.getId());
         } catch (RuntimeException e) {
             endsInFlight.remove(closed.getId());
             resultColumnFailures.incrementAndGet();
@@ -1231,7 +1343,7 @@ final class AppSessionEngine {
                     e.getMessage());
             return false;
         }
-        return sendEnd(closed, resultJson);
+        return sendEnd(closed, stored.json, stored.sequence);
     }
 
     private @Nullable SessionResult storedResult(UUID sessionId, @Nullable String resultJson) {
@@ -1255,11 +1367,13 @@ final class AppSessionEngine {
     /**
      * Sends an end its caller claimed; {@code false} releases the claim.
      */
-    private boolean sendEnd(OfflineSession closed, @Nullable String resultJson) {
+    private boolean sendEnd(OfflineSession closed, @Nullable String resultJson, @Nullable Integer resultSequence) {
         UUID id = closed.getId();
         CharacterPresenceEvent end;
         try {
-            end = PresencePublisher.endEvent(closed, storedResult(id, resultJson));
+            SessionResult result = storedResult(id, resultJson);
+            // a NULL result_sequence means the row's result is the whole session: block 1
+            end = PresencePublisher.endEvent(closed, result, result == null ? null : orFirst(resultSequence));
         } catch (RuntimeException e) {
             endsInFlight.remove(id);
             if (unbuildableEnds.add(id)) {
@@ -1376,7 +1490,8 @@ final class AppSessionEngine {
                                 session.getActiveMs(),
                                 session.getEndedAt(),
                                 session.getEndReason(),
-                                pending.resultJson);
+                                pending.resultJson,
+                                pending.resultSequence);
                     }
                     pendingWrites.remove(entry.getKey(), pending);
                     log.info("App sessions: {} of session {} reached the table on retry", what, session.getId());
@@ -1401,6 +1516,10 @@ final class AppSessionEngine {
 
     long resultColumnFailures() {
         return resultColumnFailures.get();
+    }
+
+    long droppedCheckpoints() {
+        return droppedCheckpoints.get();
     }
 
     int pendingWriteCount() {
@@ -1480,19 +1599,23 @@ final class AppSessionEngine {
         final OfflineSession session;
         final boolean delete;
         final @Nullable String resultJson;
+        final @Nullable Integer resultSequence;
 
-        private PendingWrite(OfflineSession session, boolean delete, @Nullable String resultJson) {
+        private PendingWrite(
+                OfflineSession session, boolean delete, @Nullable String resultJson, @Nullable Integer resultSequence) {
             this.session = session;
             this.delete = delete;
             this.resultJson = resultJson;
+            this.resultSequence = resultSequence;
         }
 
-        static PendingWrite close(OfflineSession closed, @Nullable String resultJson) {
-            return new PendingWrite(closed, false, resultJson);
+        static PendingWrite close(
+                OfflineSession closed, @Nullable String resultJson, @Nullable Integer resultSequence) {
+            return new PendingWrite(closed, false, resultJson, resultSequence);
         }
 
         static PendingWrite delete(OfflineSession row) {
-            return new PendingWrite(row, true, null);
+            return new PendingWrite(row, true, null, null);
         }
     }
 
@@ -1524,9 +1647,13 @@ final class AppSessionEngine {
         @Nullable
         String keptResultJson;
 
+        @Nullable
+        Integer nextSequence;
+
         private long activeBaseMs;
         private long countingSinceMs = -1L;
         private @Nullable ScheduledFuture<?> endTimer;
+        private @Nullable ScheduledFuture<?> checkpointTimer;
 
         Slot(OfflineSession row, Phase phase, SerialExecutor ops) {
             this.id = row.getId();
@@ -1556,10 +1683,18 @@ final class AppSessionEngine {
             endTimer = timer;
         }
 
-        synchronized void cancelEndTimer() {
+        synchronized void setCheckpointTimer(@Nullable ScheduledFuture<?> timer) {
+            checkpointTimer = timer;
+        }
+
+        synchronized void cancelTimers() {
             if (endTimer != null) {
                 endTimer.cancel(false);
                 endTimer = null;
+            }
+            if (checkpointTimer != null) {
+                checkpointTimer.cancel(false);
+                checkpointTimer = null;
             }
         }
 

@@ -25,6 +25,8 @@ final class FakeOfflineSessionHost implements OfflineSessionHost {
     volatile CountDownLatch removeGate;
     /** What {@code takeSessionResult} answers; a throwing function simulates a failing recorder. */
     Function<OfflineSession, SessionResult> sessionResult = s -> null;
+    /** What {@code cutSessionResult} answers; a throwing function simulates a failing recorder. */
+    Function<OfflineSession, SessionResult> cut = s -> null;
 
     final List<OfflineSession> placedSessions = new ArrayList<OfflineSession>();
     /** When set, {@code placeInWorld} reports through {@link #placeEntered} and blocks until this opens. */
@@ -84,6 +86,12 @@ final class FakeOfflineSessionHost implements OfflineSessionHost {
     public synchronized SessionResult takeSessionResult(OfflineSession session) {
         calls.add("takeResult:" + session.getId());
         return sessionResult.apply(session);
+    }
+
+    @Override
+    public synchronized SessionResult cutSessionResult(OfflineSession session) {
+        calls.add("cut:" + session.getId());
+        return cut.apply(session);
     }
 
     private synchronized void record(OfflineSession session, boolean returnToOrigin) {

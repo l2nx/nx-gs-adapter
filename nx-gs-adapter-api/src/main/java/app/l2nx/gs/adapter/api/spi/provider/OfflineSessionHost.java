@@ -8,14 +8,11 @@ import java.util.ServiceLoader;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The game side of app sessions, discovered via {@link ServiceLoader}. Exactly one implementation may be registered:
- * none leaves the engine disabled, two put it into {@code FAILED}.
+ * The game side of app sessions, discovered via {@link ServiceLoader}: none registered leaves the engine disabled, two
+ * put it into {@code FAILED}.
  *
- * <p>The engine calls every method from an adapter IO thread and waits; the host hops to its game thread itself (inline
- * when already on it). Calls for one session never overlap, for different sessions they may.</p>
- *
- * <p>{@link NxAppSessions#check} never calls this interface, so its {@code ALLOWED} does not rule out a
- * {@link #placeInWorld} refusal of the start that follows. A throw is logged; the effect is stated per method.</p>
+ * <p>The engine calls every method from an adapter IO thread and waits, so the host hops to its game thread itself.
+ * Calls for one session never overlap, for different sessions they may.</p>
  */
 public interface OfflineSessionHost {
 
@@ -61,15 +58,27 @@ public interface OfflineSessionHost {
     void removeFromWorld(OfflineSession session, boolean returnToOrigin);
 
     /**
-     * {@code null} when there is no result. Called once after every {@link #removeFromWorld} and on a graceful stop for
-     * a session left open; the host can free its recorder. The character is out of the world by then, so this neither
-     * hops to the game thread nor waits.
+     * What accrued since the last {@link #cutSessionResult} (the whole session when none), or {@code null} for no
+     * result. Called once after every {@link #removeFromWorld} and on a graceful stop for a session left open; the host
+     * gives the recorder up here. The character is out of the world, so this neither hops to the game thread nor waits.
      *
-     * <p>The answer is dropped for a rolled-back start and for a character {@link #placeInWorld} did not place in this
-     * JVM (the end then carries the last graceful stop's block). A throw, or a block over
-     * {@link SessionResult#MAX_JSON_BYTES}, ends the session with {@code result = null}.</p>
+     * <p>Dropped for a rolled-back start and for a character {@link #placeInWorld} did not place in this JVM. A throw,
+     * or a block over {@link SessionResult#MAX_JSON_BYTES}, ends the session with {@code result = null}.</p>
      */
     default @Nullable SessionResult takeSessionResult(OfflineSession session) {
+        return null;
+    }
+
+    /**
+     * What accrued since the previous cut or the session start, the carried block included, or {@code null} when
+     * nothing did; recording goes on from empty. Called on the checkpoint interval while the character runs: the host
+     * swaps the session's recorder for an empty one atomically, neither hopping to the game thread nor waiting, so a
+     * change lands in exactly one block.
+     *
+     * <p>Not overridden: no checkpoints, and the end carries the whole session as block 1. A throw is logged and sends
+     * no checkpoint, but its number stays used, so the loss shows as a gap.</p>
+     */
+    default @Nullable SessionResult cutSessionResult(OfflineSession session) {
         return null;
     }
 }

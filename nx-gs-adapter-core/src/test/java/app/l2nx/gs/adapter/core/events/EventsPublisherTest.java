@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.kafka.NxHeaders;
 import app.l2nx.gs.adapter.api.kafka.events.character.CharacterPresenceEvent;
+import app.l2nx.gs.adapter.api.kafka.events.character.SessionResultCheckpointEvent;
 import app.l2nx.gs.adapter.api.kafka.events.character.model.LogoutReason;
 import app.l2nx.gs.adapter.api.kafka.events.character.model.SessionSource;
 import app.l2nx.gs.adapter.api.kafka.events.premiumpurchase.PremiumPurchaseEvent;
@@ -247,6 +248,7 @@ class EventsPublisherTest {
                 .source(SessionSource.CLIENT)
                 .logoutReason(LogoutReason.LOGOUT)
                 .result(SessionResultJsonTest.overBudget())
+                .resultSequence(2)
                 .build();
 
         publisher.enqueue(new EventEnvelope(end, registry.lookup(CharacterPresenceEvent.class)));
@@ -255,7 +257,37 @@ class EventsPublisherTest {
         assertEquals(1, sent.size());
         CharacterPresenceEvent actual = (CharacterPresenceEvent) sent.get(0).value();
         assertNull(actual.getResult());
+        assertNull(actual.getResultSequence());
         assertEquals(LogoutReason.LOGOUT, actual.getLogoutReason());
+    }
+
+    @Test
+    void flush_shouldDropTheCheckpointAndCountIt_whenItsBlockIsOverTheBudget() {
+        List<ProducerRecord<byte[], Object>> sent = new ArrayList<ProducerRecord<byte[], Object>>();
+        List<Exception> answers = new ArrayList<Exception>();
+        EventTypeRegistry registry = new EventTypeRegistry();
+        EventsPublisher publisher = new EventsPublisher(
+                Collections.singletonMap("character", "t.character"),
+                (record, callback) -> sent.add(record),
+                cfg(100, EventsPublisher.DropPolicy.NEWEST, 500L),
+                registry);
+        SessionResultCheckpointEvent checkpoint = SessionResultCheckpointEvent.builder()
+                .eventId(UUIDv7.generate())
+                .sessionId(UUIDv7.generate())
+                .characterId(7L)
+                .sequence(3)
+                .source(SessionSource.CLIENT)
+                .result(SessionResultJsonTest.overBudget())
+                .build();
+
+        publisher.enqueue(
+                new EventEnvelope(checkpoint, registry.lookup(SessionResultCheckpointEvent.class)), answers::add);
+        publisher.flush(0L);
+
+        assertTrue(sent.isEmpty());
+        assertEquals(1L, publisher.droppedTotal());
+        assertEquals(1, answers.size());
+        assertNotNull(answers.get(0));
     }
 
     private static EventEnvelope envelope(long characterId, EventTypeBinding binding) {

@@ -20,6 +20,7 @@ import app.l2nx.gs.adapter.api.spi.model.session.OfflineSession;
 import app.l2nx.gs.adapter.api.spi.provider.JdbcConnectionSource;
 import app.l2nx.gs.adapter.api.spi.provider.OfflineSessionHost;
 import app.l2nx.gs.adapter.core.schema.UnusableJdbcConnectionSource;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -58,6 +59,7 @@ class AppSessionsRuntimeTest {
             AppSessionsRuntime.boot(
                     Runnable::run,
                     2,
+                    Duration.ofMinutes(5),
                     Collections::<OfflineSessionHost>emptyList,
                     () -> Collections.<JdbcConnectionSource>singletonList(new UnusableJdbcConnectionSource()));
 
@@ -73,6 +75,7 @@ class AppSessionsRuntimeTest {
             AppSessionsRuntime.boot(
                     Runnable::run,
                     2,
+                    Duration.ofMinutes(5),
                     () -> Arrays.<OfflineSessionHost>asList(new FakeOfflineSessionHost(), new FakeOfflineSessionHost()),
                     () -> Collections.<JdbcConnectionSource>singletonList(new UnusableJdbcConnectionSource()));
 
@@ -85,6 +88,7 @@ class AppSessionsRuntimeTest {
             AppSessionsRuntime.boot(
                     Runnable::run,
                     2,
+                    Duration.ofMinutes(5),
                     () -> Collections.<OfflineSessionHost>singletonList(new FakeOfflineSessionHost()),
                     () -> Collections.<JdbcConnectionSource>singletonList(new UnusableJdbcConnectionSource()));
 
@@ -268,7 +272,7 @@ class AppSessionsRuntimeTest {
                     .activity(ActivityType.OFFLINE_TRADE)
                     .build();
             store.seed(closed);
-            store.close(closed.getId(), 0L, closed.getStartedAt().plusSeconds(30), LogoutReason.STOPPED, null);
+            store.close(closed.getId(), 0L, closed.getStartedAt().plusSeconds(30), LogoutReason.STOPPED, null, null);
             AppSessionsFacade facade = new AppSessionsFacade(10L);
             facade.ready(bootedEngine(store));
 
@@ -300,7 +304,16 @@ class AppSessionsRuntimeTest {
             FakeOfflineSessionHost host = new FakeOfflineSessionHost();
             ManualScheduler time = new ManualScheduler();
             AppSessionEngine engine = new AppSessionEngine(
-                    store, host, AppRules::defaults, () -> true, Runnable::run, 4, time, time, 1_000L);
+                    store,
+                    host,
+                    AppRules::defaults,
+                    () -> true,
+                    Runnable::run,
+                    4,
+                    time,
+                    time,
+                    Duration.ofMinutes(5),
+                    1_000L);
             AppSessionsFacade facade = new AppSessionsFacade(5_000L);
             facade.booting();
 
@@ -338,6 +351,7 @@ class AppSessionsRuntimeTest {
                 4,
                 time,
                 time,
+                Duration.ofMinutes(5),
                 1_000L);
         engine.boot();
         return engine;

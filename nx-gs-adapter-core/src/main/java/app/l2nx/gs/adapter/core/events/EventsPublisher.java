@@ -42,9 +42,8 @@ public final class EventsPublisher {
     }
 
     /**
-     * Called exactly once per event: {@code failure} is {@code null} once Kafka acknowledged, else a send failure or drop
-     * ({@link UndeliverableEventException} when a retry cannot succeed). May run on the producer I/O thread, so it must
-     * not block.
+     * Called once per event; {@code failure} is {@code null} once acknowledged, else a send failure or drop
+     * ({@link UndeliverableEventException} when a retry cannot succeed). May run on the producer I/O thread: must not block.
      */
     @FunctionalInterface
     public interface SendCallback {
@@ -159,8 +158,8 @@ public final class EventsPublisher {
     }
 
     /**
-     * Does NOT stop the daemon; both feed the same thread-safe sender.
-     * Never throws (game-exit safety); returns {@code false} on timeout or flusher failure.
+     * Leaves the daemon running; both feed the same thread-safe sender. Never throws (game-exit safety); returns
+     * {@code false} on timeout or flusher failure.
      */
     public boolean flush(long timeoutMs) {
         long deadline = System.currentTimeMillis() + Math.max(0L, timeoutMs);
@@ -281,6 +280,11 @@ public final class EventsPublisher {
         }
         try {
             Object payload = envelope.binding.sendGuard().apply(envelope.payload);
+            if (payload == null) {
+                droppedTotal.incrementAndGet();
+                complete(callback, new UndeliverableEventException("Event dropped by the send guard of its type"));
+                return;
+            }
             ProducerRecord<byte[], Object> record = new ProducerRecord<byte[], Object>(topic, partitionKey, payload);
             record.headers().add(NxHeaders.MESSAGE_TYPE, envelope.binding.messageTypeBytes());
             sender.send(record, (metadata, exception) -> {

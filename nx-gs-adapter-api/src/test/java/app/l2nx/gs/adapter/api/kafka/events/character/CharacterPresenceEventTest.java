@@ -77,6 +77,22 @@ class CharacterPresenceEventTest {
                 Arguments.of(
                         "online with logoutReason",
                         clientLogin().logoutReason(LogoutReason.LOGOUT),
+                        IllegalArgumentException.class),
+                Arguments.of(
+                        "result without resultSequence",
+                        clientLogout().result(SessionResult.builder().build()),
+                        IllegalArgumentException.class),
+                Arguments.of(
+                        "resultSequence without result",
+                        clientLogout().resultSequence(1),
+                        IllegalArgumentException.class),
+                Arguments.of(
+                        "resultSequence 0",
+                        clientLogout().result(SessionResult.builder().build()).resultSequence(0),
+                        IllegalArgumentException.class),
+                Arguments.of(
+                        "resultActivity without result",
+                        clientLogout().resultActivity(ActivityType.AUTO_HUNT),
                         IllegalArgumentException.class));
     }
 
@@ -94,6 +110,8 @@ class CharacterPresenceEventTest {
                                 .hwid("HW")
                                 .metadata(Collections.singletonMap("k", "v"))
                                 .result(SessionResult.builder().overflow(1L).build())
+                                .resultSequence(3)
+                                .resultActivity(ActivityType.OFFLINE_FISHING)
                                 .build(),
                         sessionId,
                         "acc",
@@ -102,7 +120,10 @@ class CharacterPresenceEventTest {
                         false),
                 Arguments.of(
                         "client end with a result",
-                        clientLogout().result(SessionResult.builder().build()).build(),
+                        clientLogout()
+                                .result(SessionResult.builder().build())
+                                .resultSequence(1)
+                                .build(),
                         null,
                         null,
                         null,
@@ -175,13 +196,16 @@ class CharacterPresenceEventTest {
         void constructor_shouldAcceptResult_whenAClientOrAppSessionEnds() {
             SessionResult result = SessionResult.builder().overflow(1L).build();
 
-            assertEquals(result, clientLogout().result(result).build().getResult());
+            assertEquals(
+                    result,
+                    clientLogout().result(result).resultSequence(1).build().getResult());
             assertEquals(
                     result,
                     appStart()
                             .online(false)
                             .logoutReason(LogoutReason.OVERWEIGHT)
                             .result(result)
+                            .resultSequence(1)
                             .build()
                             .getResult());
         }
@@ -276,6 +300,9 @@ class CharacterPresenceEventTest {
             CharacterPresenceEvent original = appStart()
                     .online(false)
                     .logoutReason(LogoutReason.STOPPED_BEFORE_RESTORE)
+                    .result(SessionResult.builder().build())
+                    .resultSequence(1)
+                    .resultActivity(ActivityType.OFFLINE_FISHING)
                     .build();
 
             String json = gson.toJson(original);
@@ -283,6 +310,7 @@ class CharacterPresenceEventTest {
             assertTrue(json.contains("\"source\":\"APP\""));
             assertTrue(json.contains("\"activity\":\"OFFLINE_FISHING\""));
             assertTrue(json.contains("\"logoutReason\":\"STOPPED_BEFORE_RESTORE\""));
+            assertTrue(json.contains("\"resultActivity\":\"OFFLINE_FISHING\""));
             assertEquals(original, gson.fromJson(json, CharacterPresenceEvent.class));
         }
 

@@ -103,7 +103,7 @@ Audience: platform-side dashboard and command-flow consumers; host-side authors 
   trade canon (`trade` = a private store deal, `exchange` = the trade window) and the glossary term
   `offline-auto-hunt`; the old-to-new table is in [`044`](044-chronicle-agnostic-contract-delivery.md) §3.
 
-  [todo] `ActivityType.primaryOf(Collection<ActivityType>)` names the one activity of a character that runs several at
+  [done] `ActivityType.primaryOf(Collection<ActivityType>)` names the one activity of a character that runs several at
   once, `null` for none, by one precedence: `OFFLINE_TRADE` > `OFFLINE_FISHING` > `OFFLINE_AUTO_HUNT` > `AUTO_HUNT` >
   `FISHING` > `TRADE` > `AUTO_MACRO`. A session-result block carries it, and a change of it cuts the block
   ([`043`](043-session-results.md) R15). A new value takes its place in the precedence in the same api release.

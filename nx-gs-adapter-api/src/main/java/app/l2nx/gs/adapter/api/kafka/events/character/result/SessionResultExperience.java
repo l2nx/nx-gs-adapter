@@ -4,22 +4,36 @@ import app.l2nx.gs.adapter.api.domain.character.ExperienceSource;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/** Experience and SP of one {@code (source, sourceNpcId)} of a session; both values are signed. */
+/**
+ * Experience and SP of one {@code (source, sourceNpcId)} of a session block; both values are signed. What no
+ * {@link ExperienceSource} explains travels with {@code source = null}, one row per raw {@code process} token.
+ */
 public final class SessionResultExperience {
 
-    private final ExperienceSource source;
+    private final @Nullable ExperienceSource source;
     private final @Nullable Long sourceNpcId;
     private final long exp;
     private final long sp;
+    private final @Nullable String process;
 
-    public SessionResultExperience(ExperienceSource source, @Nullable Long sourceNpcId, long exp, long sp) {
-        this.source = Objects.requireNonNull(source, "SessionResultExperience.source is required");
+    public SessionResultExperience(
+            @Nullable ExperienceSource source,
+            @Nullable Long sourceNpcId,
+            long exp,
+            long sp,
+            @Nullable String process) {
+        String token = SessionResultText.blankToNull(process);
+        if (source == null && token == null) {
+            throw new IllegalArgumentException("SessionResultExperience needs a source or a non-blank process");
+        }
+        this.source = source;
         this.sourceNpcId = sourceNpcId;
         this.exp = exp;
         this.sp = sp;
+        this.process = token;
     }
 
-    public ExperienceSource getSource() {
+    public @Nullable ExperienceSource getSource() {
         return source;
     }
 
@@ -35,8 +49,18 @@ public final class SessionResultExperience {
         return sp;
     }
 
+    /** The engine's raw token; required without a source. */
+    public @Nullable String getProcess() {
+        return process;
+    }
+
     public Builder toBuilder() {
-        return new Builder().source(source).sourceNpcId(sourceNpcId).exp(exp).sp(sp);
+        return new Builder()
+                .source(source)
+                .sourceNpcId(sourceNpcId)
+                .exp(exp)
+                .sp(sp)
+                .process(process);
     }
 
     public static Builder builder() {
@@ -51,12 +75,13 @@ public final class SessionResultExperience {
         return exp == that.exp
                 && sp == that.sp
                 && source == that.source
-                && Objects.equals(sourceNpcId, that.sourceNpcId);
+                && Objects.equals(sourceNpcId, that.sourceNpcId)
+                && Objects.equals(process, that.process);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(source, sourceNpcId, exp, sp);
+        return Objects.hash(source, sourceNpcId, exp, sp, process);
     }
 
     @Override
@@ -64,7 +89,8 @@ public final class SessionResultExperience {
         return "SessionResultExperience[source=" + source
                 + ", sourceNpcId=" + sourceNpcId
                 + ", exp=" + exp
-                + ", sp=" + sp + "]";
+                + ", sp=" + sp
+                + ", process=" + process + "]";
     }
 
     public static final class Builder {
@@ -72,8 +98,9 @@ public final class SessionResultExperience {
         private @Nullable Long sourceNpcId;
         private long exp;
         private long sp;
+        private @Nullable String process;
 
-        public Builder source(ExperienceSource source) {
+        public Builder source(@Nullable ExperienceSource source) {
             this.source = source;
             return this;
         }
@@ -93,8 +120,13 @@ public final class SessionResultExperience {
             return this;
         }
 
+        public Builder process(@Nullable String process) {
+            this.process = process;
+            return this;
+        }
+
         public SessionResultExperience build() {
-            return new SessionResultExperience(source, sourceNpcId, exp, sp);
+            return new SessionResultExperience(source, sourceNpcId, exp, sp, process);
         }
     }
 }

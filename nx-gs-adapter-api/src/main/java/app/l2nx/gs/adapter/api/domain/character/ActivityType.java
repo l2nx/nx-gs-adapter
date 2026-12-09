@@ -1,9 +1,9 @@
 package app.l2nx.gs.adapter.api.domain.character;
 
-/**
- * Closed set of character activities; the wire value is the constant name and a host never invents a token. A new
- * activity ships in an api release first, then the platform, then the host.
- */
+import java.util.Collection;
+import org.jspecify.annotations.Nullable;
+
+/** Closed set of character activities; the wire value is the constant name and a host never invents a token. */
 public enum ActivityType {
 
     /** Fishing by a character with a client attached. */
@@ -28,5 +28,23 @@ public enum ActivityType {
     OFFLINE_AUTO_HUNT,
 
     /** A macro run in a cycle, without target picking of its own. */
-    AUTO_MACRO
+    AUTO_MACRO;
+
+    private static final ActivityType[] PRECEDENCE = {
+        OFFLINE_TRADE, OFFLINE_FISHING, OFFLINE_AUTO_HUNT, AUTO_HUNT, FISHING, TRADE, AUTO_MACRO
+    };
+
+    /**
+     * The one activity a character running several at once is attributed to: {@code OFFLINE_TRADE > OFFLINE_FISHING >
+     * OFFLINE_AUTO_HUNT > AUTO_HUNT > FISHING > TRADE > AUTO_MACRO}; {@code null} for an empty set. A new constant must
+     * join this precedence.
+     */
+    public static @Nullable ActivityType primaryOf(Collection<ActivityType> running) {
+        for (ActivityType type : PRECEDENCE) {
+            if (running.contains(type)) {
+                return type;
+            }
+        }
+        return null;
+    }
 }

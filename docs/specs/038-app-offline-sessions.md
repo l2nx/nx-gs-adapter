@@ -108,7 +108,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
 - [done] R12. There are no dedicated start or end events. The existing `CharacterPresenceEvent` is the session event:
   the end of a session is `online = false` with the required `logoutReason` (R15) and the last block of the session's
   result (R27); a session restored after a restart is `online = true` with the same `sessionId` and `resumed = true`
-  (R15). [todo] While the session runs, its result travels in `SessionResultCheckpointEvent` blocks (R27).
+  (R15). While the session runs, its result travels in `SessionResultCheckpointEvent` blocks (R27).
 - [done] R13. Closed sessions older than the retention MUST be deleted at server start. The retention is the key
   `app.session.history.retention-days` of the app settings file (R20).
 - [done] R18. A typed snapshot of the server's app settings
@@ -172,7 +172,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   reject. A busy character is reported as `ALREADY_ACTIVE` with `scope = CHARACTER` in `AppSessionCheckResult`, as a
   refused start reports it.
 - [done] R27. **Session result.** The end of a session whose character was placed in this JVM MUST carry the result the host gives through
-  `OfflineSessionHost.takeSessionResult`. [todo] With checkpoints that is the block since the last cut: on the
+  `OfflineSessionHost.takeSessionResult`. With checkpoints that is the block since the last cut: on the
   checkpoint interval the engine cuts through `OfflineSessionHost.cutSessionResult`, writes the next block number into
   `result_sequence` and sends the block as a `SessionResultCheckpointEvent`; the end carries `resultSequence` from the
   row and `resultActivity` = the session's `activity` (043 R13-R18). The close writes it into the row's `result` column and every send of the end
@@ -437,7 +437,7 @@ Table `l2nx_offline_sessions`, owned by the adapter and created by the changelog
 | `end_reason`           | `varchar(32)` NULL            | end reason: the `LogoutReason` constant name; a CHECK allows only the constants of `LogoutReason`                                                                                                                                                                                                                |
 | `end_published_at`     | `datetime` NULL               | when Kafka acknowledged the end event (R24); `NULL` on a closed row means the end still has to reach the platform; the flush tick republishes it                                                                                                                                                                 |
 | `result`               | `clob` NULL                   | the last block of the session's result as JSON, written by the close (R27, changeset `0014-offline-sessions-result`); `NULL` when there is none. On an open row the block since the last checkpoint, from a graceful stop until a restore placed the character. Read only to publish the end and by a restore    |
-| `result_sequence`      | `int` NULL                    | [todo] on an open row the number of the next result block, written before each checkpoint is sent; on a closed row the number of the end's block (R27, changeset `0023-offline-sessions-result-sequence`); `NULL` reads as `1`. Read together with `result`                                                      |
+| `result_sequence`      | `int` NULL                    | on an open row the number of the next result block, written before each checkpoint is sent; on a closed row the number of the end's block (R27, changeset `0023-offline-sessions-result-sequence`); `NULL` reads as `1`. Read together with `result`                                                      |
 
 Indexes: `UNIQUE(active_character_id)`, `UNIQUE(active_spot_key)`, `UNIQUE(idempotency_key)`,
 `(account_name, ended_at)`, `(hwid, ended_at)`, `(user_id, ended_at)`,

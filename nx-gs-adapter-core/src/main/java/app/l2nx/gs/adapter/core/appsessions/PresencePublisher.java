@@ -1,6 +1,7 @@
 package app.l2nx.gs.adapter.core.appsessions;
 
 import app.l2nx.gs.adapter.api.kafka.events.character.CharacterPresenceEvent;
+import app.l2nx.gs.adapter.api.kafka.events.character.SessionResultCheckpointEvent;
 import app.l2nx.gs.adapter.api.kafka.events.character.model.LogoutReason;
 import app.l2nx.gs.adapter.api.kafka.events.character.model.SessionSource;
 import app.l2nx.gs.adapter.api.kafka.events.character.result.SessionResult;
@@ -16,7 +17,10 @@ import java.util.ArrayDeque;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/** A login can close a session before the platform connection exists; its end event waits until {@link #bind}. */
+/**
+ * A login can close a session before the platform connection exists; its end event, and any checkpoint, waits until
+ * {@link #bind}.
+ */
 final class PresencePublisher {
 
     private static final NxLog log = NxLogFactory.getLogger(PresencePublisher.class);
@@ -39,7 +43,7 @@ final class PresencePublisher {
     }
 
     void online(OfflineSession session, boolean resumed) {
-        publish(event(session, true, resumed, null, UUIDv7.generate(), null), null);
+        publish(event(session, true, resumed, null, UUIDv7.generate(), null, null), null);
     }
 
     /**
@@ -47,8 +51,14 @@ final class PresencePublisher {
      *
      * @throws RuntimeException when the row cannot make a valid event
      */
-    static CharacterPresenceEvent endEvent(OfflineSession closed, @Nullable SessionResult result) {
-        return event(closed, false, false, closed.getEndReason(), endEventId(closed), result);
+    static CharacterPresenceEvent endEvent(
+            OfflineSession closed, @Nullable SessionResult result, @Nullable Integer resultSequence) {
+        return event(closed, false, false, closed.getEndReason(), endEventId(closed), result, resultSequence);
+    }
+
+    /** Sent once: a checkpoint the producer cannot deliver is a gap, never sent again. */
+    void checkpoint(SessionResultCheckpointEvent checkpoint) {
+        publish(checkpoint, null);
     }
 
     /**
@@ -67,7 +77,7 @@ final class PresencePublisher {
         return UUIDv7.withTimestamp(closed.getEndedAt(), closed.getId());
     }
 
-    private synchronized void publish(CharacterPresenceEvent event, @Nullable SendCallback acked) {
+    private synchronized void publish(Object event, @Nullable SendCallback acked) {
         NxEvents bound = events;
         if (bound != null) {
             send(bound, event, acked);
@@ -83,7 +93,7 @@ final class PresencePublisher {
         pending.add(new Pending(event, acked));
     }
 
-    private static void send(NxEvents events, CharacterPresenceEvent event, @Nullable SendCallback acked) {
+    private static void send(NxEvents events, Object event, @Nullable SendCallback acked) {
         if (acked == null) {
             events.publish(event);
         } else if (events instanceof AcknowledgedEvents) {
@@ -100,7 +110,8 @@ final class PresencePublisher {
             boolean resumed,
             @Nullable LogoutReason reason,
             UUID eventId,
-            @Nullable SessionResult result) {
+            @Nullable SessionResult result,
+            @Nullable Integer resultSequence) {
         return CharacterPresenceEvent.builder()
                 .eventId(eventId)
                 .characterId(session.getCharacterId())
@@ -114,14 +125,16 @@ final class PresencePublisher {
                 .ip(session.getInitiatorIp())
                 .hwid(session.getHwid())
                 .result(result)
+                .resultSequence(resultSequence)
+                .resultActivity(result != null ? session.getActivity() : null)
                 .build();
     }
 
     private static final class Pending {
-        final CharacterPresenceEvent event;
+        final Object event;
         final @Nullable SendCallback acked;
 
-        Pending(CharacterPresenceEvent event, @Nullable SendCallback acked) {
+        Pending(Object event, @Nullable SendCallback acked) {
             this.event = event;
             this.acked = acked;
         }

@@ -7,17 +7,16 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What a session changed, carried by its end event. A consumer derives statistics from it; no separate stream exists.
- *
- * <p>List getters never return {@code null}: a section absent on the wire reads as empty. Gson bypasses the constructor,
- * so a consumer re-checks what it depends on.</p>
+ * One block of what a session changed since the previous block of the same session, carried by a
+ * {@code SessionResultCheckpointEvent} or, for the last block, by the end event; the session's result is the sum of its
+ * blocks. List getters never return {@code null}: a section absent on the wire reads as empty.
  */
 public final class SessionResult {
 
     /**
-     * Ceiling of the serialized block in UTF-8 bytes, before compression; leaves room for the rest of the event inside
-     * the producer's default 1 MiB limit. A host folds {@link #getUniques()} into {@link #getItems()} past it, else the
-     * adapter drops the block and the end goes out with {@code result = null}.
+     * Ceiling of the serialized block in UTF-8 bytes before compression, leaving room for the rest of the event under the
+     * producer's 1 MiB limit. A host folds {@link #getUniques()} into {@link #getItems()} past it, else the adapter drops
+     * the block.
      */
     public static final int MAX_JSON_BYTES = 800_000;
 
@@ -61,8 +60,8 @@ public final class SessionResult {
     }
 
     /**
-     * {@code true} when a host crash cost part of the session; set by the engine, always {@code false} on a client
-     * session.
+     * {@code true} on an end when a host crash cost part of the session; set by the engine, always {@code false} on a
+     * client session and on a checkpoint.
      */
     public boolean isPartial() {
         return partial;
@@ -82,7 +81,7 @@ public final class SessionResult {
         return orEmpty(uniques);
     }
 
-    /** Experience and SP, one row per {@code (source, sourceNpcId)}. */
+    /** Experience and SP, one row per {@code (source, sourceNpcId)}, or per {@code process} without a source. */
     public List<SessionResultExperience> getExperience() {
         return orEmpty(experience);
     }
@@ -97,6 +96,17 @@ public final class SessionResult {
 
     public List<SessionResultUntracked> getUntracked() {
         return orEmpty(untracked);
+    }
+
+    /** Not named {@code isEmpty}: bean mappers would emit it as a wire field. */
+    public boolean recordsNothing() {
+        return overflow == 0L
+                && getItems().isEmpty()
+                && getUniques().isEmpty()
+                && getExperience().isEmpty()
+                && getKills().isEmpty()
+                && getDeaths().isEmpty()
+                && getUntracked().isEmpty();
     }
 
     public Builder toBuilder() {

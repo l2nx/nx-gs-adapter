@@ -50,8 +50,8 @@ final class EventTypeBinding {
     }
 
     /**
-     * Applied on the events publisher thread right before the send, for checks too heavy for the caller's game thread
-     * that {@link #wireNormalizer()} runs on; returns the same instance when nothing changes.
+     * Runs on the events publisher thread right before the send, for checks too heavy for the game thread; returns the
+     * same instance when nothing changes, {@code null} to drop the event.
      */
     UnaryOperator<Object> sendGuard() {
         return sendGuard;

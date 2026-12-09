@@ -7,6 +7,8 @@ import app.l2nx.gs.adapter.api.kafka.events.castle.SiegeFinishedEvent;
 import app.l2nx.gs.adapter.api.kafka.events.character.AppSessionsSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.character.CharacterDeathEvent;
 import app.l2nx.gs.adapter.api.kafka.events.character.CharacterPresenceEvent;
+import app.l2nx.gs.adapter.api.kafka.events.character.SessionResultCheckpointEvent;
+import app.l2nx.gs.adapter.api.kafka.events.character.model.SessionSource;
 import app.l2nx.gs.adapter.api.kafka.events.character.result.SessionResult;
 import app.l2nx.gs.adapter.api.kafka.events.characterlog.CharacterLogEvent;
 import app.l2nx.gs.adapter.api.kafka.events.chat.ChatMessageEvent;
@@ -79,6 +81,14 @@ final class EventTypeRegistry {
                 evt -> LongBytes.bigEndian(((CharacterPresenceEvent) evt).getCharacterId()),
                 EventTypeRegistry::normalizePresence,
                 EventTypeRegistry::dropOversizedResult);
+        register(
+                map,
+                families,
+                SessionResultCheckpointEvent.class,
+                "character",
+                evt -> LongBytes.bigEndian(((SessionResultCheckpointEvent) evt).getCharacterId()),
+                UnaryOperator.identity(),
+                EventTypeRegistry::dropOversizedCheckpoint);
         register(
                 map,
                 families,
@@ -251,7 +261,23 @@ final class EventTypeRegistry {
         if (result == null || SessionResultJson.toJson(result, event.getSessionId()) != null) {
             return event;
         }
-        return event.toBuilder().result(null).build();
+        return event.toBuilder()
+                .result(null)
+                .resultSequence(null)
+                .resultActivity(null)
+                .build();
+    }
+
+    /**
+     * A checkpoint is nothing without its block, so an oversized one goes whole; its missing number is the gap. The
+     * app-session engine already measured its own blocks before taking their number, so only host-sent ones are checked.
+     */
+    private static @Nullable Object dropOversizedCheckpoint(Object evt) {
+        SessionResultCheckpointEvent event = (SessionResultCheckpointEvent) evt;
+        if (event.getSource() == SessionSource.APP) {
+            return event;
+        }
+        return SessionResultJson.toJson(event.getResult(), event.getSessionId()) != null ? event : null;
     }
 
     private static Object normalizeAuthAttempt(Object evt) {

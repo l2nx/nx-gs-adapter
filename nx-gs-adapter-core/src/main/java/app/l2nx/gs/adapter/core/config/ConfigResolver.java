@@ -10,6 +10,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.time.Duration;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -48,6 +49,9 @@ public final class ConfigResolver {
     static final String KEY_COMMANDS_DEFERRED_REPLY_MAX_MS = "l2nx.commands.deferred-reply-max-ms";
     static final String KEY_COMMANDS_KAFKA_PREFIX = "l2nx.commands.kafka.";
 
+    static final String KEY_SESSION_RESULT_CHECKPOINT_INTERVAL_SECONDS =
+            "l2nx.session.result.checkpoint-interval-seconds";
+
     private static final String SERVER_KEY_PREFIX = "nx_sk_";
     private static final int SERVER_KEY_LENGTH = 38;
 
@@ -82,6 +86,7 @@ public final class ConfigResolver {
         Map<String, Object> kafkaProducerOverrides = resolveKafkaProducerOverrides();
         EventsConfig events = resolveEventsConfig();
         CommandsConfig commands = resolveCommandsConfig();
+        Duration checkpointInterval = resolveSessionResultCheckpointInterval();
         return new AdapterConfig(
                 serverKey,
                 platformUrl,
@@ -91,7 +96,8 @@ public final class ConfigResolver {
                 kafkaProducerOverrides,
                 events,
                 commands,
-                hostType);
+                hostType,
+                checkpointInterval);
     }
 
     public String resolveHostType() {
@@ -130,6 +136,17 @@ public final class ConfigResolver {
                     + shutdownDrainMs + " (expected non-negative)");
         }
         return new EventsConfig(queueCapacity, dropPolicy, shutdownDrainMs);
+    }
+
+    public Duration resolveSessionResultCheckpointInterval() {
+        int seconds = resolveInt(KEY_SESSION_RESULT_CHECKPOINT_INTERVAL_SECONDS, (int)
+                AdapterConfig.DEFAULT_SESSION_RESULT_CHECKPOINT_INTERVAL.getSeconds());
+        long min = AdapterConfig.MIN_SESSION_RESULT_CHECKPOINT_INTERVAL.getSeconds();
+        if (seconds < min) {
+            throw new IllegalStateException("Invalid value for '" + KEY_SESSION_RESULT_CHECKPOINT_INTERVAL_SECONDS
+                    + "': " + seconds + " (expected at least " + min + ")");
+        }
+        return Duration.ofSeconds(seconds);
     }
 
     public CommandsConfig resolveCommandsConfig() {

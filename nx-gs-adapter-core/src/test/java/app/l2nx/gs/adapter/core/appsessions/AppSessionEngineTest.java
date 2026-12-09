@@ -2,6 +2,7 @@ package app.l2nx.gs.adapter.core.appsessions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -12,6 +13,7 @@ import app.l2nx.gs.adapter.api.domain.item.ItemSource;
 import app.l2nx.gs.adapter.api.kafka.commands.session.model.AppSessionRefusalReason;
 import app.l2nx.gs.adapter.api.kafka.events.character.AppSessionsSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.character.CharacterPresenceEvent;
+import app.l2nx.gs.adapter.api.kafka.events.character.SessionResultCheckpointEvent;
 import app.l2nx.gs.adapter.api.kafka.events.character.model.LogoutReason;
 import app.l2nx.gs.adapter.api.kafka.events.character.model.SessionSource;
 import app.l2nx.gs.adapter.api.kafka.events.character.result.SessionResult;
@@ -30,6 +32,7 @@ import app.l2nx.gs.adapter.core.events.EventsPublisher.SendCallback;
 import app.l2nx.gs.adapter.core.events.SessionResultJson;
 import app.l2nx.gs.adapter.core.events.SessionResultJsonTest;
 import app.l2nx.gs.commons.UUIDv7;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -47,6 +50,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,10 +61,12 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AppSessionEngineTest {
 
     private static final long MINUTE = 60_000L;
+    private static final Duration CHECKPOINT_INTERVAL = Duration.ofMinutes(5);
     private static final int CHAR_ID = 268_480_001;
     private static final UUID USER_ID = UUID.fromString("0192f000-0000-7000-8000-000000000001");
 
@@ -85,7 +91,16 @@ class AppSessionEngineTest {
 
     private AppSessionEngine newEngine() {
         AppSessionEngine created = new AppSessionEngine(
-                store, host, () -> rules, () -> rulesFromFile, Runnable::run, 4, time, time, 1_000L);
+                store,
+                host,
+                () -> rules,
+                () -> rulesFromFile,
+                Runnable::run,
+                4,
+                time,
+                time,
+                CHECKPOINT_INTERVAL,
+                1_000L);
         created.bindEvents(events);
         return created;
     }
@@ -1014,6 +1029,7 @@ class AppSessionEngineTest {
                     Arrays.asList(
                             "place:" + session.getId(),
                             "startAction:" + session.getId(),
+                            "cut:" + session.getId(),
                             "stopAction:" + session.getId(),
                             "remove:" + session.getId() + ":true",
                             "takeResult:" + session.getId()),
@@ -1113,8 +1129,8 @@ class AppSessionEngineTest {
         void onClientLogin_shouldBePendingAndFinishTheCloseLater_whenTheCloseOutlastsTheWait() throws Exception {
             ExecutorService io = Executors.newSingleThreadExecutor();
             try {
-                AppSessionEngine slow =
-                        new AppSessionEngine(store, host, () -> rules, () -> rulesFromFile, io, 4, time, time, 50L);
+                AppSessionEngine slow = new AppSessionEngine(
+                        store, host, () -> rules, () -> rulesFromFile, io, 4, time, time, CHECKPOINT_INTERVAL, 50L);
                 slow.bindEvents(events);
                 OfflineSession session = slow.start(request().build()).join().getSession();
                 CountDownLatch gate = new CountDownLatch(1);
@@ -1436,7 +1452,16 @@ class AppSessionEngineTest {
         @Test
         void restore_shouldCapTheBatchAtTheEnginesShareOfTheIoPool_whenTheHostAsksForMore() {
             AppSessionEngine capped = new AppSessionEngine(
-                    store, host, () -> rules, () -> rulesFromFile, Runnable::run, 2, time, time, 1_000L);
+                    store,
+                    host,
+                    () -> rules,
+                    () -> rulesFromFile,
+                    Runnable::run,
+                    2,
+                    time,
+                    time,
+                    CHECKPOINT_INTERVAL,
+                    1_000L);
             capped.bindEvents(events);
             store.seed(openRow(1, 1, 0L));
             store.seed(openRow(2, 2, 0L));
@@ -1507,7 +1532,16 @@ class AppSessionEngineTest {
         @Test
         void presence_shouldWaitForBind_whenSessionClosesBeforeThePlatformConnects() {
             AppSessionEngine unbound = new AppSessionEngine(
-                    store, host, () -> rules, () -> rulesFromFile, Runnable::run, 4, time, time, 1_000L);
+                    store,
+                    host,
+                    () -> rules,
+                    () -> rulesFromFile,
+                    Runnable::run,
+                    4,
+                    time,
+                    time,
+                    CHECKPOINT_INTERVAL,
+                    1_000L);
             OfflineSession row = openRow(CHAR_ID, 5, 0L);
             store.seed(row);
             unbound.boot();
@@ -1842,8 +1876,8 @@ class AppSessionEngineTest {
         void onEndAnswered_shouldRecordAcknowledgementsInOneWrite_whenTheyArriveTogether() {
             List<Runnable> io = new ArrayList<Runnable>();
             Executor queued = io::add;
-            AppSessionEngine batching =
-                    new AppSessionEngine(store, host, () -> rules, () -> rulesFromFile, queued, 4, time, time, 1_000L);
+            AppSessionEngine batching = new AppSessionEngine(
+                    store, host, () -> rules, () -> rulesFromFile, queued, 4, time, time, CHECKPOINT_INTERVAL, 1_000L);
             batching.bindEvents(events);
             events.holdAcks = true;
             List<UUID> ids = new ArrayList<UUID>();
@@ -1905,7 +1939,16 @@ class AppSessionEngineTest {
         @Test
         void presence_shouldLeaveTheEndUnpublished_whenTheBufferBeforeConnectDropsIt() {
             AppSessionEngine unbound = new AppSessionEngine(
-                    store, host, () -> rules, () -> rulesFromFile, Runnable::run, 4, time, time, 1_000L);
+                    store,
+                    host,
+                    () -> rules,
+                    () -> rulesFromFile,
+                    Runnable::run,
+                    4,
+                    time,
+                    time,
+                    CHECKPOINT_INTERVAL,
+                    1_000L);
             List<OfflineSession> rows = new ArrayList<OfflineSession>();
             for (int i = 0; i <= PresencePublisher.MAX_PENDING; i++) {
                 OfflineSession row = openRow(CHAR_ID + i, i, 0L);
@@ -2032,6 +2075,9 @@ class AppSessionEngineTest {
                     host.calls);
             assertEquals(json(block), store.results.get(session.getId()));
             assertEquals(block, events.last().getResult());
+            assertEquals(Integer.valueOf(1), events.last().getResultSequence());
+            assertEquals(ActivityType.OFFLINE_FISHING, events.last().getResultActivity());
+            assertEquals(Integer.valueOf(1), store.sequences.get(session.getId()));
         }
 
         @Test
@@ -2046,7 +2092,9 @@ class AppSessionEngineTest {
             assertFalse(store.row(session.getId()).isOpen());
             assertFalse(events.last().isOnline());
             assertNull(events.last().getResult());
+            assertNull(events.last().getResultSequence());
             assertNull(store.results.get(session.getId()));
+            assertNull(store.sequences.get(session.getId()));
         }
 
         @Test
@@ -2250,7 +2298,16 @@ class AppSessionEngineTest {
             ExecutorService pool = Executors.newFixedThreadPool(4);
             try {
                 engine = new AppSessionEngine(
-                        store, host, () -> rules, () -> rulesFromFile, pool, 4, time, time, 1_000L);
+                        store,
+                        host,
+                        () -> rules,
+                        () -> rulesFromFile,
+                        pool,
+                        4,
+                        time,
+                        time,
+                        CHECKPOINT_INTERVAL,
+                        1_000L);
                 engine.bindEvents(events);
                 host.sessionResult = s -> block;
                 OfflineSession stuck = openRow(CHAR_ID + 1, 6, MINUTE);
@@ -2494,6 +2551,263 @@ class AppSessionEngineTest {
         }
     }
 
+    @Nested
+    class Checkpoints {
+
+        private final SessionResult block = SessionResult.builder()
+                .items(Collections.singletonList(SessionResultItem.builder()
+                        .itemTemplateId(6411L)
+                        .source(ItemSource.FISHING)
+                        .delta(5L)
+                        .events(5L)
+                        .build()))
+                .build();
+
+        private final long interval = CHECKPOINT_INTERVAL.toMillis();
+
+        private String json(SessionResult result) {
+            return SessionResultJson.toJson(result, null);
+        }
+
+        private void restartWith(OfflineSession row) {
+            engine = newEngine();
+            bootWith(row);
+            hostReady();
+        }
+
+        @Test
+        void checkpoint_shouldWriteTheNextNumberThenSendTheBlock_onTheInterval() {
+            host.cut = s -> block;
+            OfflineSession session = started(request().build());
+            List<Integer> storedAtSend = new ArrayList<Integer>();
+            events.onCheckpoint = c -> storedAtSend.add(store.sequences.get(session.getId()));
+
+            time.advance(interval);
+
+            SessionResultCheckpointEvent actual = events.checkpoints.get(0);
+            assertEquals(1, events.checkpoints.size());
+            assertEquals(1, actual.getSequence());
+            assertEquals(session.getId(), actual.getSessionId());
+            assertEquals(CHAR_ID, actual.getCharacterId());
+            assertEquals(SessionSource.APP, actual.getSource());
+            assertEquals(ActivityType.OFFLINE_FISHING, actual.getActivity());
+            assertEquals(block, actual.getResult());
+            assertEquals(Collections.singletonList(2), storedAtSend, "written ahead of the send");
+        }
+
+        @Test
+        void close_shouldCarryTheNextNumber_afterTheCheckpointsOfTheSession() {
+            host.cut = s -> block;
+            host.sessionResult = s -> SessionResult.builder().build();
+            OfflineSession session = started(request().build());
+            time.advance(2 * interval);
+
+            engine.stop(CHAR_ID, ActivityType.OFFLINE_FISHING).join();
+
+            assertEquals(Arrays.asList(1, 2), sequences(events.checkpoints));
+            assertNotEquals(
+                    events.checkpoints.get(0).getEventId(),
+                    events.checkpoints.get(1).getEventId());
+            CharacterPresenceEvent end = events.last();
+            assertEquals(SessionResult.builder().build(), end.getResult());
+            assertEquals(Integer.valueOf(3), end.getResultSequence());
+            assertEquals(ActivityType.OFFLINE_FISHING, end.getResultActivity());
+            assertEquals(Integer.valueOf(3), store.sequences.get(session.getId()));
+        }
+
+        @ParameterizedTest(name = "empty block: {0}")
+        @ValueSource(booleans = {false, true})
+        void checkpoint_shouldSendNothingAndUseNoNumber_whenNothingAccrued(boolean emptyBlock) {
+            host.cut = s -> emptyBlock ? SessionResult.builder().build() : null;
+            host.sessionResult = s -> block;
+            OfflineSession session = started(request().build());
+
+            time.advance(2 * interval);
+            engine.stop(CHAR_ID, ActivityType.OFFLINE_FISHING).join();
+
+            assertTrue(events.checkpoints.isEmpty());
+            assertEquals(2, count(host.calls, "cut:" + session.getId()), "the timer runs on");
+            assertEquals(Integer.valueOf(1), events.last().getResultSequence());
+        }
+
+        @Test
+        void checkpoint_shouldOccupyTheNumberAndSendNothing_whenTheCutThrows() {
+            int[] cuts = {0};
+            host.cut = s -> {
+                if (cuts[0]++ == 0) {
+                    throw new IllegalStateException("recorder failed");
+                }
+                return block;
+            };
+            OfflineSession session = started(request().build());
+
+            time.advance(interval);
+
+            assertTrue(events.checkpoints.isEmpty());
+            assertEquals(Integer.valueOf(2), store.sequences.get(session.getId()));
+
+            time.advance(interval);
+
+            assertEquals(Collections.singletonList(2), sequences(events.checkpoints));
+        }
+
+        @Test
+        void checkpoint_shouldDropTheBlockButOccupyTheNumber_whenItIsOverTheBudget() {
+            host.cut = s -> SessionResultJsonTest.overBudget();
+            OfflineSession session = started(request().build());
+
+            time.advance(interval);
+
+            assertTrue(events.checkpoints.isEmpty());
+            assertEquals(Integer.valueOf(2), store.sequences.get(session.getId()));
+            assertEquals(1L, engine.droppedCheckpoints());
+        }
+
+        @Test
+        void checkpoint_shouldStillGoOutAndCountOn_whenTheNumberCannotBeWritten() {
+            host.cut = s -> block;
+            OfflineSession session = started(request().build());
+            store.failSequenceWrites = 1;
+
+            time.advance(2 * interval);
+
+            assertEquals(Arrays.asList(1, 2), sequences(events.checkpoints));
+            assertEquals(Integer.valueOf(3), store.sequences.get(session.getId()));
+            assertEquals(1L, engine.resultColumnFailures());
+        }
+
+        @Test
+        void shutdown_shouldStoreTheNextNumber_whenItsLastWriteFailed() {
+            host.cut = s -> block;
+            OfflineSession session = started(request().build());
+            store.failSequenceWrites = 1;
+            time.advance(interval);
+
+            engine.shutdown();
+
+            assertEquals(Integer.valueOf(2), store.sequences.get(session.getId()));
+        }
+
+        @Test
+        void checkpoint_shouldSendAPartialBlockAsNotPartial_andKeepPartialForTheEnd() {
+            host.cut = s -> block.toBuilder().partial(true).build();
+            host.sessionResult = s -> SessionResult.builder().build();
+            OfflineSession row = openRow(CHAR_ID, 5, MINUTE);
+            restartWith(row);
+
+            time.advance(interval);
+            engine.stop(CHAR_ID, ActivityType.OFFLINE_FISHING).join();
+
+            assertFalse(events.checkpoints.get(0).getResult().isPartial());
+            assertTrue(events.last().getResult().isPartial());
+        }
+
+        @Test
+        void close_shouldStopTheCheckpointTimer() {
+            host.cut = s -> block;
+            OfflineSession session = started(request().build());
+
+            engine.stop(CHAR_ID, ActivityType.OFFLINE_FISHING).join();
+            time.advance(2 * interval);
+
+            assertFalse(host.called("cut:" + session.getId()));
+        }
+
+        @Test
+        void restore_shouldGoOnFromTheStoredNumber() {
+            host.cut = s -> block;
+            host.sessionResult = s -> SessionResult.builder().build();
+            OfflineSession row = openRow(CHAR_ID, 5, MINUTE);
+            store.sequences.put(row.getId(), 4);
+            store.results.put(row.getId(), json(block));
+            restartWith(row);
+
+            time.advance(interval);
+            engine.stop(CHAR_ID, ActivityType.OFFLINE_FISHING).join();
+
+            assertEquals(Collections.singletonList(4), sequences(events.checkpoints));
+            assertEquals(Integer.valueOf(5), events.last().getResultSequence());
+        }
+
+        @Test
+        void restore_shouldReadTheNumberAgain_whenTheColumnsCouldNotBeRead() {
+            host.cut = s -> block;
+            OfflineSession row = openRow(CHAR_ID, 5, MINUTE);
+            store.sequences.put(row.getId(), 4);
+            store.failResultReads = 1;
+            restartWith(row);
+
+            time.advance(interval);
+
+            assertEquals(Collections.singletonList(4), sequences(events.checkpoints));
+            assertEquals(Integer.valueOf(5), store.sequences.get(row.getId()));
+        }
+
+        @Test
+        void close_shouldNotStandTheCarriedBlockIn_onceACheckpointWentOutSinceTheRestore() {
+            host.cut = s -> block;
+            host.sessionResult = s -> SessionResult.builder().build();
+            OfflineSession row = openRow(CHAR_ID, 5, MINUTE);
+            store.results.put(row.getId(), json(block));
+            restartWith(row);
+
+            time.advance(interval);
+            engine.stop(CHAR_ID, ActivityType.OFFLINE_FISHING).join();
+
+            assertEquals(block, events.checkpoints.get(0).getResult());
+            assertEquals(SessionResult.builder().build(), events.last().getResult());
+            assertEquals(Integer.valueOf(2), events.last().getResultSequence());
+        }
+
+        @Test
+        void close_shouldCarryTheStoredNumber_whenTheSessionEndedBeforeThePlacement() {
+            OfflineSession row = openRow(CHAR_ID, 5, MINUTE);
+            store.results.put(row.getId(), json(block));
+            store.sequences.put(row.getId(), 3);
+            bootWith(row);
+
+            engine.stop(CHAR_ID, ActivityType.OFFLINE_FISHING).join();
+
+            assertEquals(block, events.last().getResult());
+            assertEquals(Integer.valueOf(3), events.last().getResultSequence());
+            assertEquals(Integer.valueOf(3), store.sequences.get(row.getId()));
+        }
+
+        @Test
+        void republish_shouldReadAMissingNumberAsOne_whenTheRowWasClosedBeforeTheColumn() {
+            engine.startScheduling();
+            OfflineSession closed = openRow(CHAR_ID, 5, MINUTE).toBuilder()
+                    .endedAt(time.now())
+                    .endReason(LogoutReason.STOPPED)
+                    .build();
+            store.seed(closed);
+            store.results.put(closed.getId(), json(block));
+
+            time.advance(AppSessionEngine.FLUSH_INTERVAL_MS);
+
+            assertEquals(block, events.last().getResult());
+            assertEquals(Integer.valueOf(1), events.last().getResultSequence());
+        }
+
+        private List<Integer> sequences(List<SessionResultCheckpointEvent> sent) {
+            List<Integer> numbers = new ArrayList<Integer>();
+            for (SessionResultCheckpointEvent checkpoint : sent) {
+                numbers.add(checkpoint.getSequence());
+            }
+            return numbers;
+        }
+
+        private int count(List<String> calls, String call) {
+            int n = 0;
+            for (String c : calls) {
+                if (c.equals(call)) {
+                    n++;
+                }
+            }
+            return n;
+        }
+    }
+
     private static void assertAppFields(OfflineSession session, CharacterPresenceEvent event) {
         assertEquals(SessionSource.APP, event.getSource());
         assertEquals(session.getActivity(), event.getActivity());
@@ -2509,13 +2823,18 @@ class AppSessionEngineTest {
     static final class RecordingEvents implements AcknowledgedEvents {
         final List<CharacterPresenceEvent> events = new ArrayList<CharacterPresenceEvent>();
         final List<AppSessionsSnapshotEvent> snapshots = new ArrayList<AppSessionsSnapshotEvent>();
+        final List<SessionResultCheckpointEvent> checkpoints = new ArrayList<SessionResultCheckpointEvent>();
         final List<SendCallback> unanswered = new ArrayList<SendCallback>();
         boolean holdAcks;
+        Consumer<SessionResultCheckpointEvent> onCheckpoint = c -> {};
 
         @Override
         public void publish(@Nullable Object event) {
             if (event instanceof AppSessionsSnapshotEvent) {
                 snapshots.add((AppSessionsSnapshotEvent) event);
+            } else if (event instanceof SessionResultCheckpointEvent) {
+                onCheckpoint.accept((SessionResultCheckpointEvent) event);
+                checkpoints.add((SessionResultCheckpointEvent) event);
             } else {
                 events.add((CharacterPresenceEvent) event);
             }

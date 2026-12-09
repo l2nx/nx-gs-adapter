@@ -32,21 +32,24 @@ public final class SessionResultJson {
 
     /**
      * The text of a block within {@link SessionResult#MAX_JSON_BYTES}, or {@code null} with one ERROR: a block a host
-     * failed to fold is dropped so the end of the session still goes out.
+     * failed to fold is dropped, so the end of the session still goes out and a checkpoint shows as a gap.
      */
     public static @Nullable String toJson(SessionResult result, @Nullable UUID sessionId) {
         String json;
         try {
             json = GSON.toJson(result);
         } catch (RuntimeException e) {
-            log.error("Session {}: its result cannot be serialized, dropped: {}", sessionId, e.getMessage(), e);
+            log.error(
+                    "Session {}: a block of its result cannot be serialized, dropped: {}",
+                    sessionId,
+                    e.getMessage(),
+                    e);
             return null;
         }
         int bytes = json.getBytes(StandardCharsets.UTF_8).length;
         if (bytes > SessionResult.MAX_JSON_BYTES) {
             log.error(
-                    "Session {}: its result takes {} bytes, over the budget of {}; dropped, the end goes out without"
-                            + " it",
+                    "Session {}: a block of its result takes {} bytes, over the budget of {}; dropped",
                     sessionId,
                     bytes,
                     SessionResult.MAX_JSON_BYTES);

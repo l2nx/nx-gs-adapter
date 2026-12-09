@@ -2,6 +2,7 @@ package app.l2nx.gs.adapter.core.config;
 
 import app.l2nx.gs.adapter.core.commands.CommandsConfig;
 import app.l2nx.gs.adapter.core.events.EventsConfig;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -14,6 +15,9 @@ public final class AdapterConfig {
     /** Back-compat default for deployments that pre-date host-type. */
     public static final String DEFAULT_HOST_TYPE = "gs";
 
+    public static final Duration DEFAULT_SESSION_RESULT_CHECKPOINT_INTERVAL = Duration.ofSeconds(300);
+    public static final Duration MIN_SESSION_RESULT_CHECKPOINT_INTERVAL = Duration.ofSeconds(60);
+
     private final String serverKey;
     private final String platformUrl;
     private final String adapterVersion;
@@ -23,6 +27,7 @@ public final class AdapterConfig {
     private final EventsConfig events;
     private final CommandsConfig commands;
     private final String hostType;
+    private final Duration sessionResultCheckpointInterval;
 
     AdapterConfig(
             String serverKey,
@@ -42,7 +47,8 @@ public final class AdapterConfig {
                 kafkaProducerOverrides,
                 events,
                 commands,
-                DEFAULT_HOST_TYPE);
+                DEFAULT_HOST_TYPE,
+                DEFAULT_SESSION_RESULT_CHECKPOINT_INTERVAL);
     }
 
     AdapterConfig(
@@ -54,7 +60,8 @@ public final class AdapterConfig {
             Map<String, Object> kafkaProducerOverrides,
             EventsConfig events,
             CommandsConfig commands,
-            String hostType) {
+            String hostType,
+            Duration sessionResultCheckpointInterval) {
         this.serverKey = serverKey;
         this.platformUrl = platformUrl;
         this.adapterVersion = adapterVersion;
@@ -64,6 +71,7 @@ public final class AdapterConfig {
         this.events = events != null ? events : EventsConfig.defaults();
         this.commands = commands != null ? commands : CommandsConfig.defaults();
         this.hostType = hostType != null ? hostType : DEFAULT_HOST_TYPE;
+        this.sessionResultCheckpointInterval = sessionResultCheckpointInterval;
     }
 
     public static int defaultIoWorkers() {
@@ -104,5 +112,9 @@ public final class AdapterConfig {
 
     public String getHostType() {
         return hostType;
+    }
+
+    public Duration getSessionResultCheckpointInterval() {
+        return sessionResultCheckpointInterval;
     }
 }

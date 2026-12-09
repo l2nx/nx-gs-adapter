@@ -8,26 +8,9 @@ import java.util.*;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One event per session start ({@code online=true}) or end. {@code eventId} is a UUIDv7, so {@code occurredAt} is
- * extracted from its prefix; {@code characterId} is the partition key.
- *
- * <p>{@code source} is required. {@link SessionSource#APP}: {@code activity} is required ({@code OFFLINE_FISHING} or
- * {@code OFFLINE_TRADE}), {@code sessionId} is the app session id, {@code ip} is that of the app request, {@code hwid}
- * is the character's snapshot. {@link SessionSource#CLIENT}: {@code activity} is absent, or the offline activity
- * ({@code OFFLINE_TRADE}, {@code OFFLINE_AUTO_HUNT}) of the native offline session. {@link SessionSource#HEADLESS}:
- * {@code activity} is absent.</p>
- *
- * <p>{@code resumed} is {@code true} only on an {@code online=true} APP event that restores a session after a host
- * restart. {@code logoutReason} is required on every {@code online=false} event and forbidden on {@code online=true}.</p>
- *
- * <p>{@code result} is allowed only on {@code online=false}: what the session changed, {@code null} when the host has
- * none. A close of a character not placed in this JVM carries the block the last graceful stop stored.</p>
- *
- * <p>{@code sessionId}: a start and its matching end carry the SAME id; {@code null} on builds that do not emit it, and
- * the platform then leaves the session's end time unset. {@code hwid} only on cores with HWID tracking.
- * {@code metadata}: open map, {@code null} when absent; consumers ignore unknown keys.</p>
- *
- * <p>Gson and Jackson may bypass the constructor, so a consumer re-checks what it depends on.</p>
+ * One event per session start ({@code online=true}) or end; {@code eventId} is a UUIDv7 carrying {@code occurredAt},
+ * {@code characterId} is the partition key. Gson and Jackson may bypass the constructor, so a consumer re-checks what
+ * it depends on.
  */
 public final class CharacterPresenceEvent {
 
@@ -44,6 +27,8 @@ public final class CharacterPresenceEvent {
     private final @Nullable String hwid;
     private final @Nullable Map<String, String> metadata;
     private final @Nullable SessionResult result;
+    private final @Nullable Integer resultSequence;
+    private final @Nullable ActivityType resultActivity;
 
     public CharacterPresenceEvent(
             UUID eventId,
@@ -58,7 +43,9 @@ public final class CharacterPresenceEvent {
             @Nullable String ip,
             @Nullable String hwid,
             @Nullable Map<String, String> metadata,
-            @Nullable SessionResult result) {
+            @Nullable SessionResult result,
+            @Nullable Integer resultSequence,
+            @Nullable ActivityType resultActivity) {
         this.eventId = Objects.requireNonNull(eventId, "CharacterPresenceEvent.eventId is required");
         this.source = Objects.requireNonNull(source, "CharacterPresenceEvent.source is required");
         if (source == SessionSource.APP
@@ -91,6 +78,16 @@ public final class CharacterPresenceEvent {
         if (online && result != null) {
             throw new IllegalArgumentException("CharacterPresenceEvent.result is only allowed when online is false");
         }
+        if ((result == null) != (resultSequence == null)) {
+            throw new IllegalArgumentException("CharacterPresenceEvent.resultSequence is set exactly with result");
+        }
+        if (resultSequence != null && resultSequence < 1) {
+            throw new IllegalArgumentException(
+                    "CharacterPresenceEvent.resultSequence must be at least 1, got " + resultSequence);
+        }
+        if (result == null && resultActivity != null) {
+            throw new IllegalArgumentException("CharacterPresenceEvent.resultActivity is only allowed with result");
+        }
         this.characterId = characterId;
         this.online = online;
         this.activity = activity;
@@ -103,6 +100,8 @@ public final class CharacterPresenceEvent {
         this.metadata =
                 metadata == null ? null : Collections.unmodifiableMap(new LinkedHashMap<String, String>(metadata));
         this.result = result;
+        this.resultSequence = resultSequence;
+        this.resultActivity = resultActivity;
     }
 
     public UUID getEventId() {
@@ -133,6 +132,7 @@ public final class CharacterPresenceEvent {
         return logoutReason;
     }
 
+    /** A start and its end carry the same id; {@code null} on builds that do not emit it, and the end time stays unset. */
     public @Nullable UUID getSessionId() {
         return sessionId;
     }
@@ -145,16 +145,32 @@ public final class CharacterPresenceEvent {
         return ip;
     }
 
+    /** Only on cores with HWID tracking. */
     public @Nullable String getHwid() {
         return hwid;
     }
 
+    /** Open map; consumers ignore unknown keys. */
     public @Nullable Map<String, String> getMetadata() {
         return metadata;
     }
 
+    /**
+     * The session's last block, what accrued since the last {@link SessionResultCheckpointEvent}, with empty sections
+     * when nothing did; {@code null} when unknown. A close of a character not placed in this JVM carries the block the
+     * last graceful stop stored.
+     */
     public @Nullable SessionResult getResult() {
         return result;
+    }
+
+    public @Nullable Integer getResultSequence() {
+        return resultSequence;
+    }
+
+    /** The block's {@code ActivityType.primaryOf}; {@code null} with a result: no activity ran during the block. */
+    public @Nullable ActivityType getResultActivity() {
+        return resultActivity;
     }
 
     public Builder toBuilder() {
@@ -171,7 +187,9 @@ public final class CharacterPresenceEvent {
                 .ip(ip)
                 .hwid(hwid)
                 .metadata(metadata)
-                .result(result);
+                .result(result)
+                .resultSequence(resultSequence)
+                .resultActivity(resultActivity);
     }
 
     public static Builder builder() {
@@ -195,7 +213,9 @@ public final class CharacterPresenceEvent {
                 && Objects.equals(ip, that.ip)
                 && Objects.equals(hwid, that.hwid)
                 && Objects.equals(metadata, that.metadata)
-                && Objects.equals(result, that.result);
+                && Objects.equals(result, that.result)
+                && Objects.equals(resultSequence, that.resultSequence)
+                && resultActivity == that.resultActivity;
     }
 
     @Override
@@ -213,7 +233,9 @@ public final class CharacterPresenceEvent {
                 ip,
                 hwid,
                 metadata,
-                result);
+                result,
+                resultSequence,
+                resultActivity);
     }
 
     @Override
@@ -230,7 +252,9 @@ public final class CharacterPresenceEvent {
                 + ", ip=" + ip
                 + ", hwid=" + hwid
                 + ", metadata=" + metadata
-                + ", result=" + result + "]";
+                + ", result=" + result
+                + ", resultSequence=" + resultSequence
+                + ", resultActivity=" + resultActivity + "]";
     }
 
     public static final class Builder {
@@ -247,6 +271,8 @@ public final class CharacterPresenceEvent {
         private @Nullable String hwid;
         private @Nullable Map<String, String> metadata;
         private @Nullable SessionResult result;
+        private @Nullable Integer resultSequence;
+        private @Nullable ActivityType resultActivity;
 
         public Builder eventId(UUID eventId) {
             this.eventId = eventId;
@@ -313,6 +339,16 @@ public final class CharacterPresenceEvent {
             return this;
         }
 
+        public Builder resultSequence(@Nullable Integer resultSequence) {
+            this.resultSequence = resultSequence;
+            return this;
+        }
+
+        public Builder resultActivity(@Nullable ActivityType resultActivity) {
+            this.resultActivity = resultActivity;
+            return this;
+        }
+
         public CharacterPresenceEvent build() {
             return new CharacterPresenceEvent(
                     eventId,
@@ -327,7 +363,9 @@ public final class CharacterPresenceEvent {
                     ip,
                     hwid,
                     metadata,
-                    result);
+                    result,
+                    resultSequence,
+                    resultActivity);
         }
     }
 }

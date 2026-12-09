@@ -10,6 +10,7 @@ import app.l2nx.gs.commons.spi.ServiceProviders;
 import app.l2nx.gs.commons.spi.SingleProvider;
 import app.l2nx.gs.log.NxLog;
 import app.l2nx.gs.log.NxLogFactory;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -49,10 +50,11 @@ public final class AppSessionsRuntime {
     }
 
     /** Never throws. The engine holds at most half of {@code ioWorkers}, the rest stays for the other modules. */
-    public static void boot(Executor io, int ioWorkers) {
+    public static void boot(Executor io, int ioWorkers, Duration checkpointInterval) {
         boot(
                 io,
                 ioWorkers,
+                checkpointInterval,
                 () -> ServiceProviders.loadAll(OfflineSessionHost.class, AppSessionsRuntime.class),
                 () -> ServiceProviders.loadAll(JdbcConnectionSource.class, AppSessionsRuntime.class));
     }
@@ -60,6 +62,7 @@ public final class AppSessionsRuntime {
     static void boot(
             Executor io,
             int ioWorkers,
+            Duration checkpointInterval,
             Supplier<List<OfflineSessionHost>> hosts,
             Supplier<List<JdbcConnectionSource>> sources) {
         try {
@@ -95,6 +98,7 @@ public final class AppSessionsRuntime {
                     BoundedExecutor.limitFor(ioWorkers),
                     scheduler,
                     AppSessionClock.SYSTEM,
+                    checkpointInterval,
                     AppSessionEngine.LOGIN_CLOSE_TIMEOUT_MS);
             try {
                 CompletableFuture.runAsync(engine::boot, io).join();

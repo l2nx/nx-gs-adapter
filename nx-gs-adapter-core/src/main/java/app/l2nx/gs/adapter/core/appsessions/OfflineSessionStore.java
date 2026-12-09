@@ -63,20 +63,31 @@ interface OfflineSessionStore {
     void flushActiveMs(Map<UUID, Long> activeMsById);
 
     /**
-     * A closed row is left as it is. {@code resultJson} replaces the column, {@code null} included: an open row may
-     * still hold a carried block the end must not pick up.
+     * A closed row is left as it is. {@code resultJson} and {@code resultSequence} replace their columns, {@code null}
+     * included: an open row may still hold a carried block the end must not pick up.
      */
-    void close(UUID id, long activeMs, Instant endedAt, LogoutReason reason, @Nullable String resultJson);
+    void close(
+            UUID id,
+            long activeMs,
+            Instant endedAt,
+            LogoutReason reason,
+            @Nullable String resultJson,
+            @Nullable Integer resultSequence);
 
-    /** The {@code result} of one row, open or closed; no other read loads the column, so a page never holds blocks. */
-    @Nullable
-    String readResult(UUID id);
+    /**
+     * {@code result} and {@code result_sequence} of one row, open or closed; no other read loads them, so a page never
+     * holds blocks.
+     */
+    StoredResult readResult(UUID id);
 
     /**
      * Sets {@code result} of open rows in one batch: the running blocks at a graceful stop, {@code null} once a restore
-     * placed the character.
+     * placed the character. A {@code null} sequence keeps the stored one.
      */
-    void writeOpenResults(Map<UUID, @Nullable String> resultJsonById);
+    void writeOpenResults(Map<UUID, StoredResult> resultsById);
+
+    /** The number of the open row's next block, written before the checkpoint that takes the number before it. */
+    void writeNextSequence(UUID id, int next);
 
     /**
      * Closed sessions whose end Kafka has not acknowledged, in {@code (ended_at, id)} order after {@code after}.
@@ -99,6 +110,17 @@ interface OfflineSessionStore {
         EndCursor(Instant endedAt, UUID id) {
             this.endedAt = endedAt;
             this.id = id;
+        }
+    }
+
+    final class StoredResult {
+        final @Nullable String json;
+        /** On an open row the number of the next block, on a closed one the end's; {@code null} reads as 1. */
+        final @Nullable Integer sequence;
+
+        StoredResult(@Nullable String json, @Nullable Integer sequence) {
+            this.json = json;
+            this.sequence = sequence;
         }
     }
 

@@ -61,12 +61,17 @@ class SessionResultTest {
                 .overflow(2L)
                 .items(Collections.singletonList(item().build()))
                 .uniques(Collections.singletonList(unique().build()))
-                .experience(Collections.singletonList(SessionResultExperience.builder()
-                        .source(ExperienceSource.KILL)
-                        .sourceNpcId(20432L)
-                        .exp(18230L)
-                        .sp(910L)
-                        .build()))
+                .experience(Arrays.asList(
+                        SessionResultExperience.builder()
+                                .source(ExperienceSource.KILL)
+                                .sourceNpcId(20432L)
+                                .exp(18230L)
+                                .sp(910L)
+                                .build(),
+                        SessionResultExperience.builder()
+                                .exp(500L)
+                                .process("SomeEngineProcess")
+                                .build()))
                 .kills(Collections.singletonList(SessionResultKill.builder()
                         .sourceNpcId(20432L)
                         .count(12L)
@@ -140,9 +145,14 @@ class SessionResultTest {
                         (Executable) () -> unique().item(null).build(),
                         NullPointerException.class),
                 Arguments.of(
-                        "experience without source",
+                        "experience without source or process",
                         (Executable) () -> SessionResultExperience.builder().build(),
-                        NullPointerException.class));
+                        IllegalArgumentException.class),
+                Arguments.of(
+                        "experience without source, blank process",
+                        (Executable) () ->
+                                SessionResultExperience.builder().process("  ").build(),
+                        IllegalArgumentException.class));
     }
 
     @Nested
@@ -177,6 +187,11 @@ class SessionResultTest {
                     .process(blank)
                     .build()
                     .getProcess());
+            assertNull(SessionResultExperience.builder()
+                    .source(ExperienceSource.QUEST)
+                    .process(blank)
+                    .build()
+                    .getProcess());
         }
 
         @Test
@@ -208,6 +223,19 @@ class SessionResultTest {
             assertTrue(actual.getKills().isEmpty());
             assertTrue(actual.getDeaths().isEmpty());
             assertTrue(actual.getUntracked().isEmpty());
+        }
+
+        @Test
+        void recordsNothing_shouldBeTrue_onlyWithoutRowsAndOverflow() {
+            assertTrue(SessionResult.builder().build().recordsNothing());
+            assertTrue(new Gson().fromJson("{}", SessionResult.class).recordsNothing());
+            assertFalse(SessionResult.builder().overflow(1L).build().recordsNothing());
+            assertFalse(SessionResult.builder()
+                    .untracked(Collections.singletonList(
+                            SessionResultUntracked.builder().itemTemplateId(1L).build()))
+                    .build()
+                    .recordsNothing());
+            assertFalse(full().toBuilder().partial(false).overflow(0L).build().recordsNothing());
         }
 
         @Test

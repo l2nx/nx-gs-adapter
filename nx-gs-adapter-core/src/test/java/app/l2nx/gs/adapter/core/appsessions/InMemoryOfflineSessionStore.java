@@ -25,6 +25,10 @@ final class InMemoryOfflineSessionStore implements OfflineSessionStore {
     final Map<UUID, Instant> endPublishedAt = new HashMap<UUID, Instant>();
     /** The {@code result} column; absent means {@code NULL}. */
     final Map<UUID, String> results = new HashMap<UUID, String>();
+    /** The {@code result_sequence} column; absent means {@code NULL}. */
+    final Map<UUID, Integer> sequences = new HashMap<UUID, Integer>();
+
+    int failSequenceWrites;
 
     int resultReads;
     int failResultReads;
@@ -218,13 +222,24 @@ final class InMemoryOfflineSessionStore implements OfflineSessionStore {
     volatile @Nullable Runnable afterUnpublishedRead;
 
     @Override
-    public void close(UUID id, long activeMs, Instant endedAt, LogoutReason reason, @Nullable String resultJson) {
-        closeLocked(id, activeMs, endedAt, reason, resultJson);
+    public void close(
+            UUID id,
+            long activeMs,
+            Instant endedAt,
+            LogoutReason reason,
+            @Nullable String resultJson,
+            @Nullable Integer resultSequence) {
+        closeLocked(id, activeMs, endedAt, reason, resultJson, resultSequence);
         runHook(afterClose);
     }
 
     private synchronized void closeLocked(
-            UUID id, long activeMs, Instant endedAt, LogoutReason reason, @Nullable String resultJson) {
+            UUID id,
+            long activeMs,
+            Instant endedAt,
+            LogoutReason reason,
+            @Nullable String resultJson,
+            @Nullable Integer resultSequence) {
         if (failCloses > 0) {
             failCloses--;
             throw new OfflineSessionStoreException("simulated close failure", new RuntimeException());
@@ -239,6 +254,15 @@ final class InMemoryOfflineSessionStore implements OfflineSessionStore {
                             .endReason(reason)
                             .build());
             setResult(id, resultJson);
+            setSequence(id, resultSequence);
+        }
+    }
+
+    private void setSequence(UUID id, @Nullable Integer sequence) {
+        if (sequence == null) {
+            sequences.remove(id);
+        } else {
+            sequences.put(id, sequence);
         }
     }
 
@@ -251,27 +275,42 @@ final class InMemoryOfflineSessionStore implements OfflineSessionStore {
     }
 
     @Override
-    public synchronized @Nullable String readResult(UUID id) {
+    public synchronized StoredResult readResult(UUID id) {
         resultReads++;
         if (failResultReads > 0) {
             failResultReads--;
             throw new OfflineSessionStoreException("simulated result read failure", new RuntimeException());
         }
-        return results.get(id);
+        return new StoredResult(results.get(id), sequences.get(id));
     }
 
     @Override
-    public synchronized void writeOpenResults(Map<UUID, @Nullable String> resultJsonById) {
+    public synchronized void writeOpenResults(Map<UUID, StoredResult> resultsById) {
         if (failResultWrites > 0) {
             failResultWrites--;
             throw new OfflineSessionStoreException("simulated result write failure", new RuntimeException());
         }
         resultWriteBatches++;
-        for (Map.Entry<UUID, String> e : resultJsonById.entrySet()) {
+        for (Map.Entry<UUID, StoredResult> e : resultsById.entrySet()) {
             OfflineSession row = rows.get(e.getKey());
             if (row != null && row.isOpen()) {
-                setResult(e.getKey(), e.getValue());
+                setResult(e.getKey(), e.getValue().json);
+                if (e.getValue().sequence != null) {
+                    sequences.put(e.getKey(), e.getValue().sequence);
+                }
             }
+        }
+    }
+
+    @Override
+    public synchronized void writeNextSequence(UUID id, int next) {
+        if (failSequenceWrites > 0) {
+            failSequenceWrites--;
+            throw new OfflineSessionStoreException("simulated sequence write failure", new RuntimeException());
+        }
+        OfflineSession row = rows.get(id);
+        if (row != null && row.isOpen()) {
+            sequences.put(id, next);
         }
     }
 
