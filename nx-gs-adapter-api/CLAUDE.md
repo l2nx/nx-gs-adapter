@@ -32,7 +32,7 @@ Root package `app.l2nx.gs.adapter.api`.
 | `kafka.events.<family>`        | outbound discrete-fact / snapshot event DTOs, grouped by family                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | per family                  |
 | `kafka.commands.<group>`       | inbound command DTOs; the package root holds `NxCommand`, `CommandInitiator`, `CommandResult`, `CommandStatus` (+ nested `Tier`), `CommandProblem` and the `OwnerVerified` marker                                                                                                                                                                                                                                                                                                                                                                                    | 009                         |
 | `kafka.ops`                    | `HeartbeatEvent`; its stats and state payloads in `kafka.ops.model`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 001                         |
-| `domain`                       | game vocabulary and value objects shared by wire forms; `domain.item`: `ItemSnapshot`, `ItemAugmentation`, `ItemSource`, `ItemSkillType`; `domain.character`: `CharacterSnapshot`, `ExperienceSource`, `ActivityType`, `CharacterLockType`, `clazz` (`CharacterClass`, `CharacterClassRef`, ...); `domain.clan`: `ClanSnapshot`, `ClanSubunitType`; `domain.clan.division`: `ClanDivisionPartType`, `ClanDivisionPartKey`, `ClanDivisionCode` (the code validator); `domain.alliance`: `AllianceSnapshot`; `domain.residence`: `ResidenceSiege`; `domain.world`: `LocationType`; `domain.server`: `Chronicle` | 018, 022, 034, 042-045, 047, 050 |
+| `domain`                       | game vocabulary and value objects shared by wire forms; `domain.item`: `ItemSnapshot`, `ItemAugmentation`, `ItemSource`, `ItemSkillType`; `domain.character`: `CharacterSnapshot`, `ExperienceSource`, `ActivityType`, `CharacterLockType`, `clazz` (`CharacterClass`, `CharacterClassRef`, ...); `domain.clan`: `ClanSnapshot`, `ClanSubunitType`; `domain.clan.division`: `ClanDivisionPartType`, `ClanDivisionPartKey`, `ClanDivisionCode` (the code validator); `domain.alliance`: `AllianceSnapshot`; `domain.party`: `PartySnapshot`; `domain.command.channel`: `CommandChannelSnapshot`; `domain.npc`: `NpcRespawnRule`, NPC vocabularies; `domain.residence`: `ResidenceSiege`; `domain.world`: `LocationType`, `KillerType`; `domain.server`: `Chronicle` | 014, 018, 022, 034, 042-045, 047, 050 |
 | `spi`                          | `AdapterModule`, the two contexts, package-private `NoOp*`; sub-packages `provider`, `model` (+ `model.session`, `model.appsettings`, `model.receipt`), `capability`                                                                                                                                                                                                                                                                                                                                                                                                 | 002, 034                    |
 
 Current entity / family / group names (the directory listing is authoritative — check it before
@@ -49,7 +49,7 @@ assuming):
   routed by entity name)
 - **settings sync**: `app` (entity name `appsettings`), `game` (entity name `gamesettings`)
 - **events**: `account`, `castle`, `character`, `characterlog`, `chat`, `clan` (+ `clan.division`), `clanhall`, `fortress`, `gameevents`,
-  `mail`, `olympiad`, `premiumpurchase`, `privatestore`, `privatetrade`, `raid`, `schedule`,
+  `mail`, `npc`, `olympiad`, `premiumpurchase`, `privatestore`, `privatetrade`, `schedule`,
   `server.online` (family key `serveronline`), `sync`; `push` — facts published by platform services (not the host) to
   `<tenant>.push.events` for nx-social pushes
 - **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.teleport` (`TeleportCharacterCommand`, `CancelTeleportCommand`), `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `clan.division`, `gd`, `item`,
@@ -120,7 +120,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   spec 005 R12; runtime-sync-core 0.7.0+, spec 006 R5 SC1): consumers order the sync streams against command replies
   stamped with the host time of a change (`BanResult.observedAt`) by it, on one host clock.
 - **Closed vocabularies are enums, constant name on the wire.** `ActivityType`, `CharacterLockType` (`domain.character`),
-  `SessionSource`, `LogoutReason`, `KillerType`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`, `TeleportRefusalReason`,
+  `SessionSource`, `LogoutReason`, `KillerType`, `NpcRespawnStatus`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`, `TeleportRefusalReason`,
   `SendChatMessageRefusalReason`, `ItemSource`, `ExperienceSource`, `ClanSubunitType`, `Chronicle` (identity only, no behaviour: the names
   are the platform's stored `game_servers.chronicle` values, chronicle-dependent player wording is platform data), `ItemSkillType` (item-template and item-option
   skills: the pairing of `chancePercent` / `minEnchantLevel` with the type is checked by the builders only, spec 030
@@ -141,9 +141,16 @@ They all live here so a host provider depends on the contracts artifact alone.
 - **A snapshot is what an item was, the event around it says what moved** (spec 042). `ItemSnapshot.attributes`: `null`
   = not reported, empty = none. `BuyLine` is the exception where the two mean the same: its optimistic lock compares
   `attributesForMatch()`, which reads empty as `null`. `CharacterSnapshot` (spec 045) is the same for a character, with
-  `ClanSnapshot` and its nested `AllianceSnapshot`: a `null` field means the source does not know it, never "erase".
+  `ClanSnapshot` and its nested `AllianceSnapshot`, `PartySnapshot` and `CommandChannelSnapshot` (group UUID required,
+  `leaderCharacterId` optional): a `null` field means the source does not know it, never "erase".
   On `CharacterDeathEvent` `killer` is set exactly with `killerType = CHARACTER`, `killerNpcId` exactly with `NPC`, and
   `pvpKillType` / `pvpKillContext` only with `killer`; the constructor checks it.
+- **`NpcDeathEvent` reflects the game's own drop-protection result** (spec 014): `participants[].damage` is only the
+  damage counted toward drop-protection and `dropOwner` the protection owner, both from the calculation that handed out
+  the drop; a group owner is `dropOwner.party` / `.commandChannel`. `participants`, `dropOwner`, `drops`: `null` =
+  unknown to the source (a headless source), empty = none. Its killer pairing is checked by the constructor, as on
+  `CharacterDeathEvent`. `NpcRespawnSnapshotEvent` is a full snapshot; `NpcRespawnRule` holds exactly one of `delay` /
+  `schedule` (RRULE, several `RRULE` lines are a union) plus an optional `window`, and `windowStartAt` needs a window.
 - **`characteractivityusage` is packed per character.** One row per `characterId`, payload = the COMPLETE set of that
   character's usage rows (`CharacterActivityUsagesDto`); the platform replaces the character's rows with it, so an
   empty list means "no rows", not "unchanged". At most one row per `(type, key)`.
@@ -259,7 +266,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   unknown / not set" and overwrites. Colors are only what the player set persistently, in RGB — never
   the color a host renders after its own overrides (spec 035).
 - **Partition keys are per event TYPE, not per family.** A family can mix keyed and round-robin
-  types (`raid`: `RaidKillEvent` keys on `bossNpcId`, `BossRespawnSnapshotEvent` uses `null`). The
+  types (`npc`: `NpcDeathEvent` keys on `npcTemplateId`, `NpcRespawnSnapshotEvent` uses `null`). The
   authoritative mapping is one `register(...)` line per type in adapter-core's `EventTypeRegistry` —
   read it there; the same file also holds the `Message-Type` value used for polymorphic dispatch.
 - **Augmentation chances are the host's own roll, not a model to replay.** `AugmentationOutcome.chancePercent` is the

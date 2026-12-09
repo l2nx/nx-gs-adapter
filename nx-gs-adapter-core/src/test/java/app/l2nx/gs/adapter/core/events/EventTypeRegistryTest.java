@@ -29,6 +29,9 @@ import app.l2nx.gs.adapter.api.kafka.events.mail.MailDeletedEvent;
 import app.l2nx.gs.adapter.api.kafka.events.mail.MailReadEvent;
 import app.l2nx.gs.adapter.api.kafka.events.mail.MailReturnedEvent;
 import app.l2nx.gs.adapter.api.kafka.events.mail.MailSentEvent;
+import app.l2nx.gs.adapter.api.kafka.events.npc.NpcDeathEvent;
+import app.l2nx.gs.adapter.api.kafka.events.npc.NpcRespawnSnapshotEvent;
+import app.l2nx.gs.adapter.api.kafka.events.npc.model.NpcRespawnEntry;
 import app.l2nx.gs.adapter.api.kafka.events.olympiad.*;
 import app.l2nx.gs.adapter.api.kafka.events.olympiad.model.OlympiadGameType;
 import app.l2nx.gs.adapter.api.kafka.events.olympiad.model.OlympiadMatchReason;
@@ -39,8 +42,6 @@ import app.l2nx.gs.adapter.api.kafka.events.privatestore.PrivateStoreStateEvent;
 import app.l2nx.gs.adapter.api.kafka.events.privatestore.model.PrivateStoreSide;
 import app.l2nx.gs.adapter.api.kafka.events.privatetrade.PrivateTradeFinishedEvent;
 import app.l2nx.gs.adapter.api.kafka.events.privatetrade.TradeParty;
-import app.l2nx.gs.adapter.api.kafka.events.raid.kill.RaidKillEvent;
-import app.l2nx.gs.adapter.api.kafka.events.raid.respawn.BossRespawnSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.server.online.ServerOnlineSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.server.online.ServerStartedEvent;
 import app.l2nx.gs.adapter.api.kafka.events.server.online.ServerStoppingEvent;
@@ -50,6 +51,7 @@ import app.l2nx.gs.commons.UUIDv7;
 import java.nio.ByteBuffer;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -95,8 +97,8 @@ class EventTypeRegistryTest {
                 Arguments.of(CharacterPresenceEvent.class, "character", "CharacterPresenceEvent"),
                 Arguments.of(CharacterDeathEvent.class, "character", "CharacterDeathEvent"),
                 Arguments.of(CharacterLogEvent.class, "characterlog", "CharacterLogEvent"),
-                Arguments.of(RaidKillEvent.class, "raid", "RaidKillEvent"),
-                Arguments.of(BossRespawnSnapshotEvent.class, "raid", "BossRespawnSnapshotEvent"),
+                Arguments.of(NpcDeathEvent.class, "npc", "NpcDeathEvent"),
+                Arguments.of(NpcRespawnSnapshotEvent.class, "npc", "NpcRespawnSnapshotEvent"),
                 Arguments.of(CastleSnapshotEvent.class, "castle", "CastleSnapshotEvent"),
                 Arguments.of(SiegeFinishedEvent.class, "castle", "SiegeFinishedEvent"),
                 Arguments.of(FortressSnapshotEvent.class, "fortress", "FortressSnapshotEvent"),
@@ -164,9 +166,9 @@ class EventTypeRegistryTest {
                                 .build(),
                         0x1_0000_0001L),
                 keyed(
-                        RaidKillEvent.builder()
+                        NpcDeathEvent.builder()
                                 .eventId(UUIDv7.generate())
-                                .bossNpcId(29028)
+                                .npcTemplateId(29028)
                                 .build(),
                         29028L),
                 keyed(
@@ -277,6 +279,10 @@ class EventTypeRegistryTest {
                         .build()),
                 unkeyed(ClanDivisionSnapshotEvent.builder()
                         .eventId(UUIDv7.generate())
+                        .build()),
+                unkeyed(NpcRespawnSnapshotEvent.builder()
+                        .eventId(UUIDv7.generate())
+                        .npcs(Collections.<NpcRespawnEntry>emptyList())
                         .build()));
     }
 
@@ -293,7 +299,7 @@ class EventTypeRegistryTest {
                 "privatestore",
                 "character",
                 "characterlog",
-                "raid",
+                "npc",
                 "castle",
                 "fortress",
                 "clanhall",

@@ -56,7 +56,7 @@ the slice's contract from its supporting types. The same smell exists inside cor
   | `kafka.events.privatestore`    | `SellStoreLine`, `BuyStoreLine`, `StoreState`, `TradeLine`, `PrivateStoreSide`, `PrivateStoreMetadataKey`, `PrivateStoreMetadata`, `PrivateStoreFee` |
   | `kafka.events.premiumpurchase` | `Payment`, `PurchaseItem`, `PurchaseService`, `PremiumService`                                                                                    |
   | `kafka.events.olympiad`        | `OlympiadGameType`, `OlympiadMatchReason`, `OlympiadMatchResult`                                                                                     |
-  | `kafka.events.character`       | `KillerType`, `PvpKillType`, `PvpKillContext`, `LogoutReason`, `SessionSource` (lenient `fromToken`)                                                  |
+  | `kafka.events.character`       | `KillerType` (later moved to `domain.world`, [`014`](014-events-npc.md)), `PvpKillType`, `PvpKillContext`, `LogoutReason`, `SessionSource` (lenient `fromToken`) |
   | `kafka.events.server.online`   | `ServerOnlineBucket`, `WellKnownServerStartMetadata`                                                                                                 |
   | `kafka.ops`                    | `AdapterType`, `ChangesSummary`, `CommandsStats`, `EntityState`, `EntityStats`, `EventsStats`, `ModuleStates`, `ModuleStatus`, `PoolStats`           |
   | `kafka.sync.runtime.character` | `CharacterEffect`, `CharacterEffectOffline`, `Intention`                                                                                             |

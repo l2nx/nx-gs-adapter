@@ -2,15 +2,15 @@ package app.l2nx.gs.adapter.api.domain.character;
 
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.domain.clan.ClanSnapshot;
+import app.l2nx.gs.adapter.api.domain.command.channel.CommandChannelSnapshot;
+import app.l2nx.gs.adapter.api.domain.party.PartySnapshot;
 import java.util.Objects;
-import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A character as it was at an event. Only {@code characterId} is required: {@code null} elsewhere means unknown, never
- * "erase". {@code reflectionId} {@code null}: open world or unknown; {@code clan} {@code null}: no clan or unknown.
- * {@code reputation} is signed as {@code CharacterDbDto.reputation}. Gson bypasses the constructor, so a consumer
- * re-checks what it depends on.
+ * Only {@code characterId} is required: {@code null} elsewhere means unknown, never "erase" ({@code reflectionId}:
+ * open world or unknown; group fields: not in one, or unknown). Leader = {@code leaderCharacterId == characterId}.
+ * Gson bypasses the constructor, so a consumer re-checks what it depends on.
  */
 public final class CharacterSnapshot {
 
@@ -24,8 +24,8 @@ public final class CharacterSnapshot {
     private final @Nullable Integer y;
     private final @Nullable Integer z;
     private final @Nullable Long reflectionId;
-    private final @Nullable UUID partyId;
-    private final @Nullable UUID commandChannelId;
+    private final @Nullable PartySnapshot party;
+    private final @Nullable CommandChannelSnapshot commandChannel;
     private final @Nullable ClanSnapshot clan;
 
     public CharacterSnapshot(
@@ -39,8 +39,8 @@ public final class CharacterSnapshot {
             @Nullable Integer y,
             @Nullable Integer z,
             @Nullable Long reflectionId,
-            @Nullable UUID partyId,
-            @Nullable UUID commandChannelId,
+            @Nullable PartySnapshot party,
+            @Nullable CommandChannelSnapshot commandChannel,
             @Nullable ClanSnapshot clan) {
         if (characterId <= 0L) {
             throw new IllegalArgumentException("characterId must be positive, got " + characterId);
@@ -55,8 +55,8 @@ public final class CharacterSnapshot {
         this.y = y;
         this.z = z;
         this.reflectionId = reflectionId;
-        this.partyId = partyId;
-        this.commandChannelId = commandChannelId;
+        this.party = party;
+        this.commandChannel = commandChannel;
         this.clan = clan;
     }
 
@@ -100,12 +100,12 @@ public final class CharacterSnapshot {
         return reflectionId;
     }
 
-    public @Nullable UUID getPartyId() {
-        return partyId;
+    public @Nullable PartySnapshot getParty() {
+        return party;
     }
 
-    public @Nullable UUID getCommandChannelId() {
-        return commandChannelId;
+    public @Nullable CommandChannelSnapshot getCommandChannel() {
+        return commandChannel;
     }
 
     public @Nullable ClanSnapshot getClan() {
@@ -124,8 +124,8 @@ public final class CharacterSnapshot {
                 .y(y)
                 .z(z)
                 .reflectionId(reflectionId)
-                .partyId(partyId)
-                .commandChannelId(commandChannelId)
+                .party(party)
+                .commandChannel(commandChannel)
                 .clan(clan);
     }
 
@@ -148,8 +148,8 @@ public final class CharacterSnapshot {
                 && Objects.equals(y, that.y)
                 && Objects.equals(z, that.z)
                 && Objects.equals(reflectionId, that.reflectionId)
-                && Objects.equals(partyId, that.partyId)
-                && Objects.equals(commandChannelId, that.commandChannelId)
+                && Objects.equals(party, that.party)
+                && Objects.equals(commandChannel, that.commandChannel)
                 && Objects.equals(clan, that.clan);
     }
 
@@ -166,8 +166,8 @@ public final class CharacterSnapshot {
                 y,
                 z,
                 reflectionId,
-                partyId,
-                commandChannelId,
+                party,
+                commandChannel,
                 clan);
     }
 
@@ -183,8 +183,8 @@ public final class CharacterSnapshot {
                 + ", y=" + y
                 + ", z=" + z
                 + ", reflectionId=" + reflectionId
-                + ", partyId=" + partyId
-                + ", commandChannelId=" + commandChannelId
+                + ", party=" + party
+                + ", commandChannel=" + commandChannel
                 + ", clan=" + clan + "]";
     }
 
@@ -199,8 +199,8 @@ public final class CharacterSnapshot {
         private @Nullable Integer y;
         private @Nullable Integer z;
         private @Nullable Long reflectionId;
-        private @Nullable UUID partyId;
-        private @Nullable UUID commandChannelId;
+        private @Nullable PartySnapshot party;
+        private @Nullable CommandChannelSnapshot commandChannel;
         private @Nullable ClanSnapshot clan;
 
         public Builder characterId(long characterId) {
@@ -253,13 +253,13 @@ public final class CharacterSnapshot {
             return this;
         }
 
-        public Builder partyId(@Nullable UUID partyId) {
-            this.partyId = partyId;
+        public Builder party(@Nullable PartySnapshot party) {
+            this.party = party;
             return this;
         }
 
-        public Builder commandChannelId(@Nullable UUID commandChannelId) {
-            this.commandChannelId = commandChannelId;
+        public Builder commandChannel(@Nullable CommandChannelSnapshot commandChannel) {
+            this.commandChannel = commandChannel;
             return this;
         }
 
@@ -280,8 +280,8 @@ public final class CharacterSnapshot {
                     y,
                     z,
                     reflectionId,
-                    partyId,
-                    commandChannelId,
+                    party,
+                    commandChannel,
                     clan);
         }
     }

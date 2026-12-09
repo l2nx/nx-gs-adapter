@@ -19,7 +19,7 @@ says where the item went and how much of it moved.
 ## Requirements
 
 > Siblings: [`043-session-results`](043-session-results.md) (`uniques` carry the snapshot),
-> [`025-chat-events`](025-chat-events.md), [`014-events-raid`](014-events-raid.md),
+> [`025-chat-events`](025-chat-events.md), [`014-events-npc`](014-events-npc.md),
 > [`026-item-augmentation-sync`](026-item-augmentation-sync.md),
 > [`039-private-store-state-event`](039-private-store-state-event.md),
 > [`009-commands/catalog.md`](009-commands/catalog.md).
@@ -36,8 +36,9 @@ says where the item went and how much of it moved.
 - [done] R5. `ChatItemSnapshot` and `ItemAttributeDbDto` MUST be removed from the api.
 - [done] R6. `StoreLine` MUST split into one class per side: a sell line carries a snapshot, a buy line carries a
   template with no instance.
-- [done] R7. `RaidDropItem` MUST stay a template reference and name it `itemTemplateId`: the raid rolled a template,
-  and no instance is known when the drop is recorded.
+- [done] R7. A rolled NPC drop MUST stay a template reference and name it `itemTemplateId`: the roll produced a
+  template, and no instance is known when the drop is recorded. Carried by `RaidDropItem` in this release, by
+  `NpcDeathDrop` since the `npc` family ([`014`](014-events-npc.md)).
 - [done] R8. `ItemDbDto.attributes` MUST become `Map<Attribute, Integer>`, the form the other item DTOs already use.
 - [done] R9. `charId` MUST become `characterId` on every item command and result
   ([Item commands](#item-commands)).
@@ -195,7 +196,7 @@ as `nx-gameservers/docs/archive/093-item-snapshot-migration.md` describes.
   `kafka.sync.db.item.ItemAugmentationDbDto`, `kafka.events.privatestore.model.StoreLine`.
 
 Living specs of the migrated forms change in the same commit as the code: `009-commands/catalog.md`,
-`009-commands/accept-mail.md`, `014-events-raid.md`, `025-chat-events.md` (R18), `026-item-augmentation-sync.md`,
+`009-commands/accept-mail.md`, `014-events-npc.md`, `025-chat-events.md` (R18), `026-item-augmentation-sync.md`,
 `039-private-store-state-event.md`, plus `nx-gs-adapter-api/CLAUDE.md`.
 
 ### Decisions
@@ -203,7 +204,7 @@ Living specs of the migrated forms change in the same commit as the code: `009-c
 - **The snapshot holds no location, owner or moved quantity.** The same item in the same state appears in a movement, a
   line and a session result; those facts differ per event, and a field on the snapshot would be read as the item's own.
   `count` is the stack at that moment, kept because chat links and uniques need it.
-- **`RaidDropItem` is not a snapshot.** Its `itemId` was a template all along, and a roll has no instance yet. A
+- **A rolled drop (`RaidDropItem`, now `NpcDeathDrop`) is not a snapshot.** Its `itemId` was a template all along, and a roll has no instance yet. A
   snapshot would force a fake `itemId`; the field takes the name the canon gives a template reference instead.
 - **Two store line classes, not an optional `itemId`.** A buy line never has an instance, so one class would keep a
   nullable id and could not require a snapshot on the sell side. Two classes cannot share one Gson-decoded list, hence

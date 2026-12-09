@@ -175,7 +175,7 @@ including the `nx-tenants` integration tests. Consumer topic patterns stay ancho
 
 **No account login on the wire.** The platform resolves character → account through
 `gs_characters.account_name`, indexed since its `v1.4.1`. Carrying it would duplicate a fact the
-consumer already owns, against the same rule that keeps names off `RaidActor`.
+consumer already owns, against the same rule that keeps NPC names off `NpcDeathEvent`.
 
 **Transition detection in the publisher, not at the call sites.** The 14 `setClassId` call sites each
 carry their own `if (level() == 2) … else if (level() == 3)` branch today, and not one has a branch
@@ -225,5 +225,5 @@ ordering is not optional.
 
 - `nx-gameservers/docs/specs/071-character-log.md` — platform-side ingest, storage and consumers.
 - `nx-gameservers/docs/specs/070-event-publishing-reliability.md` — why R6 uses `EventDrops`.
-- [`messaging`](008-messaging.md), [`events-raid`](014-events-raid.md) — the wire pattern this family
+- [`messaging`](008-messaging.md), [`events-npc`](014-events-npc.md) — the wire pattern this family
   follows.

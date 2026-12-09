@@ -538,7 +538,7 @@ public final class NxAdapter {
     private static NxEvents startEventsPublisher(UUID serverId, MessagingTopics messagingTopics) {
         if (failEventsBootstrapForTesting) {
             throw new NoClassDefFoundError(
-                    "app/l2nx/gs/adapter/api/kafka/events/raid/RaidKillEvent (simulated classpath skew)");
+                    "app/l2nx/gs/adapter/api/kafka/events/npc/NpcDeathEvent (simulated classpath skew)");
         }
         EventsPublisher previous = eventsPublisher;
         if (previous != null) {

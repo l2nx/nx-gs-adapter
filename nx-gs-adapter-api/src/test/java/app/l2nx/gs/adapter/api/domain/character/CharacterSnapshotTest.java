@@ -10,6 +10,8 @@ import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import app.l2nx.gs.adapter.api.domain.clan.ClanSnapshot;
+import app.l2nx.gs.adapter.api.domain.command.channel.CommandChannelSnapshot;
+import app.l2nx.gs.adapter.api.domain.party.PartySnapshot;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
@@ -36,8 +38,14 @@ class CharacterSnapshotTest {
                 .y(148_638)
                 .z(-3_473)
                 .reflectionId(12L)
-                .partyId(UUID.fromString("018f5fa3-1e3d-7000-8000-0000000000a1"))
-                .commandChannelId(UUID.fromString("018f5fa3-1e3d-7000-8000-0000000000c1"))
+                .party(PartySnapshot.builder()
+                        .partyId(UUID.fromString("018f5fa3-1e3d-7000-8000-0000000000a1"))
+                        .leaderCharacterId(5_000_000_001L)
+                        .build())
+                .commandChannel(CommandChannelSnapshot.builder()
+                        .commandChannelId(UUID.fromString("018f5fa3-1e3d-7000-8000-0000000000c1"))
+                        .leaderCharacterId(5_000_000_002L)
+                        .build())
                 .clan(ClanSnapshot.builder()
                         .clanId(909L)
                         .name("Hellbound")
@@ -72,8 +80,8 @@ class CharacterSnapshotTest {
             assertNull(actual.getPvpFlag());
             assertNull(actual.getX());
             assertNull(actual.getReflectionId());
-            assertNull(actual.getPartyId());
-            assertNull(actual.getCommandChannelId());
+            assertNull(actual.getParty());
+            assertNull(actual.getCommandChannel());
             assertNull(actual.getClan());
         }
 
@@ -120,6 +128,11 @@ class CharacterSnapshotTest {
             assertTrue(json.contains("\"characterId\":5000000001"), json);
             assertTrue(json.contains("\"clazz\":{\"clazz\":\"EVA_SAINT\",\"tier\":\"THIRD\"}"), json);
             assertTrue(json.contains("\"alliance\":{\"allianceId\":77,\"name\":\"Aden\"}"), json);
+            assertTrue(
+                    json.contains("\"party\":{\"partyId\":\"018f5fa3-1e3d-7000-8000-0000000000a1\","
+                            + "\"leaderCharacterId\":5000000001}"),
+                    json);
+            assertTrue(json.contains("\"commandChannel\":{\"commandChannelId\":"), json);
             assertEquals(expected, gson.fromJson(json, CharacterSnapshot.class));
         }
 

@@ -90,7 +90,8 @@ bot), operators (server-status menu section), and platform-side consumers
   constructor parameter names preserved for Gson `-parameters` deserialization.
   The position lives in each snapshot; the event carries no location of its own.
 
-- [wip] R2. `KillerType` ships as a closed enum next to the event. The open
+- [wip] R2. `KillerType` ships as a closed enum. It lives in `domain.world`, shared with `NpcDeathEvent`
+  ([`014`](014-events-npc.md); moved there from `kafka.events.character.model` in the `npc` release). The open
   `metadata` map, `WellKnownDeathMetadata`, `WellKnownKillerTypes` and
   `WellKnownFarmModes` were removed in the same api release; the old-to-new value
   table is in [`044`](044-chronicle-agnostic-contract-delivery.md) §3.
@@ -435,7 +436,7 @@ bot), operators (server-status menu section), and platform-side consumers
 - Reference family + publisher pattern (snapshot-style, host-pushed):
   [`docs/specs/011-events-online-snapshot.md`](011-events-online-snapshot.md)
 - Reference family + publisher pattern (multi-event family, discrete fact +
-  snapshot): [`docs/specs/014-events-raid.md`](014-events-raid.md)
+  snapshot), same killer scheme: [`docs/specs/014-events-npc.md`](014-events-npc.md)
 - nx-tenants `/connect`:
   `app.l2nx.tenants.api.rest.adapter.AdapterController.connect()`
 - Kafka topic runbooks: `nx-infra/komodo/l2nx/{prod,dev}-kafka/tenants/`

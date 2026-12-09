@@ -7,8 +7,7 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Weekly "every weekday(s) at HH:MM" rule(s) for a tracked activity (boss respawn, siege, event), derived
- * by the host from its cron config. A {@code null} schedule on the entry means the activity is not
+ * Weekly "every weekday(s) at HH:MM" rules. A {@code null} schedule on the entry means the activity is not
  * expressible as a weekly rule; the consumer then relies on the entry's next-occurrence instant alone.
  */
 public final class RecurringSchedule {

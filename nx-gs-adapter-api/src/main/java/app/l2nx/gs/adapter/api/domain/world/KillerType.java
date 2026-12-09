@@ -1,14 +1,13 @@
 package app.l2nx.gs.adapter.api.domain.world;
 
-/** Who killed a character; closed, the wire value is the constant name. */
 public enum KillerType {
 
-    /** Another character; a kill by its pet or summon counts for the owner. */
+    /** A character; a kill by its pet or summon counts for the owner. */
     CHARACTER,
 
-    /** Any NPC; whether it is a raid or epic boss a consumer resolves from the NPC template of {@code killerNpcId}. */
+    /** Any NPC; raid or epic boss status comes from the NPC template the event names. */
     NPC,
 
-    /** The character itself: its own skill, a fall, the environment. */
+    /** The victim itself: its own skill (a self-destruct), a fall, the environment. */
     SELF
 }

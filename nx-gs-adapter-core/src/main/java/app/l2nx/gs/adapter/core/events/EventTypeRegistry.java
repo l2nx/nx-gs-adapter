@@ -16,14 +16,14 @@ import app.l2nx.gs.adapter.api.kafka.events.clanhall.ClanHallSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.fortress.FortressSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.gameevents.GameEventSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.mail.*;
+import app.l2nx.gs.adapter.api.kafka.events.npc.NpcDeathEvent;
+import app.l2nx.gs.adapter.api.kafka.events.npc.NpcRespawnSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.olympiad.HeroGrantedEvent;
 import app.l2nx.gs.adapter.api.kafka.events.olympiad.OlympiadMatchResultEvent;
 import app.l2nx.gs.adapter.api.kafka.events.premiumpurchase.PremiumPurchaseEvent;
 import app.l2nx.gs.adapter.api.kafka.events.privatestore.PrivateStorePurchaseEvent;
 import app.l2nx.gs.adapter.api.kafka.events.privatestore.PrivateStoreStateEvent;
 import app.l2nx.gs.adapter.api.kafka.events.privatetrade.PrivateTradeFinishedEvent;
-import app.l2nx.gs.adapter.api.kafka.events.raid.kill.RaidKillEvent;
-import app.l2nx.gs.adapter.api.kafka.events.raid.respawn.BossRespawnSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.server.online.ServerOnlineSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.server.online.ServerStartedEvent;
 import app.l2nx.gs.adapter.api.kafka.events.server.online.ServerStoppingEvent;
@@ -100,10 +100,10 @@ final class EventTypeRegistry {
         register(
                 map,
                 families,
-                RaidKillEvent.class,
-                "raid",
-                evt -> LongBytes.bigEndian(((RaidKillEvent) evt).getBossNpcId()));
-        register(map, families, BossRespawnSnapshotEvent.class, "raid", evt -> null);
+                NpcDeathEvent.class,
+                "npc",
+                evt -> LongBytes.bigEndian(((NpcDeathEvent) evt).getNpcTemplateId()));
+        register(map, families, NpcRespawnSnapshotEvent.class, "npc", evt -> null);
         register(map, families, CastleSnapshotEvent.class, "castle", evt -> null);
         register(
                 map,
