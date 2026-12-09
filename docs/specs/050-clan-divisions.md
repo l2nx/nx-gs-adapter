@@ -20,8 +20,8 @@ of the server with its parts and every clan holding at least one part, each with
 partial clan and repair it with the same command. A part also names what it opens: the castles of a siege part, the
 bosses a shared boss list covers. It publishes on change, after a platform command and after an in-game edit alike,
 plus a heartbeat. The platform changes membership with one command, `ChangeClanDivisionsCommand`: the parts to add and
-the parts to remove for one clan, applied all or nothing. The host only executes it; which combinations are allowed is
-the platform's policy, checked before the command is sent.
+the parts to remove for one clan, applied all or nothing. The host only executes it; the platform decides what to
+send (today: a move, so a clan ends up in one division with every part).
 
 ```mermaid
 flowchart TB
@@ -127,14 +127,12 @@ a key is the part's JSON without the lists.
 - **Change command with `add` and `remove`, not a full set** (owner, 2026-12-08): a move is one atomic command, and a
   command never overwrites an in-game edit the admin has not seen yet. Rejected: a full set per clan (overwrites
   concurrent edits), separate add and remove commands (a move would not be atomic).
-- **The command addresses parts, not whole divisions** (owner, 2026-12-08): staff need a partial assign as well as a
-  whole one, and a whole division is just every part the snapshot lists. Was: codes of whole divisions, the host
-  writing every part (no partial assign from the admin panel).
-- **Allowed combinations are platform policy, not a host rule** (owner, 2026-12-08): which divisions a clan may hold
-  together differs per tenant and changes without a host release; the adapter carries no game rules. The host checks
-  only that a division and a part exist. Was: the host refused a conflicting set (`DIVISION_CONFLICT`). The platform
-  checks against its mirror, so an in-game edit inside one snapshot tick is not seen; GM commands in the game never
-  went through the rule anyway.
+- **The command addresses parts, not whole divisions** (owner, 2026-12-08): a whole division is just every part the
+  snapshot lists, and repairing a partial clan is adding the parts it lacks. The platform computes the parts of a move
+  from its mirror (2026-12-09), so the wire stays as is. Was: codes of whole divisions, the host writing every part.
+- **No combination rule on the host** (owner, 2026-12-08): the adapter carries no game rules; the host checks only
+  that a division and a part exist. Was: the host refused a conflicting set (`DIVISION_CONFLICT`). The platform's own
+  combination policy was dropped on 2026-12-09: a move leaves one division, so no pair can arise.
 - **What a part opens travels with it** (`castleIds`, `npcIds`): a part named only "sieges" or "epic bosses" tells
   staff nothing about which castles or bosses it covers, and the platform cannot read the host's tables. Rejected: the
   lists on the division entry (a division may have two shared boss lists, the mapping to parts would be lost), the
