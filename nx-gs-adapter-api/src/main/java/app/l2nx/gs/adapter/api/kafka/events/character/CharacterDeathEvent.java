@@ -2,7 +2,7 @@ package app.l2nx.gs.adapter.api.kafka.events.character;
 
 import app.l2nx.gs.adapter.api.domain.character.ActivityType;
 import app.l2nx.gs.adapter.api.domain.character.CharacterSnapshot;
-import app.l2nx.gs.adapter.api.kafka.events.character.model.KillerType;
+import app.l2nx.gs.adapter.api.domain.world.KillerType;
 import app.l2nx.gs.adapter.api.kafka.events.character.model.PvpKillContext;
 import app.l2nx.gs.adapter.api.kafka.events.character.model.PvpKillType;
 import java.util.Objects;

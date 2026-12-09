@@ -1,4 +1,4 @@
-package app.l2nx.gs.adapter.api.kafka.events.character.model;
+package app.l2nx.gs.adapter.api.domain.world;
 
 /** Who killed a character; closed, the wire value is the constant name. */
 public enum KillerType {
