@@ -38,10 +38,10 @@ shape every host can fill without naming a build, and a consumer must tell "the 
 
 ## Requirements
 
-- [todo] R1. The api MUST carry `AutoHuntDbDto` in package `kafka.sync.db.character` (flat entity package,
+- [done] R1. The api MUST carry `AutoHuntDbDto` in package `kafka.sync.db.character` (flat entity package,
   [`034`](034-api-package-layout.md)), `ENTITY_NAME = "autohunt"`, and its model records `AutoHuntSettings` and
   `AutoHuntZoneCenter` in the same package's `model`.
-- [todo] R2. `AutoHuntDbDto` fields:
+- [done] R2. `AutoHuntDbDto` fields:
 
   | Field         | Type                  | Required | Notes                                                                                   |
   | ------------- | --------------------- | -------- | --------------------------------------------------------------------------------------- |
@@ -50,7 +50,7 @@ shape every host can fill without naming a build, and a consumer must tell "the 
   | `settings`    | `AutoHuntSettings`    | yes      | R3                                                                                      |
   | `zoneCenter`  | `AutoHuntZoneCenter?` | no       | `x`, `y`, `z` (`int`) of the hunting zone centre; `null` when the game does not tell it |
 
-- [todo] R3. `AutoHuntSettings`. Core concepts are required; every other concept is nullable, `null` = the server has
+- [done] R3. `AutoHuntSettings`. Core concepts are required; every other concept is nullable, `null` = the server has
   no such setting (not "off"):
 
   | Field                 | Type                  | Required | Concept                                                                       |
@@ -77,7 +77,7 @@ shape every host can fill without naming a build, and a consumer must tell "the 
   | `townMode`            | `Boolean?`            | no       | Auto hunt mode inside towns                                                   |
   | `offlineOnDisconnect` | `Boolean?`            | no       | The game moves the character into offline auto hunt when its connection drops |
 
-- [todo] R4. Closed enums (values reviewed by the owner before code; a new value is an api release):
+- [done] R4. Closed enums (values reviewed by the owner before code; a new value is an api release):
   `AutoHuntTargetMode` = `ANY`, `MONSTER`, `CHARACTER`, `NPC`, `COUNTERATTACK`; `AutoHuntRangePreset` = `SHORT`,
   `LONG`; `AutoHuntAoeMode` = `OFF`, `SKILL_RADIUS`, `ZONE_RADIUS`.
 - [todo] R5. A host MUST publish the row whenever the game reports the state: when the character enters the world,

@@ -9,6 +9,9 @@ import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import app.l2nx.gs.adapter.api.domain.item.ItemSnapshot;
+import app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.StartAutoHuntCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.StopAutoHuntCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.UpdateAutoHuntSettingsCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.character.clazz.change.ChangeCharacterClassCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.character.revive.ReviveCharacterCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.character.revive.model.RestartPoint;
@@ -31,6 +34,7 @@ import app.l2nx.gs.adapter.api.kafka.commands.privatestore.StopPrivateStoreComma
 import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.BuyLine;
 import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.SellLine;
 import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.WantedLine;
+import app.l2nx.gs.adapter.api.kafka.sync.db.character.AutoHuntDbDtoTest;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonDeserializer;
@@ -183,6 +187,28 @@ class OwnerVerifiedTest {
                         .ownerVerified(true)
                         .deadline(Instant.parse("2026-12-08T12:00:30Z"))
                         .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000032"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
+                Arguments.of(StartAutoHuntCommand.builder()
+                        .characterId(5)
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-12-09T12:00:00Z"))
+                        .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000041"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
+                Arguments.of(StopAutoHuntCommand.builder()
+                        .characterId(5)
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-12-09T12:00:00Z"))
+                        .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000042"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
+                Arguments.of(UpdateAutoHuntSettingsCommand.builder()
+                        .characterId(5)
+                        .settings(AutoHuntDbDtoTest.core().build())
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-12-09T12:00:00Z"))
+                        .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000043"))
                         .initiator(TestInitiators.USER)
                         .build()),
                 Arguments.of(StartOfflineFishingCommand.builder()

@@ -51,10 +51,10 @@ preset`, `hunting zone` (concepts, new). The new terms land in the nx-l2 public 
 
 **Must:**
 
-- [todo] R1. `StartAutoHuntCommand`, `StopAutoHuntCommand` and `UpdateAutoHuntSettingsCommand` MUST ship as
+- [done] R1. `StartAutoHuntCommand`, `StopAutoHuntCommand` and `UpdateAutoHuntSettingsCommand` MUST ship as
   `NxCommand`s in package `api.kafka.commands.character.autohunt`, routed by their simple names, with the result types `AutoHuntResult` (Start, Update) and `StopAutoHuntResult` (Stop). `AutoHuntRefusal` (the extension key) sits in the same package, `AutoHuntRefusalReason` in its
   `model/`.
-- [todo] R2. Payload of every command: the canonical protection, dedup and idempotency fields of a command that acts
+- [done] R2. Payload of every command: the canonical protection, dedup and idempotency fields of a command that acts
   on the world ([`offline-fishing.md`](offline-fishing.md) R2):
 
   | Field            | Type               | Required         | Notes                                                                       |
@@ -69,7 +69,7 @@ preset`, `hunting zone` (concepts, new). The new terms land in the nx-l2 public 
   after a session restore carries the service initiator. The constructors reject `null` required fields; Gson bypasses
   them, so the host re-validates (`VALIDATION_FAILED` without a reason).
 
-- [todo] R3. `AutoHuntResult { state }`: the `AutoHuntDbDto` the game confirmed after the command; Start and Update reply once the game
+- [done] R3. `AutoHuntResult { state }`: the `AutoHuntDbDto` the game confirmed after the command; Start and Update reply once the game
   reported the new state, never on sending. `StopAutoHuntResult { state, stopped }`: `stopped = false` when the auto hunt
   was not running, a success (idempotent) with the unchanged state, and nothing is sent to the game.
 - [todo] R4. Start uses the settings stored with the character; it takes none. To start with other settings the
@@ -80,7 +80,7 @@ preset`, `hunting zone` (concepts, new). The new terms land in the nx-l2 public 
 - [todo] R6. Execution follows the game. The host does what the game's own client does for the same click, with the
   game's conditions; it adds no rules of its own beyond the refusals of R7. Settings that only change the client's
   picture (zone circle, its style, skill panels) are kept as the game holds them.
-- [todo] R7. Refusals carry a reason under `AutoHuntRefusal.REASON` in `CommandProblem.extensions`, from the closed enum
+- [done] R7. Refusals carry a reason under `AutoHuntRefusal.REASON` in `CommandProblem.extensions`, from the closed enum
   `AutoHuntRefusalReason`:
 
   | Reason                 | When                                                                                          | Rail status         |
