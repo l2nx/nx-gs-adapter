@@ -63,6 +63,7 @@ work lives in [`TODO.md`](TODO.md). Retired specs: [`archive/`](archive/).
 | 050 | clan-divisions (`ClanDivisionSnapshotEvent` on family `clan`, host-owned set with `LocalizedText` names, `complete` flag; division `parts` (`SIEGE` / `EPIC_BOSS` / `RAID_BOSS` + boss `npcId`, with `castleIds` / `npcIds`) and partial clans with their `missing` keys; the command adds and removes parts, combination rules are the platform's; command in `009-commands/clan-divisions.md`) | 2026-12-08 | [spec](specs/050-clan-divisions.md) |
 | 051 | teleport-bookmark-sync (`TeleportBookmarksDbDto`, entity `teleportbookmarks` on the character topic: a character's complete `teleport-bookmark` list and `max`; command in `009-commands/teleport-character.md`) | 2026-12-08 | [spec](specs/051-teleport-bookmark-sync.md) |
 | 052 | character-cast (`CharacterRuntimeDto.cast`: the character's own cast, `startedAt` / `endsAt`, carried while it lasts, `null` clears) | 2026-12-08 | [spec](specs/052-character-cast.md) |
+| 053 | auto-hunt-sync (`AutoHuntDbDto`, entity `autohunt` on the character topic: `active`, `AutoHuntSettings` as concepts with nullable extensions (`null` = not on the server), `zoneCenter`; commands in `009-commands/auto-hunt.md`) | 2026-12-09 | [spec](specs/053-auto-hunt-sync.md) |
 
 Companion docs of the folder-form specs:
 
@@ -82,4 +83,4 @@ Companion docs of the folder-form specs:
 - `009-commands/<command>.md` — one per command family: `send-mail`, `send-player-mail`, `accept-mail`, `read-mail`,
   `ban`, `send-chat-message`, `character-admin`, `captcha`, `offline-fishing`, `item-modification` (also the app-phantom
   session type and the enchant / attribute / augmentation-fee catalog), `revive-character`, `change-character-class`, `session` (start, stop, account character sync), `clan-divisions`, `teleport-character` (teleport by a typed
-  destination, cancel of the cast).
+  destination, cancel of the cast), `auto-hunt` (start, stop, settings update).

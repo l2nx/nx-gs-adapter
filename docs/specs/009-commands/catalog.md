@@ -492,6 +492,26 @@ pending `TeleportCharacterCommand` answers `CAST_CANCELLED`. The game's cost alr
 **Errors.** No reasons of its own: only the rail statuses (`COMMAND_EXPIRED`, `VALIDATION_FAILED`,
 `UNSUPPORTED_COMMAND`, `UNAVAILABLE`).
 
+### `StartAutoHuntCommand`, `StopAutoHuntCommand`, `UpdateAutoHuntSettingsCommand`
+
+Planned. Package `character.autohunt`. Full contract and reason-code table: [`auto-hunt.md`](./auto-hunt.md); the
+state and the settings: [`053`](../053-auto-hunt-sync.md).
+
+**Purpose.** Turn a character's auto hunt on with the settings it has, turn it off, or write its complete settings,
+the way the game client does it. Owner-scoped: the player is `initiator.userId` (a start after a session restore: the
+service initiator). Idempotent by `idempotencyKey`.
+
+**Inputs.** `characterId` (`long`), `ownerVerified`, `deadline`, `idempotencyKey`; Update also `settings`
+(`AutoHuntSettings`, complete).
+
+**Result.** Start, Update: `AutoHuntResult { state }` (`AutoHuntDbDto`), the state the game confirmed. Stop:
+`StopAutoHuntResult { state, stopped }`; `stopped = false` when the auto hunt was not running, a success.
+
+**Errors.** A refusal carries `extensions.reason` (`AutoHuntRefusal.REASON`) from the closed enum
+`AutoHuntRefusalReason`: `NOT_IN_GAME`, `CHARACTER_DEAD`, `REFUSED_BY_GAME` are `INVALID_STATE`;
+`SETTING_UNSUPPORTED`, `SETTING_OUT_OF_RANGE` are `VALIDATION_FAILED` with the concept in `AutoHuntRefusal.FIELD`. A
+passed deadline is the rail's `COMMAND_EXPIRED`; a server without auto hunt answers `UNSUPPORTED_COMMAND`.
+
 ---
 
 ## Clan commands
