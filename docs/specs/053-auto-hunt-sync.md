@@ -1,6 +1,6 @@
 # Auto hunt sync (`AutoHuntDbDto`)
 
-> Owner: @n1rmataqq. Issue: [l2nx/nx-pulse#6](https://github.com/l2nx/nx-pulse/issues/6) (epic
+> Owner: @n1rmata. Issue: [l2nx/nx-pulse#6](https://github.com/l2nx/nx-pulse/issues/6) (epic
 > [l2nx/nx-pulse#1](https://github.com/l2nx/nx-pulse/issues/1)). Design approved 2026-12-09.
 >
 > Counterparts: `nx-pulse/docs/specs/001-headless-sessions/auto-hunt.md` (producer: the codec of each client build),
@@ -88,7 +88,8 @@ shape every host can fill without naming a build, and a consumer must tell "the 
 - [todo] R7. While `active` is `true` the host MUST report the runtime activity `AUTO_HUNT`; when the game moves the
   character into its own offline auto hunt, the activity is `OFFLINE_AUTO_HUNT` (presence and activity per
   [`017`](017-character-runtime-activity.md)). The time left of an offline auto hunt the game limits is the `usage`
-  of `OFFLINE_AUTO_HUNT` (`characteractivityusage`, `017` R11).
+  of `OFFLINE_AUTO_HUNT` (`characteractivityusage`, `017` R11), published by a host that observes the character in
+  it; a host that does not observe the character after its session ends publishes none.
 
 **Non-goals:**
 

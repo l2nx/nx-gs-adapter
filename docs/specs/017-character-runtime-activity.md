@@ -87,21 +87,26 @@ Audience: platform-side dashboard and command-flow consumers; host-side authors 
 
   `ActivityType` (api, closed):
 
-  | Value               | Meaning                                                                                                    |
-  | ------------------- | ---------------------------------------------------------------------------------------------------------- |
-  | `FISHING`           | Fishing by a character with a client attached                                                              |
-  | `OFFLINE_FISHING`   | Fishing without a client (an app session)                                                                  |
-  | `TRADE`             | A private store of a character with a client attached                                                      |
-  | `OFFLINE_TRADE`     | A private store without a client: left by a client, or opened as an app session                            |
+  | Value               | Meaning                                                                                                     |
+  | ------------------- | ----------------------------------------------------------------------------------------------------------- |
+  | `FISHING`           | Fishing by a character with a client attached                                                               |
+  | `OFFLINE_FISHING`   | Fishing without a client (an app session)                                                                   |
+  | `TRADE`             | A private store of a character with a client attached                                                       |
+  | `OFFLINE_TRADE`     | A private store without a client: left by a client, or opened as an app session                             |
   | `AUTO_HUNT`         | The character picks targets and attacks by itself: the official Auto Play or a build's server-side autofarm |
-  | `OFFLINE_AUTO_HUNT` | Auto hunt without a client                                                                                 |
-  | `AUTO_MACRO`        | A macro run in a cycle without target picking; macros inside the official Auto Play are `AUTO_HUNT`        |
+  | `OFFLINE_AUTO_HUNT` | Auto hunt without a client                                                                                  |
+  | `AUTO_MACRO`        | A macro run in a cycle without target picking; macros inside the official Auto Play are `AUTO_HUNT`         |
 
   Hosts cannot invent tokens; a new activity is an api release first, then the platform enum and CHECK, then the host.
   The same enum types the presence `activity` field ([`013`](013-character-core-extension.md)). An app private store
   and a store a client left both use `OFFLINE_TRADE`; the presence `source` tells them apart. The names follow the
   trade canon (`trade` = a private store deal, `exchange` = the trade window) and the glossary term
   `offline-auto-hunt`; the old-to-new table is in [`044`](044-chronicle-agnostic-contract-delivery.md) §3.
+
+  [todo] `ActivityType.primaryOf(Collection<ActivityType>)` names the one activity of a character that runs several at
+  once, `null` for none, by one precedence: `OFFLINE_TRADE` > `OFFLINE_FISHING` > `OFFLINE_AUTO_HUNT` > `AUTO_HUNT` >
+  `FISHING` > `TRADE` > `AUTO_MACRO`. A session-result block carries it, and a change of it cuts the block
+  ([`043`](043-session-results.md) R15). A new value takes its place in the precedence in the same api release.
 
   Fishing rows: the `FISHING` row carries `used` / `limit` / `steps` / `resetSchedule` shared by game and offline
   fishing, and `activeSince` while any fishing runs. The `OFFLINE_FISHING` row carries `activeSince` of an app fishing
@@ -140,16 +145,16 @@ Audience: platform-side dashboard and command-flow consumers; host-side authors 
   camelCase wire keys), so the platform and every host agree on them instead of each host inventing strings. The map
   stays open (R9): a consumer ignores a key it does not know. Released in `api/v0.120.0`; `lots` in `api/v0.121.0`.
 
-  | Key                 | Rows                                                                                  | Value                                                                                        |
-  | ------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-  | `elapsed`           | any running row                                                                       | ISO-8601 duration the current run has been active                                            |
-  | `remaining`         | any running row with a plan                                                           | ISO-8601 duration left of the planned run (an app session: planned minus active time)        |
-  | `rodItemId`         | `OFFLINE_FISHING`                                                                     | inventory instance id of the session's rod                                                   |
-  | `baitItemId`        | `OFFLINE_FISHING`                                                                     | inventory instance id of the session's bait stack                                            |
-  | `fishingShotItemId` | `OFFLINE_FISHING`                                                                     | inventory instance id of the session's fishing-shot stack; absent without shots              |
-  | `spotPool`          | `OFFLINE_FISHING`                                                                     | pool of the spot the character stands on                                                     |
-  | `spotId`            | `OFFLINE_FISHING`                                                                     | the spot inside the pool                                                                     |
-  | `lots`              | `TRADE`, `OFFLINE_TRADE` with subtype `SELL` / `PACKAGE_SELL` / `BUY`                 | lines listed in the current store (a `BUY` store: lines of its buy list); absent for `CRAFT` |
+  | Key                 | Rows                                                                  | Value                                                                                        |
+  | ------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+  | `elapsed`           | any running row                                                       | ISO-8601 duration the current run has been active                                            |
+  | `remaining`         | any running row with a plan                                           | ISO-8601 duration left of the planned run (an app session: planned minus active time)        |
+  | `rodItemId`         | `OFFLINE_FISHING`                                                     | inventory instance id of the session's rod                                                   |
+  | `baitItemId`        | `OFFLINE_FISHING`                                                     | inventory instance id of the session's bait stack                                            |
+  | `fishingShotItemId` | `OFFLINE_FISHING`                                                     | inventory instance id of the session's fishing-shot stack; absent without shots              |
+  | `spotPool`          | `OFFLINE_FISHING`                                                     | pool of the spot the character stands on                                                     |
+  | `spotId`            | `OFFLINE_FISHING`                                                     | the spot inside the pool                                                                     |
+  | `lots`              | `TRADE`, `OFFLINE_TRADE` with subtype `SELL` / `PACKAGE_SELL` / `BUY` | lines listed in the current store (a `BUY` store: lines of its buy list); absent for `CRAFT` |
 
   Ids are decimal strings, as every value of the `Map<String,String>`. A host rounds `elapsed` / `remaining` in its row
   hash to whole minutes, so the row is republished about once a minute, not every tick. The platform derives the

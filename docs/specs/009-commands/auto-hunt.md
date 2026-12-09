@@ -1,6 +1,6 @@
 # Commands - auto hunt
 
-> Owner: @n1rmataqq. Issue: [l2nx/nx-pulse#6](https://github.com/l2nx/nx-pulse/issues/6) (epic
+> Owner: @n1rmata. Issue: [l2nx/nx-pulse#6](https://github.com/l2nx/nx-pulse/issues/6) (epic
 > [l2nx/nx-pulse#1](https://github.com/l2nx/nx-pulse/issues/1)). Design approved 2026-12-09.
 >
 > Counterparts: `nx-gameservers/docs/specs/101-character-auto-hunt/spec.md` (platform endpoints, permissions, audit,

@@ -126,8 +126,12 @@ online / offline mark, that drags in no build-specific extras (lock flags, block
   shows every kind with its mark.
 
 - [done] R16. **Session result.** An `online = false` event MAY carry `result` (`SessionResult`), on `CLIENT` and `APP`
-  sessions alike, and never on `online = true`. `null` when the host has none or the character was not placed in this JVM.
-  Shapes, enums and the byte budget are in [`043-session-results`](043-session-results.md).
+  sessions alike, and never on `online = true`. `null` when the host has none (the result is unknown) or the character
+  was not placed in this JVM. [todo] It is the last block of the session, present with empty sections when nothing
+  accrued since the last checkpoint; `resultSequence` (required exactly with `result`, `>= 1`) is its number and
+  `resultActivity` (only with `result`) its primary activity. Earlier blocks travel as `SessionResultCheckpointEvent`
+  on the same family and key. Shapes, enums and the byte budget are in
+  [`043-session-results`](043-session-results.md).
 
 - [wip] R17. **Offline activity after the client leaves.** The client command that leaves a character in the world
   without a client (an offline trader today) ends the game session with `OFFLINE` and opens a separate session under a
