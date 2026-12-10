@@ -37,14 +37,6 @@ flowchart TB
     G --> C[cube, admin-web, nx-ai, nx-wiki, nx-social]
 ```
 
-```mermaid
-flowchart TB
-    O[old host, not restarted] -->|RaidKillEvent, BossRespawnSnapshotEvent| R[(tenant.gs.events.raid)]
-    N[new host] -->|NpcDeathEvent, NpcRespawnSnapshotEvent| T[(tenant.gs.events.npc)]
-    R -->|platform-private legacy mapping until the gate| G[nx-gameservers]
-    T --> G
-```
-
 ## Problem
 
 The platform needs a durable record of how a boss fight ended: who killed the NPC, who took part, who got the drop
@@ -76,14 +68,14 @@ platform's enum and RRULE canon. "Raid" is also not an entity: the thing that di
 - [done] R5. `EventTypeRegistry` (core) MUST register both events under family `npc`: `NpcDeathEvent` keyed by
   `npcTemplateId` (8-byte big-endian), `NpcRespawnSnapshotEvent` unkeyed (`null`, like the residence snapshots).
   Both go through the generic `NxEvents.publish(Object)`; its game-loop contract is unchanged.
-- [todo] R6. nx-tenants `/connect` MUST return `MessagingTopics.events["npc"]` = `<slug>.gs.events.npc`, and keep
-  `events["raid"]` until the gate of §5. nx-infra MUST declare the topic `<tenant>.gs.events.npc` with the same
-  settings as `raid` today: 2 partitions, replication 1, retention 3 h (`10800000` ms). The topic is a replay buffer;
+- [done] R6. nx-tenants `/connect` MUST return `MessagingTopics.events["npc"]` = `<slug>.gs.events.npc`;
+  `events["raid"]` is gone since the gate of §5. nx-infra MUST declare the topic `<tenant>.gs.events.npc`: 2 partitions,
+  replication 1, retention 3 h (`10800000` ms). The topic is a replay buffer;
   persistence is the consumer's.
-- [todo] R7. A host MUST publish `NpcDeathEvent` from the same drop-protection result the game used to hand out the
+- [done] R7. A host MUST publish `NpcDeathEvent` from the same drop-protection result the game used to hand out the
   drop, in the same death call: `participants[].damage` and `dropOwner` are what the game counted, never a second
   calculation (§4.1).
-- [todo] R8. A host MUST publish `NpcRespawnSnapshotEvent` as a full snapshot on its own cadence; statuses from
+- [done] R8. A host MUST publish `NpcRespawnSnapshotEvent` as a full snapshot on its own cadence; statuses from
   `NpcRespawnStatus`, the rule as `NpcRespawnRule` (§3.1), `nextRespawnAt` the moment the game actually rolled.
 
 **Should:**
@@ -239,8 +231,7 @@ One breaking release, by the rule of the root `CLAUDE.md` → "Breaking wire cha
      `CharacterSnapshot` the same way.
 3. **Hosts** switch in one release: only `npc` and the new snapshot from then on. nx-pulse moves in the same release.
 4. **Gate:** every game server of the tenant restarted on the new host. Then nx-gameservers drops its legacy
-   mapping, nx-tenants drops `events["raid"]` and nx-infra deletes `<tenant>.gs.events.raid` (item in
-   `nx-gameservers/docs/TODO.md`).
+   mapping, nx-tenants drops `events["raid"]` and nx-infra deletes `<tenant>.gs.events.raid`. Done on 2026-12-10.
 
 Migration note for host authors: `RaidKillEvent` → `NpcDeathEvent` (`bossNpcId` → `npcTemplateId`, `instanceId` →
 `reflectionId`, `lastHit` → `killerType` + `killer` / `killerNpcTemplateId`, `RaidActor` → `CharacterSnapshot` in
