@@ -710,7 +710,7 @@ possible.
 
 ### `EnchantItemCommand`
 
-Planned. Package `item.enchant`. Full contract, reason-code table, edge flows and threat model:
+Package `item.enchant`. Full contract, reason-code table, edge flows and threat model:
 [`enchant-item.md`](./enchant-item.md).
 
 **Purpose.** One enchant attempt on an item of the character with an enchant scroll and, optionally, an enchant
@@ -767,7 +767,7 @@ headless client profile without the enchant stage, answers `UNSUPPORTED_COMMAND`
 
 ### `ListEnchantTargetsCommand`
 
-Planned. Package `item.enchant`. Contract: [`enchant-item.md`](./enchant-item.md) R5, R6.
+Package `item.enchant`. Contract: [`enchant-item.md`](./enchant-item.md) R5, R6.
 
 **Purpose.** Which items of the character the chosen scroll (and support item) can enchant now, and with what chance:
 the host runs the engine's own pre-attempt check and chance calculation, without a roll, for every item of the
@@ -1618,7 +1618,7 @@ Commands the platform sends on behalf of a player acting with their own characte
 `StopPrivateStoreCommand`, `BuyFromPrivateStoreCommand`, `SellToPrivateStoreCommand`, `SendPlayerMailCommand`, `AcceptMailCommand`, `StartOfflineFishingCommand`,
 `StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`,
 `TeleportCharacterCommand`, `CancelTeleportCommand`, `EnchantItemCommand` and
-`ListEnchantTargetsCommand` (planned).
+`ListEnchantTargetsCommand`.
 
 - `true` means the platform verified, against fresh user-portal data, that the acting user owns
   the character. Everything else sends `false`: staff actions, socially linked characters, the
@@ -1803,7 +1803,7 @@ to players yet, so the contract is changed directly, with no deprecated fields a
   javadoc that called `0` a valid give-away price is gone.
 - Rollout: any order, the vocabulary is open.
 
-### Changes of the api release with item enchant (planned)
+### Changes of the api release with item enchant
 
 - Added (additive): `EnchantItemCommand`, `ListEnchantTargetsCommand` (wire type = class name, `OwnerVerified`), their
   results, `EnchantItemRefusal` and the package `item.enchant.model` (`EnchantFailureOutcome`, `EnchantScrollType`,
@@ -1811,8 +1811,8 @@ to players yet, so the contract is changed directly, with no deprecated fields a
   `character.itemEnchant` group of `AppSettings` and the key `app.character.item-enchant.enabled`
   ([`enchant-item.md`](enchant-item.md)).
 - **Breaking (wire):** `NOT_IN_GAME` is renamed `NO_HEADLESS_SESSION` in `TeleportRefusalReason` and
-  `AutoHuntRefusalReason`, no deprecated copy. The headless host sends only the new token from its release on; the
-  platform reads `NOT_IN_GAME` with its own legacy mapping until every nx-pulse instance runs that release
+  `AutoHuntRefusalReason`, no deprecated copy. No straddle: the platform does not read `NOT_IN_GAME`, the headless
+  host ships the rename in the platform's deploy window and sends only the new token from then on
   ([`enchant-item.md`](enchant-item.md) › Rollout).
 - Rollout: release the api, then the platform, then the hosts; a host that has not restarted answers
   `UNSUPPORTED_COMMAND` for the new commands.

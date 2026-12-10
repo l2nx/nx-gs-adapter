@@ -94,10 +94,10 @@ preset`, `hunting zone` (concepts, new). The new terms land in the nx-l2 public 
   A game refusal a host recognises gets its own reason by the order of a new closed-enum value (api, platform, host);
   `REFUSED_BY_GAME` is the fallback, never a substitute for a known reason.
 
-  [planned] `NO_HEADLESS_SESSION` was `NOT_IN_GAME` until the api release of [`enchant-item.md`](enchant-item.md)
-  (owner, 2026-12-10): a breaking wire rename with no deprecated copy, done in `TeleportRefusalReason` too; the platform
-  reads `NOT_IN_GAME` from a headless host not yet on that release with its own legacy mapping (gate and order in
-  [`enchant-item.md`](enchant-item.md) › Rollout).
+  `NO_HEADLESS_SESSION` was `NOT_IN_GAME` until the api release of [`enchant-item.md`](enchant-item.md)
+  (owner, 2026-12-10): a breaking wire rename with no deprecated copy, done in `TeleportRefusalReason` too; no
+  straddle: the platform does not read `NOT_IN_GAME`, the headless host ships the rename in the platform's deploy window
+  ([`enchant-item.md`](enchant-item.md) › Rollout).
 
 - [todo] R8. A server without auto hunt answers every command `UNSUPPORTED_COMMAND`.
 - [todo] R9. The platform sends `ownerVerified = false` without a fresh ownership check on all three: they spend nothing

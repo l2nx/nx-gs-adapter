@@ -188,9 +188,9 @@ character that changed (as `RESTART_POINT_UNAVAILABLE`), and `NOT_FOUND` stays r
 consumer never has to read the reason to tell a missing character from a missing point.
 
 `NO_HEADLESS_SESSION` was `NOT_IN_GAME` until the api release of [`enchant-item.md`](enchant-item.md) (owner,
-2026-12-10): a breaking wire rename in `TeleportRefusalReason` and `AutoHuntRefusalReason` with no deprecated copy; the
-platform reads `NOT_IN_GAME` from a headless host not yet on that release with its own legacy mapping (gate and order in
-[`enchant-item.md`](enchant-item.md) › Rollout).
+2026-12-10): a breaking wire rename in `TeleportRefusalReason` and `AutoHuntRefusalReason` with no deprecated copy and no
+straddle: the platform does not read `NOT_IN_GAME`, the headless host ships the rename in the platform's deploy window
+([`enchant-item.md`](enchant-item.md) › Rollout).
 
 ### Edge-flow table
 

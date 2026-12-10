@@ -189,7 +189,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   host knows app sessions); a host that publishes the snapshot without the adapter's settings file and runs no app
   sessions sends `null` (nx-pulse, once it publishes the snapshot: l2nx/nx-pulse#35). Consumers that read `appSession` values handle `null`. Owner decision 2026-12-08
   (l2nx/nx-gameservers#287); consumer side: `nx-gameservers/docs/specs/090-settings.md` §5.1, §5.2.
-- [planned] R30. **Item enchant group.** The `character` domain gains the feature group `itemEnchant`
+- R30. **Item enchant group.** The `character` domain gains the feature group `itemEnchant`
   (`ItemEnchantSettings` / `ItemEnchantRules`: `enabled`), key `app.character.item-enchant.enabled`, default `false`
   ([`enchant-item`](009-commands/enchant-item.md) R13, [`041`](041-settings-sync.md) R10). Nullable in the snapshot as a
   group added after the canon; non-null in `AppRules`. Owner decision 2026-12-10 (l2nx/nx-gameservers#88).

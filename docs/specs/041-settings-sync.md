@@ -103,7 +103,7 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
   built-in behaviour (chat on, its built-in channels), not as "chat off" ([`038`](038-app-offline-sessions.md#rollout)
   phase 7).
 
-- [planned] R10. `CharacterSettings` MUST carry the item enchant group `itemEnchant` (`ItemEnchantSettings`:
+- R10. `CharacterSettings` MUST carry the item enchant group `itemEnchant` (`ItemEnchantSettings`:
   `enabled`), built from `app.character.item-enchant.enabled` ([`enchant-item`](009-commands/enchant-item.md) R13).
   The group is nullable: it is added after the app settings canon, so `null` comes from a host whose adapter predates
   it and reads as "no item enchant on this server", like `classChange`. The adapter's own publisher always fills it.

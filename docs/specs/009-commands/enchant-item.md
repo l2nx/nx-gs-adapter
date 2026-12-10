@@ -74,13 +74,13 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 
 **Must:**
 
-- [planned] R1. `EnchantItemCommand` and `ListEnchantTargetsCommand` MUST ship as `NxCommand`s in package
+- R1. `EnchantItemCommand` and `ListEnchantTargetsCommand` MUST ship as `NxCommand`s in package
   `api.kafka.commands.item.enchant`, routed by their simple names, with result types `EnchantItemResult` and
   `ListEnchantTargetsResult`. `EnchantItemRefusal` (the extension key `REASON`) sits in the same package;
   `EnchantFailureOutcome`, `EnchantScrollType`, `ReceivedItem`, `EnchantTarget` and `EnchantItemRefusalReason` in its
   `model/`. Both commands implement `OwnerVerified` and are owner-scoped ([`spec.md`](spec.md) R28, R30): the player is
   `initiator.userId`.
-- [planned] R2. `EnchantItemCommand` payload. The protection, dedup and idempotency fields are the canonical ones of
+- R2. `EnchantItemCommand` payload. The protection, dedup and idempotency fields are the canonical ones of
   every command that changes the game world ([`offline-fishing.md`](offline-fishing.md) R2):
 
   | Field                   | Type      | Required | Notes                                                                                 |
@@ -102,7 +102,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   `idempotencyKey` or `initiator`. Gson bypasses the constructor, so the host re-validates: `VALIDATION_FAILED` without
   a reason. The platform answers `400` for these before it sends.
 
-- [planned] R3. `EnchantItemResult`:
+- R3. `EnchantItemResult`:
 
   | Field                  | Type                     | Notes                                                                                                                          |
   | ---------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -121,22 +121,22 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   `RETAIN` (the level stays). A success may still leave the level unchanged when the engine clamps it at a cap; that is
   `success = true` with `enchantLevel = previousEnchantLevel`, as the engine decides.
 
-- [planned] R4. The rows travel in the reply so the platform shows the item after the attempt at once, without waiting
+- R4. The rows travel in the reply so the platform shows the item after the attempt at once, without waiting
   for the next CDC cycle; they are the same `ItemDbDto` rows db-sync publishes for those items, and the CDC rows that
   follow carry the same state. `observedAt` orders the two sources: the platform keeps the newer one.
-- [planned] R5. `ListEnchantTargetsCommand` payload: `characterId` (`long`), `scrollItemId`, `scrollItemTemplateId`
+- R5. `ListEnchantTargetsCommand` payload: `characterId` (`long`), `scrollItemId`, `scrollItemTemplateId`
   (`long`), `supportItemId`, `supportItemTemplateId` (`Long`, both or none), `itemId`, `itemTemplateId` (`Long`, both or
   none: the item the player picked), `ownerVerified` (`boolean`, R15), `deadline` (`Instant`). The same constructor rules
   as R2. With `itemId` the result holds at most that one item (a headless host takes its chance with one put-target on
   it, as the real client does); without it, every target. It is read-only: no `idempotencyKey`, nothing stored, no
   receipt; a retry simply asks again.
-- [planned] R6. `ListEnchantTargetsResult`:
+- R6. `ListEnchantTargetsResult`:
 
-  | Field            | Type                    | Notes                                                                                               |
-  | ---------------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
-  | `scrollType`     | `EnchantScrollType?`    | `REGULAR`, `BLESSED` or `SAFE`; `null` when the host does not disclose it before an attempt          |
-  | `failureOutcome` | `EnchantFailureOutcome?`| What a failure with this scroll (and support item) does to the item; `null` as `scrollType`          |
-  | `targets`        | `List<EnchantTarget>`   | The character's items this scroll (and support item) can enchant now; empty when none, never `null` |
+  | Field            | Type                     | Notes                                                                                               |
+  | ---------------- | ------------------------ | --------------------------------------------------------------------------------------------------- |
+  | `scrollType`     | `EnchantScrollType?`     | `REGULAR`, `BLESSED` or `SAFE`; `null` when the host does not disclose it before an attempt         |
+  | `failureOutcome` | `EnchantFailureOutcome?` | What a failure with this scroll (and support item) does to the item; `null` as `scrollType`         |
+  | `targets`        | `List<EnchantTarget>`    | The character's items this scroll (and support item) can enchant now; empty when none, never `null` |
 
   `EnchantTarget { itemId: long, itemTemplateId: long, enchantLevel: int, successChancePercent: Double? }`.
   `successChancePercent` is `0..100`, the chance the engine would use for this item with these materials and this
@@ -147,7 +147,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   failure; a chance bonus ("crystal" scrolls) or a random step is not a type. A scroll family outside the three is a new
   closed value, by the api, platform, host order.
 
-- [planned] R7. Refusals of both commands carry a reason code under `EnchantItemRefusal.REASON` in
+- R7. Refusals of both commands carry a reason code under `EnchantItemRefusal.REASON` in
   `CommandProblem.extensions`, from the closed enum `EnchantItemRefusalReason` (table below), one enum for the family.
   It is a separate enum from `ClassChangeRefusalReason` and `TeleportRefusalReason`: enchant shares only some codes with
   them.
@@ -170,7 +170,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   runs under the same inventory lock as the attempt, so a second command racing the first sees the first one's result
   (`ITEM_CHANGED`), never the state before it. The engine's pre-attempt check runs before the attempt, so an engine
   refusal after the scroll is spent is unreachable for honest input.
-- [planned] R11. Idempotency and deadline.
+- R11. Idempotency and deadline.
   - An embedded host records the outcome under `idempotencyKey` in the command receipts store
     ([`040`](../040-command-receipts.md)): a claim with the pre-state (the item's level and template, the counts of the
     scroll, support item and crystal stacks) before the engine call, the result after it. A retry with the same key
@@ -183,7 +183,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   - The deadline is checked only before the host acts (an embedded host: on pickup and again right before the claim;
     a headless host: before the first packet). Once the attempt may have started, the host answers the real outcome
     even past the deadline, never `COMMAND_EXPIRED`: "expired" would invite a retry that spends a second scroll.
-- [planned] R12. Headless host (nx-pulse). The headless host enchants in the character's headless session through the
+- R12. Headless host (nx-pulse). The headless host enchants in the character's headless session through the
   game protocol, as the client does: put the item (and support item), read the chance the server discloses, confirm,
   read the result. Before every packet it checks its inventory mirror of the character: a mirror not loaded or not
   matching the command answers a refusal before the first packet, because a packet with a foreign or missing instance
@@ -192,7 +192,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   answers `UNSUPPORTED_COMMAND`, so a headless tenant gets the feature profile by profile. One operation is in flight
   per session (shared with teleport); a second one answers `CHARACTER_BUSY`. The headless host has no settings switch:
   `FEATURE_DISABLED` is the embedded host's only. Its document: `nx-pulse/docs/specs/001-headless-sessions/`.
-- [planned] R13. App settings key (catalog in [`038`](../038-app-offline-sessions.md#app-settings-file), public table in
+- R13. App settings key (catalog in [`038`](../038-app-offline-sessions.md#app-settings-file), public table in
   `docs/public/{en,ru}/configuration.md`):
 
   | Key                                  | Type    | Default | Meaning                                                           |
@@ -208,7 +208,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   JAIL with `FORBIDDEN` and `CHARACTER_BANNED` / `CHARACTER_JAILED`, BAN before JAIL, on both commands. A headless host
   acts as the player's client and the game server applies its own rules: a banned account never enters the world
   (`NO_HEADLESS_SESSION`).
-- [planned] R15. `ownerVerified` ([`spec.md`](spec.md) R28). An embedded host relaxes only the device-bound item lock
+- R15. `ownerVerified` ([`spec.md`](spec.md) R28). An embedded host relaxes only the device-bound item lock
   with it: an item under a device-bound lock is `ITEM_LOCKED` unless `ownerVerified = true`. The platform sends `true`
   only after its fresh owner verification, which it runs only when its replica shows a device-bound item lock on the
   character (`nx-gameservers/docs/specs/089-owner-verification.md`). A headless host ignores the field: the game server
@@ -218,25 +218,25 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 
 ### Reason codes
 
-| Reason                  | Command | When                                                                                                                                                 | Status                          |
-| ----------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `ITEM_NOT_FOUND`        | Enchant | The character has no item `itemId`                                                                                                                   | `NOT_FOUND`                     |
-| `MATERIAL_NOT_FOUND`    | both    | The character has no scroll or support item with that id, its template is not the one named, or it is not an enchant scroll / enchant support item   | `NOT_FOUND`                     |
-| `ITEM_CHANGED`          | Enchant | The item's template or enchant level is not `itemTemplateId` / `expectedEnchantLevel`                                                                | `INVALID_STATE`                 |
+| Reason                  | Command | When                                                                                                                                                                             | Status                          |
+| ----------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `ITEM_NOT_FOUND`        | Enchant | The character has no item `itemId`                                                                                                                                               | `NOT_FOUND`                     |
+| `MATERIAL_NOT_FOUND`    | both    | The character has no scroll or support item with that id, its template is not the one named, or it is not an enchant scroll / enchant support item                               | `NOT_FOUND`                     |
+| `ITEM_CHANGED`          | Enchant | The item's template or enchant level is not `itemTemplateId` / `expectedEnchantLevel`                                                                                            | `INVALID_STATE`                 |
 | `SCROLL_NOT_APPLICABLE` | Enchant | The engine's pre-attempt check refuses: grade, item type, the scroll's level window, a chance of `0`, a support item that does not fit — whatever the engine's own check refuses | `INVALID_STATE`                 |
-| `CHARACTER_ONLINE`      | both    | Embedded host: the character is in the game, in an offline store or in an app session (running or waiting for its restore)                           | `INVALID_STATE`                 |
-| `NO_HEADLESS_SESSION`   | both    | Headless host: the character has no headless session, or it ended before the enchant request reached the game                                        | `INVALID_STATE`                 |
-| `STORE_OR_TRADE_OPEN`   | Enchant | Headless host: the engine refuses because a trade or a store of the character is open                                                                | `INVALID_STATE`                 |
-| `ACTIONS_DISABLED`      | Enchant | The engine refuses because the character cannot act: it logged out dead or with a stun, sleep or paralysis that is restored with it  | `INVALID_STATE`                 |
-| `ITEM_LOCKED`           | Enchant | The item carries a device-bound lock and `ownerVerified` is `false` (R15)                                                                            | `FORBIDDEN`                     |
-| `FEATURE_DISABLED`      | both    | Embedded host: `app.character.item-enchant.enabled = false`                                                                                          | `INVALID_STATE`                 |
-| `CHARACTER_BANNED`      | both    | Active in-game ban (R14)                                                                                                                             | `FORBIDDEN`                     |
-| `CHARACTER_JAILED`      | both    | Jailed (R14)                                                                                                                                         | `FORBIDDEN`                     |
-| `CHARACTER_BUSY`        | both    | The character's lock is held by another command (embedded), or another operation is in flight in the session (headless)                              | `INVALID_STATE`                 |
-| `OUTCOME_UNKNOWN`       | Enchant | The outcome cannot be determined: an ambiguous recovery of the receipt, or a headless session lost after the request (R11)                           | `INTERNAL_ERROR`                |
-| `COMMAND_EXPIRED`       | both    | `deadline` passed before the host acted (R11)                                                                                                        | rail ([`spec.md`](spec.md) R23) |
-| `VALIDATION_FAILED`     | both    | A malformed payload (R2, R5); no reason                                                                                                              | rail                            |
-| `UNSUPPORTED_COMMAND`   | both    | A host without a handler, or a headless client profile whose enchant stage is not closed (R12)                                                       | rail                            |
+| `CHARACTER_ONLINE`      | both    | Embedded host: the character is in the game, in an offline store or in an app session (running or waiting for its restore)                                                       | `INVALID_STATE`                 |
+| `NO_HEADLESS_SESSION`   | both    | Headless host: the character has no headless session, or it ended before the enchant request reached the game                                                                    | `INVALID_STATE`                 |
+| `STORE_OR_TRADE_OPEN`   | Enchant | Headless host: the engine refuses because a trade or a store of the character is open                                                                                            | `INVALID_STATE`                 |
+| `ACTIONS_DISABLED`      | Enchant | The engine refuses because the character cannot act: it logged out dead or with a stun, sleep or paralysis that is restored with it                                              | `INVALID_STATE`                 |
+| `ITEM_LOCKED`           | Enchant | The item carries a device-bound lock and `ownerVerified` is `false` (R15)                                                                                                        | `FORBIDDEN`                     |
+| `FEATURE_DISABLED`      | both    | Embedded host: `app.character.item-enchant.enabled = false`                                                                                                                      | `INVALID_STATE`                 |
+| `CHARACTER_BANNED`      | both    | Active in-game ban (R14)                                                                                                                                                         | `FORBIDDEN`                     |
+| `CHARACTER_JAILED`      | both    | Jailed (R14)                                                                                                                                                                     | `FORBIDDEN`                     |
+| `CHARACTER_BUSY`        | both    | The character's lock is held by another command (embedded), or another operation is in flight in the session (headless)                                                          | `INVALID_STATE`                 |
+| `OUTCOME_UNKNOWN`       | Enchant | The outcome cannot be determined: an ambiguous recovery of the receipt, or a headless session lost after the request (R11)                                                       | `INTERNAL_ERROR`                |
+| `COMMAND_EXPIRED`       | both    | `deadline` passed before the host acted (R11)                                                                                                                                    | rail ([`spec.md`](spec.md) R23) |
+| `VALIDATION_FAILED`     | both    | A malformed payload (R2, R5); no reason                                                                                                                                          | rail                            |
+| `UNSUPPORTED_COMMAND`   | both    | A host without a handler, or a headless client profile whose enchant stage is not closed (R12)                                                                                   | rail                            |
 
 The `rail` rows are `CommandStatus` values the command rail answers with ([`spec.md`](spec.md) R23), not constants of
 the reason enum. A missing character is `NOT_FOUND` without a reason code, as for every command; `ITEM_NOT_FOUND` and
@@ -335,17 +335,15 @@ on the player's behalf.
 ## Rollout
 
 Order: api minor release (both commands, results, `model/` types, the refusal enum, `ItemEnchantSettings` and the key in
-the catalog, and the breaking rename below); nx-gameservers (endpoints, the reply's item write, the legacy read of the
-renamed token); the embedded host (engine service, handlers, receipt resolver, the key turned on per server in its
-`l2nx-app.properties`); nx-pulse per client profile once its enchant stage closes. An older host does not know the
+the catalog, and the breaking rename below); nx-gameservers (endpoints, the reply's item write, the renamed token); the
+embedded host (engine service, handlers, receipt resolver, the key turned on per server in its `l2nx-app.properties`); nx-pulse per client profile once its enchant stage closes. An older host does not know the
 commands and answers `UNSUPPORTED_COMMAND`, and its snapshot has no `character.itemEnchant` group.
 
 **Breaking (wire): `NOT_IN_GAME` is renamed `NO_HEADLESS_SESSION`** in `TeleportRefusalReason` and
-`AutoHuntRefusalReason`, in the same api release, without a deprecated copy (`CLAUDE.md` › Breaking wire changes). The
-headless host switches in its release and sends only `NO_HEADLESS_SESSION` from then on; the platform reads
-`NOT_IN_GAME` from a headless host not yet on that release with its own legacy mapping, marked `TODO: drop once`, until
-the gate "every nx-pulse instance of every tenant runs the release with the new token". The platform's catalog key and
-its texts in four locales are renamed in the same delivery.
+`AutoHuntRefusalReason`, in the same api release, without a deprecated copy (`CLAUDE.md` › Breaking wire changes). No
+straddle: the platform does not read `NOT_IN_GAME`, and the headless host ships the rename in the same deploy window as
+the platform, sending only `NO_HEADLESS_SESSION` from then on. The platform's catalog key and its texts in four locales
+are renamed in the same delivery.
 
 ## Decisions
 
