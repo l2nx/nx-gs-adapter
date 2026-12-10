@@ -9,10 +9,9 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Outcome of one enchant attempt, exactly as the engine decided it. {@code failureOutcome} is {@code null} iff
- * {@code success}; {@code enchantLevel} is {@code null} iff the item was destroyed. A success may leave the level
- * unchanged when the engine clamps it at a cap. {@code observedAt} (host time) orders the rows against the CDC rows of
- * the same items; the newest observation wins.
+ * {@code failureOutcome} is {@code null} iff {@code success}; {@code enchantLevel} is {@code null} iff the item was
+ * destroyed. A success may leave the level unchanged at an engine cap. {@code observedAt} (host time) orders these rows
+ * against the CDC rows of the same items; the newest wins.
  */
 public final class EnchantItemResult {
 
@@ -69,20 +68,15 @@ public final class EnchantItemResult {
         return enchantLevel;
     }
 
-    /** Empty when the attempt gave nothing. */
     public List<ReceivedItem> getReceived() {
         return received;
     }
 
-    /**
-     * The rows after the attempt of every item it changed or created (the item, the scroll and support remainders, the
-     * crystal stack): the same rows db-sync publishes for them.
-     */
+    /** Post-attempt rows of every item changed or created, the same rows db-sync publishes. */
     public List<ItemDbDto> getItems() {
         return items;
     }
 
-    /** Instances the attempt deleted: the destroyed item, exhausted scroll or support stacks. */
     public List<Long> getDeletedItemIds() {
         return deletedItemIds;
     }

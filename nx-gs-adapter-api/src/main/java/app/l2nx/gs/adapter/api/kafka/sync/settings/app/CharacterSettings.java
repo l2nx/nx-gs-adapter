@@ -23,16 +23,14 @@ public final class CharacterSettings {
     }
 
     /**
-     * {@code null}: the host runs an adapter older than this group, which knows no class change; read as no class
-     * change on this server.
+     * {@code null}: the host adapter predates this group; read as no class change on this server.
      */
     public @Nullable ClassChangeSettings getClassChange() {
         return classChange;
     }
 
     /**
-     * {@code null}: the host runs an adapter older than this group, which knows no item enchant; read as no item
-     * enchant on this server.
+     * {@code null}: the host adapter predates this group; read as no item enchant on this server.
      */
     public @Nullable ItemEnchantSettings getItemEnchant() {
         return itemEnchant;

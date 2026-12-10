@@ -1,8 +1,7 @@
 package app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model;
 
 /**
- * Family of an enchant scroll. A chance bonus or a random step is not a type; a scroll family outside these three is
- * a new constant (api, platform, host order).
+ * A chance bonus or a random step is not a type; a scroll family outside these three is a new constant.
  */
 public enum EnchantScrollType {
     REGULAR,

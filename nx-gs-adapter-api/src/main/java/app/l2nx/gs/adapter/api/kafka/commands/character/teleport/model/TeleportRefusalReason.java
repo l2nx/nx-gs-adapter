@@ -1,10 +1,8 @@
 package app.l2nx.gs.adapter.api.kafka.commands.character.teleport.model;
 
-import app.l2nx.gs.adapter.api.kafka.commands.character.teleport.TeleportRefusal;
 
 /**
- * Wire value of {@link TeleportRefusal#REASON} is the constant name; no player-facing text. A missing character is
- * {@code NOT_FOUND} without a reason, a passed deadline {@code COMMAND_EXPIRED}.
+ * A missing character is {@code NOT_FOUND} and a passed deadline {@code COMMAND_EXPIRED}, both without a reason.
  *
  * <table>
  *   <caption>Status per reason</caption>

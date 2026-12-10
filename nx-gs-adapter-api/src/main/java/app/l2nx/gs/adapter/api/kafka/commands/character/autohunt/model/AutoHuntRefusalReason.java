@@ -3,9 +3,6 @@ package app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.model;
 import app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.AutoHuntRefusal;
 
 /**
- * Wire value of {@link AutoHuntRefusal#REASON} is the constant name. A game refusal a host recognises gets a constant
- * of its own; {@link #REFUSED_BY_GAME} is only the fallback.
- *
  * <table>
  *   <caption>Status per reason</caption>
  *   <tr><th>CommandStatus</th><th>Reasons</th></tr>

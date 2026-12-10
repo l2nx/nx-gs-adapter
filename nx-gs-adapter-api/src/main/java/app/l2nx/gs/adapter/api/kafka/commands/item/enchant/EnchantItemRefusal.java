@@ -1,9 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.commands.item.enchant;
 
-/**
- * Keys an enchant refusal puts in {@code CommandProblem.extensions}; {@link #REASON} holds an
- * {@code EnchantItemRefusalReason} name.
- */
+/** Keys of an enchant refusal in {@code CommandProblem.extensions}; {@link #REASON} is an {@code EnchantItemRefusalReason} name. */
 public final class EnchantItemRefusal {
 
     private EnchantItemRefusal() {}

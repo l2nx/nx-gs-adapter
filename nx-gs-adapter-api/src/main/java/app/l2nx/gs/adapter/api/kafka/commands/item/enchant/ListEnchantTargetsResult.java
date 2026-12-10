@@ -36,12 +36,11 @@ public final class ListEnchantTargetsResult {
         return scrollType;
     }
 
-    /** What a failure with this scroll (and support item) does to the item. */
     public @Nullable EnchantFailureOutcome getFailureOutcome() {
         return failureOutcome;
     }
 
-    /** Empty when nothing can be enchanted; at most the picked item when the command named one. */
+    /** At most the picked item when the command named one. */
     public List<EnchantTarget> getTargets() {
         return targets;
     }

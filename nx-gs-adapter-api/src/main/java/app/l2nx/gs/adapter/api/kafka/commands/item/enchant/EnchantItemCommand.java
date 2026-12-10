@@ -9,10 +9,8 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One enchant attempt on an item of the character with an enchant scroll and, optionally, an enchant support item, by
- * the engine's own enchant code. Every refusal comes before anything is spent and carries an
- * {@link EnchantItemRefusal#REASON}. The three instance ids are pairwise distinct. Gson bypasses the constructor, so
- * the host re-validates and refuses a malformed payload with {@code VALIDATION_FAILED}.
+ * Every refusal comes before anything is spent and carries an {@link EnchantItemRefusal#REASON}. Gson bypasses the
+ * constructor, so the host re-validates and refuses a malformed payload with {@code VALIDATION_FAILED}.
  */
 public final class EnchantItemCommand implements OwnerVerified, NxCommand<EnchantItemResult> {
 
@@ -94,7 +92,7 @@ public final class EnchantItemCommand implements OwnerVerified, NxCommand<Enchan
         return scrollItemTemplateId;
     }
 
-    /** {@code null}: no support item; set exactly with {@link #getSupportItemTemplateId()}. */
+    /** {@code null}: no support item. */
     public @Nullable Long getSupportItemId() {
         return supportItemId;
     }

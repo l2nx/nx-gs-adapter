@@ -3,9 +3,8 @@ package app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model;
 import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.EnchantItemRefusal;
 
 /**
- * Wire value of {@link EnchantItemRefusal#REASON} is the constant name; no player-facing text. One vocabulary for
- * both enchant commands. A missing character is {@code NOT_FOUND} without a reason, a passed deadline
- * {@code COMMAND_EXPIRED}.
+ * Wire value of {@link EnchantItemRefusal#REASON} is the constant name. A missing character is {@code NOT_FOUND}
+ * without a reason, a passed deadline {@code COMMAND_EXPIRED}.
  *
  * <table>
  *   <caption>Status per reason</caption>
@@ -19,10 +18,7 @@ import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.EnchantItemRefusal;
 public enum EnchantItemRefusalReason {
     ITEM_NOT_FOUND,
 
-    /**
-     * No scroll or support item with that id, its template is not the one named, or it is not an enchant scroll /
-     * enchant support item.
-     */
+    /** No scroll or support item with that id, a different template than named, or not an enchant material. */
     MATERIAL_NOT_FOUND,
 
     /** The item's template or enchant level is not the one the command names. */

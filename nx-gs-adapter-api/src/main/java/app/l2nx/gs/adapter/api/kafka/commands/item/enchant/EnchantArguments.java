@@ -16,7 +16,6 @@ final class EnchantArguments {
         }
     }
 
-    /** An optional instance named by its id and template: both set and positive, or neither. */
     static void requirePair(@Nullable Long id, @Nullable Long templateId, String idField, String templateField) {
         if ((id == null) != (templateId == null)) {
             throw new IllegalArgumentException(idField + " and " + templateField + " are set together or not at all");
@@ -27,7 +26,7 @@ final class EnchantArguments {
         }
     }
 
-    /** One instance cannot play two roles in one attempt; {@code null} names no instance. */
+    /** {@code null} names no instance, so several nulls are not a duplicate. */
     static void requireDistinct(@Nullable Long... instanceIds) {
         for (int i = 0; i < instanceIds.length; i++) {
             for (int j = i + 1; j < instanceIds.length; j++) {

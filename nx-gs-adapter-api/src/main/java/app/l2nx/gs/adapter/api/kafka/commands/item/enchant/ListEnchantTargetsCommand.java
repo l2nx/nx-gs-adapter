@@ -8,10 +8,8 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Which items of the character the chosen scroll (and support item) can enchant now, and with what chance: the
- * engine's own pre-attempt check and chance calculation, without a roll. Read-only: no idempotency key, nothing
- * stored, a retry asks again. Refusals carry an {@link EnchantItemRefusal#REASON}. The named instance ids are pairwise
- * distinct. Gson bypasses the constructor, so the host re-validates and refuses a malformed payload with
+ * The engine's own pre-attempt check and chance calculation, without a roll. Read-only: no idempotency key, a retry
+ * asks again. Gson bypasses the constructor, so the host re-validates and refuses a malformed payload with
  * {@code VALIDATION_FAILED}.
  */
 public final class ListEnchantTargetsCommand implements OwnerVerified, NxCommand<ListEnchantTargetsResult> {
@@ -69,7 +67,7 @@ public final class ListEnchantTargetsCommand implements OwnerVerified, NxCommand
         return scrollItemTemplateId;
     }
 
-    /** {@code null}: no support item; set exactly with {@link #getSupportItemTemplateId()}. */
+    /** {@code null}: no support item. */
     public @Nullable Long getSupportItemId() {
         return supportItemId;
     }
@@ -78,10 +76,7 @@ public final class ListEnchantTargetsCommand implements OwnerVerified, NxCommand
         return supportItemTemplateId;
     }
 
-    /**
-     * The item the player picked, set exactly with {@link #getItemTemplateId()}: the result then holds at most that
-     * item. {@code null}: every target.
-     */
+    /** The item the player picked: the result then holds at most that item. {@code null}: every target. */
     public @Nullable Long getItemId() {
         return itemId;
     }
