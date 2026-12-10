@@ -252,7 +252,7 @@ final and never resends the command.
 | Failure with a regular scroll, the item gives crystals       | `DESTROY`, `enchantLevel = null`, crystals in `received`, the crystal stack in `items`, the item in `deletedItemIds` |
 | Failure with a blessed scroll, the server saves a level      | `RESET`, `enchantLevel` the saved level, not necessarily `0`                                                         |
 | Failure with a safe scroll                                   | `RETAIN`, `enchantLevel = previousEnchantLevel`                                                                      |
-| Item at the server cap or the scroll's window                | Not a target of the list; the attempt is `SCROLL_NOT_APPLICABLE` before anything is spent                            |
+| Item outside the scroll's level window                       | Not a target of the list; the attempt is `SCROLL_NOT_APPLICABLE` before anything is spent                            |
 | The last scroll of the stack                                 | Its id in `deletedItemIds`                                                                                           |
 | An equipped item destroyed                                   | The engine unequips it as on the client path; the item's skills and the character's stats follow the same code       |
 | Double click: two commands with two keys on one item         | The second sees the first's result under the lock: `ITEM_CHANGED`; one roll                                          |

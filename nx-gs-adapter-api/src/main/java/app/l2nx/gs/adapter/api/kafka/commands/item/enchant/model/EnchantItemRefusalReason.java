@@ -28,7 +28,7 @@ public enum EnchantItemRefusalReason {
     /** The item's template or enchant level is not the one the command names. */
     ITEM_CHANGED,
 
-    /** The engine's pre-attempt check refuses: grade, item type, level window, server cap, a zero chance, support item. */
+    /** The engine's pre-attempt check refuses: grade, item type, level window, a zero chance, support item. */
     SCROLL_NOT_APPLICABLE,
 
     /** Embedded host: in the game, in an offline store or in an app session (running or waiting for its restore). */
