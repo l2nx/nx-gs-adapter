@@ -7,10 +7,15 @@ public final class CharacterSettings {
 
     private final ReviveSettings revive;
     private final @Nullable ClassChangeSettings classChange;
+    private final @Nullable ItemEnchantSettings itemEnchant;
 
-    public CharacterSettings(ReviveSettings revive, @Nullable ClassChangeSettings classChange) {
+    public CharacterSettings(
+            ReviveSettings revive,
+            @Nullable ClassChangeSettings classChange,
+            @Nullable ItemEnchantSettings itemEnchant) {
         this.revive = Objects.requireNonNull(revive, "CharacterSettings.revive is required");
         this.classChange = classChange;
+        this.itemEnchant = itemEnchant;
     }
 
     public ReviveSettings getRevive() {
@@ -25,8 +30,16 @@ public final class CharacterSettings {
         return classChange;
     }
 
+    /**
+     * {@code null}: the host runs an adapter older than this group, which knows no item enchant; read as no item
+     * enchant on this server.
+     */
+    public @Nullable ItemEnchantSettings getItemEnchant() {
+        return itemEnchant;
+    }
+
     public Builder toBuilder() {
-        return new Builder().revive(revive).classChange(classChange);
+        return new Builder().revive(revive).classChange(classChange).itemEnchant(itemEnchant);
     }
 
     public static Builder builder() {
@@ -38,22 +51,26 @@ public final class CharacterSettings {
         if (this == o) return true;
         if (!(o instanceof CharacterSettings)) return false;
         CharacterSettings that = (CharacterSettings) o;
-        return Objects.equals(revive, that.revive) && Objects.equals(classChange, that.classChange);
+        return Objects.equals(revive, that.revive)
+                && Objects.equals(classChange, that.classChange)
+                && Objects.equals(itemEnchant, that.itemEnchant);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(revive, classChange);
+        return Objects.hash(revive, classChange, itemEnchant);
     }
 
     @Override
     public String toString() {
-        return "CharacterSettings[revive=" + revive + ", classChange=" + classChange + "]";
+        return "CharacterSettings[revive=" + revive + ", classChange=" + classChange + ", itemEnchant=" + itemEnchant
+                + "]";
     }
 
     public static final class Builder {
         private @Nullable ReviveSettings revive;
         private @Nullable ClassChangeSettings classChange;
+        private @Nullable ItemEnchantSettings itemEnchant;
 
         public Builder revive(ReviveSettings revive) {
             this.revive = revive;
@@ -65,8 +82,13 @@ public final class CharacterSettings {
             return this;
         }
 
+        public Builder itemEnchant(@Nullable ItemEnchantSettings itemEnchant) {
+            this.itemEnchant = itemEnchant;
+            return this;
+        }
+
         public CharacterSettings build() {
-            return new CharacterSettings(revive, classChange);
+            return new CharacterSettings(revive, classChange, itemEnchant);
         }
     }
 }

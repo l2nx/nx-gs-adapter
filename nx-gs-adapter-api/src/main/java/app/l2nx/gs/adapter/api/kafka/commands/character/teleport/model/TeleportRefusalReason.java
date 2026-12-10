@@ -19,8 +19,8 @@ public enum TeleportRefusalReason {
 
     CHARACTER_JAILED,
 
-    /** Not in the world, or its session ended before the teleport finished (disconnect, drain, fence). */
-    NOT_IN_GAME,
+    /** No headless session (not in the world), or it ended before the teleport finished (disconnect, drain, fence). */
+    NO_HEADLESS_SESSION,
 
     /** The host does not support {@code destination.type}, an unknown token included. */
     DESTINATION_UNSUPPORTED,

@@ -14,8 +14,8 @@ import app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.AutoHuntRefusal
  * </table>
  */
 public enum AutoHuntRefusalReason {
-    /** Not in the world, or its session ended before the game answered. */
-    NOT_IN_GAME,
+    /** No headless session (not in the world), or it ended before the game answered. */
+    NO_HEADLESS_SESSION,
 
     CHARACTER_DEAD,
 

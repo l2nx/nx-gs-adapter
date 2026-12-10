@@ -47,6 +47,7 @@ final class AppSettingsCatalog {
     static final String REVIVE_TOWN_MODE = "app.character.revive.town.mode";
     static final String REVIVE_TOWN_SPOT_POOL = "app.character.revive.town.spot-pool";
     static final String CLASS_CHANGE_ENABLED = "app.character.class-change.enabled";
+    static final String ITEM_ENCHANT_ENABLED = "app.character.item-enchant.enabled";
     static final String CHAT_ENABLED = "app.chat.enabled";
     static final String CHAT_ONLINE_SEND_CHANNELS = "app.chat.online-send-channels";
     static final String CHAT_OFFLINE_SEND_CHANNELS = "app.chat.offline-send-channels";
@@ -246,6 +247,11 @@ final class AppSettingsCatalog {
                 CLASS_CHANGE_ENABLED,
                 r -> String.valueOf(r.character().classChange().enabled()),
                 (raw, b) -> b.character(c -> c.classChange(cc -> cc.enabled(bool(raw)))));
+        put(
+                keys,
+                ITEM_ENCHANT_ENABLED,
+                r -> String.valueOf(r.character().itemEnchant().enabled()),
+                (raw, b) -> b.character(c -> c.itemEnchant(ie -> ie.enabled(bool(raw)))));
         put(keys, CHAT_ENABLED, r -> String.valueOf(r.chat().enabled()), (raw, b) -> b.chat(c -> c.enabled(bool(raw))));
         put(
                 keys,

@@ -136,6 +136,7 @@ class AppRulesTest {
             assertEquals(
                     Collections.<String>emptyList(), actual.character().revive().townSpotPools());
             assertFalse(actual.character().classChange().enabled());
+            assertFalse(actual.character().itemEnchant().enabled());
             assertFalse(actual.chat().enabled());
             assertEquals(
                     EnumSet.of(ChatChannel.CLAN, ChatChannel.ALLIANCE, ChatChannel.PARTY, ChatChannel.WHISPER),
@@ -298,7 +299,8 @@ class AppRulesTest {
                     .character(c -> c.revive(r -> r.enabled(true)
                                     .townMode(ReviveTownMode.SPOT_POOL)
                                     .townSpotPools(Arrays.asList("harbor", "giran")))
-                            .classChange(cc -> cc.enabled(true)))
+                            .classChange(cc -> cc.enabled(true))
+                            .itemEnchant(ie -> ie.enabled(true)))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.PARTY))
                             .offlineSendChannels(EnumSet.of(ChatChannel.WHISPER)))
@@ -335,6 +337,7 @@ class AppRulesTest {
                     Arrays.asList("harbor", "giran"),
                     actual.character().revive().townSpotPools());
             assertTrue(actual.character().classChange().enabled());
+            assertTrue(actual.character().itemEnchant().enabled());
             assertTrue(actual.chat().enabled());
             assertEquals(EnumSet.of(ChatChannel.PARTY), actual.chat().onlineSendChannels());
             assertEquals(EnumSet.of(ChatChannel.WHISPER), actual.chat().offlineSendChannels());
@@ -364,6 +367,7 @@ class AppRulesTest {
                 CharacterRules.class,
                 ReviveRules.class,
                 ClassChangeRules.class,
+                ItemEnchantRules.class,
                 ChatRules.class
             })
     void equals_shouldFollowTheContract(Class<?> type) {

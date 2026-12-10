@@ -52,7 +52,8 @@ class AppSettingsTest {
     private static AppSettings.Builder valid() {
         return AppSettings.builder()
                 .appSession(appSession().build())
-                .character(new CharacterSettings(new ReviveSettings(true), new ClassChangeSettings(false)))
+                .character(new CharacterSettings(
+                        new ReviveSettings(true), new ClassChangeSettings(false), new ItemEnchantSettings(true)))
                 .chat(new ChatSettings(
                         true, Arrays.asList("WHISPER", "PARTY", "CLAN", "ALLIANCE"), Arrays.asList("WHISPER", "CLAN")))
                 .updatedAt(NOW);
@@ -102,7 +103,10 @@ class AppSettingsTest {
                         "null appSession.trade",
                         NullPointerException.class,
                         () -> appSession().trade(null).build()),
-                invalid("null character.revive", NullPointerException.class, () -> new CharacterSettings(null, null)),
+                invalid(
+                        "null character.revive",
+                        NullPointerException.class,
+                        () -> new CharacterSettings(null, null, null)),
                 invalid(
                         "null character",
                         NullPointerException.class,
@@ -130,7 +134,8 @@ class AppSettingsTest {
                         + "\"restartWindowMinutes\":15,\"fishing\":{\"enabled\":true,\"startCooldownMinutes\":15,"
                         + "\"minDurationMs\":1800000,\"maxDurationMs\":86400000},"
                         + "\"trade\":{\"enabled\":true,\"startCooldownMinutes\":5}},"
-                        + "\"character\":{\"revive\":{\"enabled\":true},\"classChange\":{\"enabled\":false}},"
+                        + "\"character\":{\"revive\":{\"enabled\":true},\"classChange\":{\"enabled\":false},"
+                        + "\"itemEnchant\":{\"enabled\":true}},"
                         + "\"chat\":{\"enabled\":true,\"onlineSendChannels\":[\"WHISPER\",\"PARTY\",\"CLAN\","
                         + "\"ALLIANCE\"],\"offlineSendChannels\":[\"WHISPER\",\"CLAN\"]},"
                         + "\"updatedAt\":\"2026-11-15T12:29:53.609Z\"}",
@@ -138,14 +143,16 @@ class AppSettingsTest {
     }
 
     @Test
-    void gson_shouldReadNoClassChange_whenTheHostPredatesTheGroup() {
-        String json = GSON.toJson(valid().character(new CharacterSettings(new ReviveSettings(true), null))
+    void gson_shouldReadNoClassChangeOrItemEnchant_whenTheHostPredatesTheGroups() {
+        String json = GSON.toJson(valid().character(new CharacterSettings(new ReviveSettings(true), null, null))
                 .build());
 
         AppSettings actual = GSON.fromJson(json, AppSettings.class);
 
         assertFalse(json.contains("classChange"), json);
+        assertFalse(json.contains("itemEnchant"), json);
         assertNull(actual.getCharacter().getClassChange());
+        assertNull(actual.getCharacter().getItemEnchant());
         assertEquals(new ReviveSettings(true), actual.getCharacter().getRevive());
     }
 
@@ -239,6 +246,7 @@ class AppSettingsTest {
                 CharacterSettings.class,
                 ReviveSettings.class,
                 ClassChangeSettings.class,
+                ItemEnchantSettings.class,
                 ChatSettings.class
             })
     void equals_shouldFollowTheContract(Class<?> type) {

@@ -12,6 +12,7 @@ import app.l2nx.gs.adapter.api.kafka.sync.settings.app.CharacterSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ChatSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ClassChangeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FishingSessionSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemEnchantSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ReviveSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.TradeSessionSettings;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
@@ -163,7 +164,9 @@ class AppSettingsRuntimeTest {
                                     .startCooldownMinutes(20)
                                     .minDurationMinutes(10)
                                     .maxDurationMinutes(240)))
-                    .character(c -> c.revive(r -> r.enabled(true)).classChange(cc -> cc.enabled(true)))
+                    .character(c -> c.revive(r -> r.enabled(true))
+                            .classChange(cc -> cc.enabled(true))
+                            .itemEnchant(ie -> ie.enabled(true)))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.WHISPER, ChatChannel.CLAN))
                             .offlineSendChannels(EnumSet.noneOf(ChatChannel.class)))
@@ -179,7 +182,8 @@ class AppSettingsRuntimeTest {
                             .fishing(new FishingSessionSettings(true, 20, 600_000L, 14_400_000L))
                             .trade(new TradeSessionSettings(false, 8))
                             .build())
-                    .character(new CharacterSettings(new ReviveSettings(true), new ClassChangeSettings(true)))
+                    .character(new CharacterSettings(
+                            new ReviveSettings(true), new ClassChangeSettings(true), new ItemEnchantSettings(true)))
                     .chat(new ChatSettings(true, Arrays.asList("WHISPER", "CLAN"), Collections.<String>emptyList()))
                     .updatedAt(Instant.parse("2026-10-23T10:00:00Z"))
                     .build();
@@ -195,6 +199,7 @@ class AppSettingsRuntimeTest {
             assertFalse(actual.getAppSession().getTrade().isEnabled());
             assertEquals(new ReviveSettings(false), actual.getCharacter().getRevive());
             assertEquals(new ClassChangeSettings(false), actual.getCharacter().getClassChange());
+            assertEquals(new ItemEnchantSettings(false), actual.getCharacter().getItemEnchant());
             assertEquals(
                     new ChatSettings(
                             false,

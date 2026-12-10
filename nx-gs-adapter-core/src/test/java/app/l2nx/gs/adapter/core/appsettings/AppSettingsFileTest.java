@@ -70,6 +70,7 @@ class AppSettingsFileTest {
                     + "app.character.revive.town.mode=SPOT_POOL\n"
                     + "app.character.revive.town.spot-pool=harbor_1, giran\n"
                     + "app.character.class-change.enabled=true\n"
+                    + "app.character.item-enchant.enabled=true\n"
                     + "app.chat.enabled=true\n"
                     + "app.chat.online-send-channels=WHISPER, PARTY\n"
                     + "app.chat.offline-send-channels=CLAN\n"
@@ -97,7 +98,8 @@ class AppSettingsFileTest {
                     .character(c -> c.revive(r -> r.enabled(true)
                                     .townMode(ReviveTownMode.SPOT_POOL)
                                     .townSpotPools(Arrays.asList("harbor_1", "giran")))
-                            .classChange(cc -> cc.enabled(true)))
+                            .classChange(cc -> cc.enabled(true))
+                            .itemEnchant(ie -> ie.enabled(true)))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.PARTY, ChatChannel.WHISPER))
                             .offlineSendChannels(EnumSet.of(ChatChannel.CLAN)))
@@ -403,7 +405,8 @@ class AppSettingsFileTest {
                             .fishing(f -> f.enabled(true).spotPool("harbor")))
                     .character(c -> c.revive(r -> r.townMode(ReviveTownMode.SPOT_POOL)
                                     .townSpotPools(Arrays.asList("harbor", "giran")))
-                            .classChange(cc -> cc.enabled(true)))
+                            .classChange(cc -> cc.enabled(true))
+                            .itemEnchant(ie -> ie.enabled(true)))
                     .chat(c -> c.enabled(true).offlineSendChannels(EnumSet.noneOf(ChatChannel.class)))
                     .build();
 
@@ -418,6 +421,7 @@ class AppSettingsFileTest {
                             "app.character.revive.town.mode: NATIVE -> SPOT_POOL",
                             "app.character.revive.town.spot-pool: <unset> -> harbor,giran",
                             "app.character.class-change.enabled: false -> true",
+                            "app.character.item-enchant.enabled: false -> true",
                             "app.chat.enabled: false -> true",
                             "app.chat.offline-send-channels: WHISPER,CLAN,ALLIANCE -> <none>"),
                     actual);

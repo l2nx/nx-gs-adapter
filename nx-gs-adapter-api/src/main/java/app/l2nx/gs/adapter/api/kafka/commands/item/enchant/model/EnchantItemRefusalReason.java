@@ -1,0 +1,61 @@
+package app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model;
+
+import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.EnchantItemRefusal;
+
+/**
+ * Wire value of {@link EnchantItemRefusal#REASON} is the constant name; no player-facing text. One vocabulary for
+ * both enchant commands. A missing character is {@code NOT_FOUND} without a reason, a passed deadline
+ * {@code COMMAND_EXPIRED}.
+ *
+ * <table>
+ *   <caption>Status per reason</caption>
+ *   <tr><th>CommandStatus</th><th>Reasons</th></tr>
+ *   <tr><td>{@code NOT_FOUND}</td><td>{@link #ITEM_NOT_FOUND}, {@link #MATERIAL_NOT_FOUND}</td></tr>
+ *   <tr><td>{@code FORBIDDEN}</td><td>{@link #ITEM_LOCKED}, {@link #CHARACTER_BANNED}, {@link #CHARACTER_JAILED}</td></tr>
+ *   <tr><td>{@code INTERNAL_ERROR}</td><td>{@link #OUTCOME_UNKNOWN}</td></tr>
+ *   <tr><td>{@code INVALID_STATE}</td><td>every other reason</td></tr>
+ * </table>
+ */
+public enum EnchantItemRefusalReason {
+    ITEM_NOT_FOUND,
+
+    /**
+     * No scroll or support item with that id, its template is not the one named, or it is not an enchant scroll /
+     * enchant support item.
+     */
+    MATERIAL_NOT_FOUND,
+
+    /** The item's template or enchant level is not the one the command names. */
+    ITEM_CHANGED,
+
+    /** The engine's pre-attempt check refuses: grade, item type, level window, server cap, a zero chance, support item. */
+    SCROLL_NOT_APPLICABLE,
+
+    /** Embedded host: in the game, in an offline store or in an app session (running or waiting for its restore). */
+    CHARACTER_ONLINE,
+
+    /** Headless host: no headless session, or it ended before the enchant request reached the game. */
+    NO_HEADLESS_SESSION,
+
+    /** Headless host: a trade or a store of the character is open. */
+    STORE_OR_TRADE_OPEN,
+
+    /** The character cannot act: it logged out dead or with a stun, sleep or paralysis restored with it. */
+    ACTIONS_DISABLED,
+
+    /** A device-bound item lock, and the command is not owner-verified. */
+    ITEM_LOCKED,
+
+    /** Embedded host only. */
+    FEATURE_DISABLED,
+
+    CHARACTER_BANNED,
+
+    CHARACTER_JAILED,
+
+    /** The character's lock is held by another command, or another operation is in flight in the headless session. */
+    CHARACTER_BUSY,
+
+    /** A problem only, final: the outcome cannot be determined, so the command is never sent again. */
+    OUTCOME_UNKNOWN
+}

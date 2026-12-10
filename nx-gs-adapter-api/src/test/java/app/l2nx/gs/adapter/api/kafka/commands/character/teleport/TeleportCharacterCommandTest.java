@@ -234,7 +234,7 @@ class TeleportCharacterCommandTest {
             Set<String> expected = new HashSet<String>(Arrays.asList(
                     "CHARACTER_BANNED",
                     "CHARACTER_JAILED",
-                    "NOT_IN_GAME",
+                    "NO_HEADLESS_SESSION",
                     "DESTINATION_UNSUPPORTED",
                     "DESTINATION_NOT_FOUND",
                     "NO_TELEPORT_ITEM",

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
+import app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.model.AutoHuntRefusalReason;
 import app.l2nx.gs.adapter.api.kafka.sync.db.character.AutoHuntDbDto;
 import app.l2nx.gs.adapter.api.kafka.sync.db.character.AutoHuntDbDtoTest;
 import com.google.gson.Gson;
@@ -13,6 +14,9 @@ import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import nl.jqno.equalsverifier.EqualsVerifier;
 import org.junit.jupiter.api.Test;
@@ -86,6 +90,22 @@ class AutoHuntCommandsTest {
         assertFalse(notRunning.isStopped());
         assertThrows(NullPointerException.class, () -> new AutoHuntResult(null));
         assertThrows(NullPointerException.class, () -> new StopAutoHuntResult(null, true));
+    }
+
+    @Test
+    void reasons_shouldMatchTheContractedSet() {
+        Set<String> expected = new HashSet<String>(Arrays.asList(
+                "NO_HEADLESS_SESSION",
+                "CHARACTER_DEAD",
+                "SETTING_UNSUPPORTED",
+                "SETTING_OUT_OF_RANGE",
+                "REFUSED_BY_GAME"));
+        Set<String> actual = new HashSet<String>();
+        for (AutoHuntRefusalReason reason : AutoHuntRefusalReason.values()) {
+            actual.add(reason.name());
+        }
+
+        assertEquals(expected, actual);
     }
 
     @Test
