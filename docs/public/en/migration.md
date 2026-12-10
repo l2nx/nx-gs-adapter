@@ -14,7 +14,7 @@ here are drop-in: bump the version and restart.
   what changed, and what to do.
 - The documentation always describes the current version.
 
-## nx-gs-adapter-api, core, db-migrations (next release): results of a running session
+## nx-gs-adapter-api 0.158.0, core 0.65.0, db-migrations 0.10.0: results of a running session, auto hunt
 
 Breaking for a host that sets `result` on a session end or runs app sessions. Take api, core and db-migrations
 together, and only after the platform reads checkpoints: from this release the end carries the last block of a

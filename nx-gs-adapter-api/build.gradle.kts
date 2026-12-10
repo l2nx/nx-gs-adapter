@@ -4,7 +4,7 @@ plugins {
     signing
 }
 
-version = findProperty("${project.name}.version") as String? ?: "0.157.0"
+version = findProperty("${project.name}.version") as String? ?: "0.158.0"
 
 java {
     withSourcesJar()
