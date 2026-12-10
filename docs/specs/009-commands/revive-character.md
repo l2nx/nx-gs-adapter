@@ -15,7 +15,7 @@ result (R5). The feature is per server: `app.character.revive.enabled` (off by d
 ## Problem
 
 A player leaves the game client running (for example on auto-hunt) and goes away from the computer; the character
-dies. To use the character from the app again (fishing, a private store, an app-phantom), the player has to get it up
+dies. To use the character from the app again (fishing, a private store, an enchant), the player has to get it up
 without the client. In the game the dead player picks a restart point ("to village", "to clan hall", "to castle",
 "to fortress"); the app needs the same action as a command.
 
@@ -127,7 +127,7 @@ keys go through the existing app settings snapshot; the host reads them typed, t
   applied only when the client confirms the teleport, so closing the client after it could store a corpse at the new
   location.
 - A client closed by this command does not count as the player leaving the game for the "recently logged out" start
-  rule of app sessions ([`038`](../038-app-offline-sessions.md)): the next app action (fishing, store, app-phantom)
+  rule of app sessions ([`038`](../038-app-offline-sessions.md)): the next app action (fishing, store, enchant)
   is not blocked by it.
 - `SPOT_POOL`: a random spot of all listed pools that no running app session holds; when none is free, a random spot
   of all of them - several revived characters may share a spot. The revive holds no spot. A character with karma

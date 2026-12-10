@@ -516,7 +516,7 @@ replies-published == 0}` is visible as a failure rather than as silence
 
 - [done] R31. **Check commands of app sessions.** Every app-session type
   a player opens with a start command
-  ([`038`](../038-app-offline-sessions.md); not the app-phantom, which the item-modification commands open implicitly)
+  ([`038`](../038-app-offline-sessions.md))
   ships three commands: `Start<Type>Command`, `Stop<Type>Command` and `Check<Type>Command`. A new session type without
   its check command is incomplete.
   - The check takes the start's payload minus the dedup fields (no `idempotencyKey`), with every player choice

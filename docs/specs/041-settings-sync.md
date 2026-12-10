@@ -5,6 +5,26 @@
 > Counterparts: `nx-gameservers/docs/specs/090-settings.md` (storage and `GET /settings`),
 > and the reference host's own doc of its `GameSettingsProvider`.
 
+## Summary
+
+The adapter publishes two settings entities per server on one settings topic: `appsettings` (the adapter's own app
+settings file, [`038`](038-app-offline-sessions.md)) and `gamesettings` (the engine's configuration as the engine
+applies it, from the host's `GameSettingsProvider`, R4, R6). Each record is the full current state; the newest wins.
+Snapshots go out on connect, after every applied change of the app settings file, and unconditionally every 5 minutes
+(R2, R3), so a reload the adapter cannot observe or a snapshot the platform lost heals within one period. The platform
+stores them per server and shows the rules to the player before an action; it never enforces them. Failure path: a
+provider that throws or is not ready sends nothing that tick and is retried; a failed send is healed by the next tick.
+
+```mermaid
+flowchart TB
+    file["l2nx-app.properties"] --> app["appsettings snapshot"]
+    provider["host GameSettingsProvider"] --> game["gamesettings snapshot"]
+    app --> topic["settings topic, routed by entityName"]
+    game --> topic
+    tick["connect, change, 5-minute tick"] --> topic
+    topic --> platform["platform: stored per server, GET /settings"]
+```
+
 ## Problem
 
 The platform shows a server's rules to the player before the player acts: whether an app session type is enabled, the
@@ -83,6 +103,11 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
   built-in behaviour (chat on, its built-in channels), not as "chat off" ([`038`](038-app-offline-sessions.md#rollout)
   phase 7).
 
+- [planned] R10. `CharacterSettings` MUST carry the item enchant group `itemEnchant` (`ItemEnchantSettings`:
+  `enabled`), built from `app.character.item-enchant.enabled` ([`enchant-item`](009-commands/enchant-item.md) R13).
+  The group is nullable: it is added after the app settings canon, so `null` comes from a host whose adapter predates
+  it and reads as "no item enchant on this server", like `classChange`. The adapter's own publisher always fills it.
+
 **Non-goals:**
 
 - Any rule enforcement from these values: the engine decides every action; the snapshot only lets the platform show
@@ -125,6 +150,8 @@ Volume: two records per server every 5 minutes.
   vocabularies of `attribute.chances` and `attribute.limits`.
 - `kafka.sync.settings.app.ChatSettings` (`enabled`, `onlineSendChannels`, `offlineSendChannels`) as the `chat` domain
   of `AppSettings` (R9; the other domains are in [`038`](038-app-offline-sessions.md#settings-snapshot)).
+- `kafka.sync.settings.app.ItemEnchantSettings` (`enabled`) as the nullable `character.itemEnchant` group (R10), with
+  `ItemEnchantRules itemEnchant()` on `CharacterRules` for the host.
 
 ### Edge cases
 
@@ -159,8 +186,28 @@ Volume: two records per server every 5 minutes.
 4. nx-tenants: `gamesettings` in the `/connect` settings map.
 5. Host: its `GameSettingsProvider` on the new adapter version.
 
+## Decisions
+
+Reconstructed from the requirements, unconfirmed by the owner unless marked:
+
+- **Unconditional 5-minute resend** (R2): it covers engine reloads the adapter cannot observe and heals a lost
+  snapshot without a request protocol. Rejected: change detection only (an admin reload stays invisible).
+- **Values as the engine applies them** (R4): the host resolves fallbacks and derived values, so the platform never
+  re-implements a configuration rule.
+- **A group added after the app settings canon is nullable** (R9, R10, [`038`](038-app-offline-sessions.md)): `null`
+  says "this host does not know the feature", never "off".
+
+## Out of scope
+
+- Enforcing any rule from these values: the engine decides every action.
+- Rates and drop or experience multipliers: no consumer asked for them.
+
+## Open questions
+
+None.
+
 ## Related
 
 - [`038-app-offline-sessions`](038-app-offline-sessions.md): contents of `AppSettings`.
-- [`009-commands/item-modification.md`](009-commands/item-modification.md): the item-modification UI reads
-  `gamesettings.enchant` and `gamesettings.attribute`.
+- [`009-commands/enchant-item.md`](009-commands/enchant-item.md): the item enchant switch `character.itemEnchant`
+  (R10). Enchant applicability and chances come from `ListEnchantTargetsCommand`, not from `gamesettings.enchant`.

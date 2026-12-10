@@ -1,718 +1,403 @@
-# Commands - item modification
+# Commands - enchant item
 
-> Owner: @n1rmata
+> Owner: @n1rmataqq. Issue: [l2nx/nx-gameservers#88](https://github.com/l2nx/nx-gameservers/issues/88). Design
+> approved 2026-12-10.
 >
-> Counterparts: `nx-gameservers/docs/specs/088-item-modification.md` (platform commands, server settings read, item
-> filters), `nx-gameservers/docs/specs/089-owner-verification.md` (owner verification of an app-phantom session),
-> `nx-gamedata/docs/specs/026-enchant-attribute-via-adapter.md` (catalog storage in schema `gd`), and the reference
-> host's own mapping doc.
+> Counterparts: `nx-gameservers/docs/specs/088-item-enchant.md` (platform endpoints `POST /commands/items/enchant` and
+> `/commands/items/enchant-check`, permission, rate limits, the `gs_items` write of the reply),
+> `nx-gameservers/docs/specs/089-owner-verification.md` (when the platform sends `ownerVerified = true`), the reference
+> host's own enchant doc (engine service, receipt resolver), and `nx-pulse/docs/specs/001-headless-sessions/` (the
+> headless executor: the enchant stage per client profile, packets, inventory mirror).
+>
+> Related: [`spec.md`](spec.md) (rail: `OwnerVerified`, `initiator`, `COMMAND_EXPIRED`, `UNSUPPORTED_COMMAND`, R29
+> bans), [`../040-command-receipts.md`](../040-command-receipts.md), [`../038-app-offline-sessions.md`](../038-app-offline-sessions.md)
+> (app settings file and snapshot), [`../041-settings-sync.md`](../041-settings-sync.md),
+> [`change-character-class.md`](change-character-class.md) (the model of an out-of-game command with receipts).
+
+## Summary
+
+Two commands let a player enchant an item of their character from the app with an enchant scroll and, optionally, an
+enchant support item. `ListEnchantTargetsCommand` asks the host which items of the character the chosen scroll (and
+support item) can enchant now and with what chance; the host answers with the engine's own applicability check, so the
+platform never repeats an engine rule (R5, R6). `EnchantItemCommand` performs one enchant attempt and answers its
+outcome: success with the new enchant level, or a failure with what the failure did to the item (`DESTROY`, `RESET`,
+`DECREASE`, `RETAIN`), the items received (crystals) and the item rows after the attempt (R1-R4). The outcome is
+exactly what the game client would get: the host runs the same engine code the client's enchant request runs (R9).
+
+An embedded host enchants a character that is out of the game: it takes the character's offline lock, loads the
+character without placing it in the world, runs the engine's enchant and stores the result (R8); a character in the
+game or in an app session is refused (`CHARACTER_ONLINE`). A headless host (nx-pulse) enchants through the game
+protocol in the character's headless session, the way the client does (R12). Every refusal comes before anything is
+spent (R10). A retry with the same `idempotencyKey` never enchants twice: the embedded host answers from its receipt,
+the headless host deduplicates by `Correlation-Id` (R11). An embedded server offers the feature through
+`app.character.item-enchant.enabled`, off by default (R13).
+
+```mermaid
+sequenceDiagram
+    participant P as platform
+    participant H as host
+    P->>H: ListEnchantTargetsCommand (characterId, scroll, support?)
+    H-->>P: scrollType, failureOutcome, targets with chance
+    P->>H: EnchantItemCommand (item, expected level, scroll, support?, idempotencyKey)
+    H-->>P: success or failureOutcome, enchantLevel, received, item rows
+```
+
+```mermaid
+flowchart TB
+    cmd["EnchantItemCommand"] --> gates{"deadline, enabled, receipt, offline lock, bans"}
+    gates -->|refused| problem["CommandProblem + reason, nothing spent"]
+    gates -->|passed| checks{"item, materials, expected state, item lock, engine check, under one lock"}
+    checks -->|refused| problem
+    checks -->|passed| claim["receipt claim with the pre-state"]
+    claim --> engine["engine enchant: the client path's code"]
+    engine --> result["EnchantItemResult, recorded in the receipt"]
+```
 
 ## Problem
 
-A player wants to improve the items of their character from the app while not in the game client: enchant an item with
-a scroll, add attribute power with an attribute item, insert a life stone, re-roll or remove the augmentation. The
-game mechanics and limits are the engine's: the app repeats them, it adds no rules of its own. A player clicks through
-many single operations in a row (re-rolling a life stone until a wanted option lands), so the character is placed in the
-world once and stays there between commands instead of being loaded per command.
+A player without access to the game client wants to enchant an item of their character from the app. In the game the
+player opens the enchant window with a scroll, puts the item (and, if wanted, a support item), sees the chance and
+confirms. The app needs the same action: a list of what the scroll can enchant, then the attempt.
 
-The platform also has to show only what can be done: which items can be improved at all, which materials apply to a
-chosen item, and the server's limits. That needs the engine's data as a catalog and the engine's server configuration
-as settings, for any build (HighFive and Essence lines). Where the answer depends on an engine rule (grade collapse,
-the element an armor gets, a configured blacklist), the host publishes the resolved value: the platform compares
-fields, it never re-implements a rule.
+Enchant is destructive: a failure can destroy the item. The app must not invent a different enchant: every rule
+(applicability, level limits, chance, step, what a failure does, the rewards) is the engine's, and the outcome must be
+byte for byte the one the client path gives.
 
-Terms follow the L2NX glossary: `item-modification` (concept), `enchant-scroll` (kinds `REGULAR`, `BLESSED`,
-`BLESSED_DOWN`, `SAFE`, `CURSED`, `GIANT`), `enchant-support-item`, `enchant-rate-group`, `enchant-scroll-group`,
-`enchant-failure-reward`, `enchant-level`, `attribute`, `attribute-item`, `life-stone`, `gemstone`, `augmentation`,
-`augmentation-target-group`, `item-option`, `app-session`, `app-phantom`, `spot-pool`; `fake-player` is renamed
-`server-phantom` in the same change.
-
-**Scope of this spec.** It fixes what the five operations share: the app-phantom session, the owner-verification
-contract the host applies, the app settings keys, the catalog, which `gamesettings` groups it reads, the runtime-sync rule,
-the common command fields, the receipt protocol and the anti-duplication invariants. The five commands themselves
-(R3-R5, the operation reasons and edge flows) are an outline: each command is designed in full in the scope of its
-own session (its payload and result, the mapping of every engine check to a reason, its edge flows) and its section
-here is rewritten then. Until that design, an outline row is not a contract; the invariants of "Anti-duplication and
-abuse invariants" are.
-
-**Core behaviour is not changed.** The operation services the host extracts from its packet handlers keep the client
-path byte for byte: the same order of checks, spends and attempts, the same punishments. The app path calls the same
-engine logic; what differs is only what has no client in the app path (a client-only punishment is not applied to an
-app command, the app handler refuses before the engine where the client packet would have been refused by the client
-UI). Where the engine's own order spends a material before a later check or clamps after the attempt, this spec records
-the fact and the platform UI warns the player from the published catalog and settings; it does not reorder the engine.
+Terms follow the L2NX glossary: `enchant` (the action), `enchant-level`, `enchant-scroll` (reference data: what and
+which grade a scroll enchants, its `type` `REGULAR` / `BLESSED` / `SAFE`, its failure outcome, step and chances; the
+scroll itself is an `item`), `enchant-support-item` (new, reference data: an item that raises the chance and is spent
+with the scroll; itself an `item`), `enchant-failure-outcome` (new, concept: the closed list of what a failure does to
+the item), `crystallize` (new, concept: turning an item into crystals of its grade, by the crystallize skill or by an
+enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 public glossary in the delivery.
 
 ## Requirements
 
-> Siblings: [`spec.md`](spec.md) (rail: `OwnerVerified`, `COMMAND_EXPIRED`), [`catalog.md`](catalog.md) (wire entries),
-> [`offline-fishing.md`](offline-fishing.md) (reference for an app-session command family),
-> [`../038-app-offline-sessions.md`](../038-app-offline-sessions.md) (session engine),
-> [`../030-gamedata-sync/spec.md`](../030-gamedata-sync/spec.md) (catalog entities),
-> [`../040-command-receipts.md`](../040-command-receipts.md) (operation idempotency).
+**Must:**
 
-### Commands
+- [planned] R1. `EnchantItemCommand` and `ListEnchantTargetsCommand` MUST ship as `NxCommand`s in package
+  `api.kafka.commands.item.enchant`, routed by their simple names, with result types `EnchantItemResult` and
+  `ListEnchantTargetsResult`. `EnchantItemRefusal` (the extension key `REASON`) sits in the same package;
+  `EnchantFailureOutcome`, `EnchantScrollType`, `ReceivedItem`, `EnchantTarget` and `EnchantItemRefusalReason` in its
+  `model/`. Both commands implement `OwnerVerified` and are owner-scoped ([`spec.md`](spec.md) R28, R30): the player is
+  `initiator.userId`.
+- [planned] R2. `EnchantItemCommand` payload. The protection, dedup and idempotency fields are the canonical ones of
+  every command that changes the game world ([`offline-fishing.md`](offline-fishing.md) R2):
 
-- [planned] R1. Five `NxCommand`s in package `kafka.commands.item.modification`, routed by their simple names, each with
-  its own result type: `EnchantItemCommand`, `AddItemAttributeCommand`, `AugmentItemCommand`,
-  `SelectAugmentationCommand`, `RemoveAugmentationCommand`. They share the interface `ItemModificationCommand` and
-  implement `OwnerVerified`.
-- [planned] R2. Common payload of every item-modification command (the canonical fields of a world-changing command, as
-  in [`offline-fishing.md`](offline-fishing.md) R2). The acting user and the request IP are the command's
-  `initiator.userId` and `initiator.ip` ([`spec.md`](spec.md) R30), stored in the session row when this command opens it:
+  | Field                   | Type      | Required | Notes                                                                                 |
+  | ----------------------- | --------- | -------- | ------------------------------------------------------------------------------------- |
+  | `characterId`           | `long`    | yes      | Character whose item is enchanted                                                     |
+  | `itemId`                | `long`    | yes      | The item instance to enchant                                                          |
+  | `itemTemplateId`        | `long`    | yes      | Its item template as the app saw it (`ITEM_CHANGED` otherwise)                        |
+  | `expectedEnchantLevel`  | `int`     | yes      | Its enchant level as the app saw it, `>= 0` (`ITEM_CHANGED` otherwise)                |
+  | `scrollItemId`          | `long`    | yes      | The item instance used as the enchant scroll                                          |
+  | `scrollItemTemplateId`  | `long`    | yes      | Its item template (`MATERIAL_NOT_FOUND` otherwise)                                    |
+  | `supportItemId`         | `Long`    | no       | The item instance used as the enchant support item; with `supportItemTemplateId` only |
+  | `supportItemTemplateId` | `Long`    | no       | Its item template; with `supportItemId` only                                          |
+  | `ownerVerified`         | `boolean` | no       | R15; absent reads as `false`                                                          |
+  | `deadline`              | `Instant` | yes      | Checked only before the host acts (R11)                                               |
+  | `idempotencyKey`        | `UUID`    | yes      | Business identity of the attempt, stable across retries (R11)                         |
 
-  | Field            | Type      | Required | Notes                                                                                                                                                            |
-  | ---------------- | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `characterId`    | `int`     | yes      | Character whose item is modified                                                                                                                                 |
-  | `itemId`         | `int`     | yes      | Inventory instance id of the item being modified                                                                                                                 |
-  | `itemTemplateId` | `int`     | yes      | Template the app showed for `itemId`; a mismatch with the live instance is `ITEM_CHANGED` (R6: instance ids are reused by the engine, the replica lags)          |
-  | `ownerVerified`  | `boolean` | no       | The platform's owner attestation for this command, see "Owner verification"; absent reads as `false`                                                             |
-  | `deadline`       | `Instant` | yes      | Checked first and again after every wait (lock, session start) and right before the engine call; `COMMAND_EXPIRED` once passed, before anything is touched (R12) |
-  | `idempotencyKey` | `UUID`    | yes      | Business identity of this one operation, stable across retries (R12)                                                                                             |
+  The constructor rejects a non-positive id, a negative `expectedEnchantLevel`, a support pair with one half set, the
+  same instance named twice (`itemId`, `scrollItemId`, `supportItemId` pairwise distinct) and a `null` `deadline`,
+  `idempotencyKey` or `initiator`. Gson bypasses the constructor, so the host re-validates: `VALIDATION_FAILED` without
+  a reason. The platform answers `400` for these before it sends.
 
-  Every material a command names carries both its instance id and the template id the app showed for it
-  (`<material>ItemId`, `<material>ItemTemplateId`), checked the same way as the target. A command naming the same
-  instance twice (`supportItemId == scrollItemId`) is refused `VALIDATION_FAILED` before anything else; the platform
-  rejects it with `400` before dispatch.
+- [planned] R3. `EnchantItemResult`:
 
-- [planned] R3. Operation fields and results (outline, see "Scope of this spec"):
+  | Field                  | Type                     | Notes                                                                                                                          |
+  | ---------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+  | `success`              | `boolean`                | The attempt succeeded                                                                                                          |
+  | `failureOutcome`       | `EnchantFailureOutcome?` | What the failure did to the item; `null` iff `success`                                                                         |
+  | `previousEnchantLevel` | `int`                    | The item's level before the attempt                                                                                            |
+  | `enchantLevel`         | `Integer?`               | The item's level after the attempt; `null` iff `failureOutcome = DESTROY`                                                      |
+  | `received`             | `List<ReceivedItem>`     | Items the attempt gave the character (crystals of a destroyed item, failure rewards); empty when none, never `null`            |
+  | `items`                | `List<ItemDbDto>`        | The rows after the attempt of every item it changed or created: the item, the scroll and support remainders, the crystal stack |
+  | `deletedItemIds`       | `List<Long>`             | Instances the attempt deleted: the destroyed item, exhausted scroll or support stacks; empty when none                         |
+  | `observedAt`           | `Instant`                | Host time of the rows, so the platform orders them against the CDC rows of the same items (newest wins)                        |
 
-  | Command                     | Own fields                                                                                                                                               | Result                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-  | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `EnchantItemCommand`        | `scrollItemId`, `scrollItemTemplateId` (`int`), `supportItemId`, `supportItemTemplateId` (`Integer?`), `expectedEnchantLevel` (`int`)                    | `EnchantItemResult {sessionId, success, reason, previousEnchantLevel, enchantLevel, itemDestroyed, scrollSpent, supportSpent, received}`: `enchantLevel` after the attempt (`null` when destroyed); `reason` (`ItemModificationRefusalReason?`) set when the engine refused after a material was spent (a stored OK result, never a `FAILED` receipt); `received` the items given on failure (crystals, failure rewards), empty if none |
-  | `AddItemAttributeCommand`   | `attributeItemId`, `attributeItemTemplateId` (`int`), `count` (`int`, `>= 1`: the series the engine runs; the platform caps it at the stone stack limit) | `AddItemAttributeResult {sessionId, attribute, previousPower, power, succeeded, failed, attributeItemsSpent, limitReached}`: `power` after the series, `attributeItemsSpent` = stones the engine used (`min(count, stack, steps to the limit)`)                                                                                                                                                                                         |
-  | `AugmentItemCommand`        | `lifeStoneItemId`, `lifeStoneItemTemplateId` (`int`), `replace` (`boolean`)                                                                              | `AugmentItemResult {sessionId, itemOptionIds, pendingItemOptionIds, feeItemTemplateId, feeCount, adenaSpent}`: insert — `itemOptionIds` the new augmentation by slot, `pendingItemOptionIds` empty, `adenaSpent = 0`; re-roll (`replace`) — `itemOptionIds` the current augmentation (still applied), `pendingItemOptionIds` the attempt waiting for `SelectAugmentationCommand`, `adenaSpent` the attempt price (R5)                   |
-  | `SelectAugmentationCommand` | `choice` (`AugmentationChoice`: `KEEP`, `NEW`), `expectedItemOptionIds` (`int[]`, the current augmentation the app shows)                                | `SelectAugmentationResult {sessionId, choice, itemOptionIds, removedItemOptionIds}`: `itemOptionIds` the augmentation the item carries after the choice; `removedItemOptionIds` the one `NEW` replaced, empty for `KEEP`                                                                                                                                                                                                                |
-  | `RemoveAugmentationCommand` | `expectedItemOptionIds` (`int[]`)                                                                                                                        | `RemoveAugmentationResult {sessionId, removedItemOptionIds, adenaSpent}`                                                                                                                                                                                                                                                                                                                                                                |
+  `ReceivedItem { itemTemplateId: long, count: long }`, both positive. `EnchantFailureOutcome` is the closed list
+  `DESTROY` (the item is destroyed; crystals, if the item gives any, are in `received`), `RESET` (the level drops to the
+  reset level: `0`, or a level the server's configuration saves), `DECREASE` (the level drops by the engine's step),
+  `RETAIN` (the level stays). A success may still leave the level unchanged when the engine clamps it at a cap; that is
+  `success = true` with `enchantLevel = previousEnchantLevel`, as the engine decides.
 
-  `received` lines are `{itemTemplateId, count}` in the api's existing item-line model.
+- [planned] R4. The rows travel in the reply so the platform shows the item after the attempt at once, without waiting
+  for the next CDC cycle; they are the same `ItemDbDto` rows db-sync publishes for those items, and the CDC rows that
+  follow carry the same state. `observedAt` orders the two sources: the platform keeps the newer one.
+- [planned] R5. `ListEnchantTargetsCommand` payload: `characterId` (`long`), `scrollItemId`, `scrollItemTemplateId`
+  (`long`), `supportItemId`, `supportItemTemplateId` (`Long`, both or none), `itemId`, `itemTemplateId` (`Long`, both or
+  none: the item the player picked), `ownerVerified` (`boolean`, R15), `deadline` (`Instant`). The same constructor rules
+  as R2. With `itemId` the result holds at most that one item (a headless host takes its chance with one put-target on
+  it, as the real client does); without it, every target. It is read-only: no `idempotencyKey`, nothing stored, no
+  receipt; a retry simply asks again.
+- [planned] R6. `ListEnchantTargetsResult`:
 
-- [planned] R4. The gemstone (or any fee item) is not a command field: the host takes the fee the engine requires from the
-  catalog (R20) out of the character's inventory. A client packet that carries the gemstone is the engine's detail, not
-  the player's choice.
-- [planned] R5. Re-rolling an augmentation keeps the engine's native two-step flow. `AugmentItemCommand.replace = true` on
-  an augmented item performs the engine's attempt: it pays (adena, life stone, gemstones) and returns the pending result
-  (`pendingItemOptionIds`); the item still carries its current augmentation. `SelectAugmentationCommand` then applies
-  the player's choice: `KEEP` discards the attempt, `NEW` replaces the current augmentation by the rolled one. On an
-  augmented item `replace = false` is refused `ALREADY_AUGMENTED`; on an item without augmentation `replace` is
-  ignored and the command inserts. Shared invariants of the pending attempt, fixed now:
-  - **Holder.** The pending attempt lives where the engine keeps it for the client: in the engine's per-player pending
-    request on the app-phantom (in memory, keyed by the item instance); the host adds no second holder. Its durable
-    trace is the receipt of the `replace` command: the claim's pre-state (current augmentation) and the stored result
-    (`pendingItemOptionIds`, the price). A retry of the `replace` command answers from that receipt and attempts nothing
-    again.
-  - **Session end drops the attempt, never silently.** The engine drops a pending attempt with the player object on any
-    logout; the client path loses a paid attempt on logout, restart or closing the window. The app path loses it in the
-    same cases and in no other: idle end (`IDLE`), supersede, client login, kick or ban, and a restart (`SERVER_STOP`
-    at boot) drop the pending attempt and the item keeps its current augmentation — the engine's `KEEP`. A pending attempt
-    does not extend the session by itself: the player has `app.phantom.idle-seconds` from the last command to choose,
-    and the platform shows that window from the published app settings. The drop is a logged host fact (the engine's
-    item log, as for a client re-roll), and the next `SelectAugmentationCommand` answers `NO_PENDING_ATTEMPT` so the UI
-    tells the player the attempt expired. An attempt never applies itself at session end: choosing for the player would be a
-    new rule.
-  - **One pending attempt at a time.** A second `replace` while an attempt is pending is refused `ATTEMPT_PENDING` before the
-    receipt is claimed; the engine would silently discard the paid pending attempt and charge a new one, which has no
-    client in the app path (the client UI cannot send it without closing the window first).
-  - **Select is idempotent.** `SelectAugmentationCommand` claims its own receipt with pre-state (current augmentation,
-    pending augmentation, `choice`); `NEW` journals the outcome before the first mutation and performs remove + set
-    under the inventory write lock in one step; a retry answers the stored result. `expectedItemOptionIds` differing
-    from the live augmentation is `ITEM_CHANGED`; a select whose pending attempt does not match the item (the engine
-    checks the pending request's item and previous augmentation id) is `NO_PENDING_ATTEMPT`.
-  - **Select without a pending attempt** (none, expired with the session, already selected) is `NO_PENDING_ATTEMPT`
-    (`INVALID_STATE`), refused before `claim` when no receipt exists for the key; a retry of an already applied select
-    is answered from its receipt (`REPLAY_OK`), not refused.
-- [planned] R6. Every check, consumption, chance and failure consequence is the engine's own, reached the same way the
-  client packets reach it. The host adds no rule and drops none. Before the engine, the handler runs **data pre-checks**
-  that only refuse (never mutate): the target and every material are in the character's inventory or paperdoll with the
-  template id the command names (`ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND`, `ITEM_CHANGED`), the expected state matches
-  (`expectedEnchantLevel`, `expectedItemOptionIds` → `ITEM_CHANGED`), the counts suffice (life stone, gemstones, adena
-  → `NOT_ENOUGH_FEE_ITEMS`, `NOT_ENOUGH_ADENA`), `ALREADY_AUGMENTED` / `NOT_AUGMENTED` / `ATTEMPT_PENDING`, and the catalog
-  applicability the client UI would have enforced (scroll target and grade, life stone target group →
-  `SCROLL_NOT_APPLICABLE`, `LIFE_STONE_NOT_APPLICABLE`). These make the engine's refusal branches that sit after a spend
-  unreachable for honest input; when one is reached anyway the result is stored honestly (`EnchantItemResult.reason`,
-  `scrollSpent`). A build that lacks an operation (it loads no attribute data) answers `UNSUPPORTED_COMMAND` from the
-  rail: the host registers no handler for it.
-- [planned] R7. A success path calls `ctx.sync().requestNow(item, pk)` for every item instance the operation touched (the
-  modified item, the spent material and fee stacks, the received items, a destroyed item) and `character` for its
-  owner ([`catalog.md`](catalog.md) "Sync triggers"). A destroyed item needs no tombstone by hand: the triggered entity
-  cycle sees the missing row and publishes `DELETED`.
+  | Field            | Type                    | Notes                                                                                               |
+  | ---------------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
+  | `scrollType`     | `EnchantScrollType?`    | `REGULAR`, `BLESSED` or `SAFE`; `null` when the host does not disclose it before an attempt          |
+  | `failureOutcome` | `EnchantFailureOutcome?`| What a failure with this scroll (and support item) does to the item; `null` as `scrollType`          |
+  | `targets`        | `List<EnchantTarget>`   | The character's items this scroll (and support item) can enchant now; empty when none, never `null` |
 
-### App-phantom session
+  `EnchantTarget { itemId: long, itemTemplateId: long, enchantLevel: int, successChancePercent: Double? }`.
+  `successChancePercent` is `0..100`, the chance the engine would use for this item with these materials and this
+  character; `null` when the host cannot tell it (a headless host whose protocol does not disclose it). An item is a
+  target exactly when the engine's own pre-attempt check passes for it (R9): the platform filters nothing itself.
+  `EnchantScrollType` is a closed list: `BLESSED` covers the scrolls the game names blessed (including a scroll that
+  decreases instead of resetting, which shows as `failureOutcome = DECREASE`), `SAFE` the scrolls that keep the level on
+  failure; a chance bonus ("crystal" scrolls) or a random step is not a type. A scroll family outside the three is a new
+  closed value, by the api, platform, host order.
 
-- [planned] R8. `ActivityType.OFFLINE_PHANTOM`: the activity of an `app-phantom` (a character placed in the world by an
-  app session; it stands without a client and carries out the app's actions). Session `source` is always `APP`. The
-  current action is the activity usage's `subtype`: `ITEM_MODIFICATION` (later `SKILL_MODIFICATION`). A new value in
-  `ServerOnlineBucket` (`OFFLINE_PHANTOM`) per [`../011-events-online-snapshot.md`](../011-events-online-snapshot.md).
-  An activity row is published only while the character has an open session: a tick between the engine forgetting the
-  session and the character leaving the world publishes nothing. The new vocabulary values of this spec
-  (`ActivityType.OFFLINE_PHANTOM`, the `OFFLINE_PHANTOM` bucket, `LogoutReason.IDLE` / `SUPERSEDED`) are planned names,
-  not approved values. The supersede end reason must differ from every platform close reason (the platform's own
-  `SUPERSEDED` shares the union `closeReason` with the host reasons), so its name is chosen with this feature's design.
-  The planned names follow the flat, no-`APP_` naming of the chronicle-agnostic contract
-  ([`../044-chronicle-agnostic-contract-delivery.md`](../044-chronicle-agnostic-contract-delivery.md)) and are approved
-  with this feature's design.
-- [planned] R9. There is no start or stop command. The first item-modification command of a character opens the session;
-  every next command of any app-phantom action extends it. The handler never holds the character mutation lock across
-  the session start or across any engine wait; the order is:
-  1. without the lock: `deadline` → payload validation → state refusals (`app.item-modification.enabled`, a session of
-     another type → `IN_TRADE` / `IN_OFFLINE_FISHING`, a session that is ending → `CHARACTER_BUSY`) → data
-     pre-checks (R6: on the live phantom when one stands, otherwise on the character loaded under a short offline lock
-     and discarded again, as the fishing start checks the rod) → receipt `claim` (R12) → session: an open
-     `OFFLINE_PHANTOM` session is extended with `NxAppSessions.touch(sessionId)`; no session: the shared start rules
-     (recent logout, restart window, sanctions, state, the phantom limits below) and `engine().start(request)` awaited
-     within `deadline`, placing the character on a free spot of the shared pool (R16);
-  2. the character lock is taken only around the operation itself (the command lock timeout → `CHARACTER_BUSY`): under
-     it the handler re-checks that the touched session is still the character's active one and not ending, hops to
-     the game thread for the engine call, and releases;
-  3. result into the receipt, sync request.
+- [planned] R7. Refusals of both commands carry a reason code under `EnchantItemRefusal.REASON` in
+  `CommandProblem.extensions`, from the closed enum `EnchantItemRefusalReason` (table below), one enum for the family.
+  It is a separate enum from `ClassChangeRefusalReason` and `TeleportRefusalReason`: enchant shares only some codes with
+  them.
+- [host rule] R8. Embedded host execution: no character in the world. The host takes the character's mutation lock for
+  offline characters (the one the app-session start, the revive and the class change take), loads the out-of-game
+  character without placing it in the world, runs the enchant, stores the character and discards the loaded object. A
+  character in the game with a client, in an offline store or in an app session (running or waiting for its restore)
+  is `CHARACTER_ONLINE`; the lock held by another command is `CHARACTER_BUSY`. Nothing stays in the world between two
+  commands: enchant has no state between attempts.
+- [host rule] R9. One engine path. The enchant MUST be the engine's own enchant code, the same code the client's enchant
+  request runs: the host extracts the body of its enchant packet handlers into one engine service, the client packets
+  and the command handler both call it, and the order of checks, spends and the roll stays as it is on the client
+  path. Its side effects (achievements and listeners, announcements, enchant skills of the item, the enchant log) run
+  inside that service; what needs a client (a packet to send) is a no-op without one. The command handler adds only
+  the lock, the receipt and the mapping of the engine's outcome; it never calls the scroll's spend or the item's
+  destruction itself. `ListEnchantTargetsCommand` calls the same service's pre-attempt check and chance calculation,
+  without a roll, for every item of the character.
+- [host rule] R10. Every refusal comes before anything is spent. Every data check of the command (the item and the
+  materials present and owned, their templates, `expectedEnchantLevel`, the item lock, the engine's pre-attempt check)
+  runs under the same inventory lock as the attempt, so a second command racing the first sees the first one's result
+  (`ITEM_CHANGED`), never the state before it. The engine's pre-attempt check runs before the attempt, so an engine
+  refusal after the scroll is spent is unreachable for honest input.
+- [planned] R11. Idempotency and deadline.
+  - An embedded host records the outcome under `idempotencyKey` in the command receipts store
+    ([`040`](../040-command-receipts.md)): a claim with the pre-state (the item's level and template, the counts of the
+    scroll, support item and crystal stacks) before the engine call, the result after it. A retry with the same key
+    answers the recorded result (replay). After a crash the host's resolver compares the live state with the pre-state:
+    a state that tells the outcome settles the receipt with it, an ambiguous one settles `OUTCOME_UNKNOWN`, final.
+  - A headless host keeps no outcome store: it deduplicates a redelivered record by its `Correlation-Id`, and the
+    platform never sends one `idempotencyKey` twice: it answers a player's retry from its own command audit
+    ([`teleport-character.md`](teleport-character.md) R9). A session that ends after the enchant request reached the
+    game answers `OUTCOME_UNKNOWN`.
+  - The deadline is checked only before the host acts (an embedded host: on pickup and again right before the claim;
+    a headless host: before the first packet). Once the attempt may have started, the host answers the real outcome
+    even past the deadline, never `COMMAND_EXPIRED`: "expired" would invite a retry that spends a second scroll.
+- [planned] R12. Headless host (nx-pulse). The headless host enchants in the character's headless session through the
+  game protocol, as the client does: put the item (and support item), read the chance the server discloses, confirm,
+  read the result. Before every packet it checks its inventory mirror of the character: a mirror not loaded or not
+  matching the command answers a refusal before the first packet, because a packet with a foreign or missing instance
+  is treated by game servers as an illegal action that can punish the player's account. The protocol work (packets,
+  the chance, the mapping into `EnchantItemResult`) is per client profile; a profile whose enchant stage is not closed
+  answers `UNSUPPORTED_COMMAND`, so a headless tenant gets the feature profile by profile. One operation is in flight
+  per session (shared with teleport); a second one answers `CHARACTER_BUSY`. The headless host has no settings switch:
+  `FEATURE_DISABLED` is the embedded host's only. Its document: `nx-pulse/docs/specs/001-headless-sessions/`.
+- [planned] R13. App settings key (catalog in [`038`](../038-app-offline-sessions.md#app-settings-file), public table in
+  `docs/public/{en,ru}/configuration.md`):
 
-  Two first commands of one character at once are serialized by the engine (one `start` wins, the other gets
-  `CHARACTER_BUSY` with the session and `touch`es it: that is "the second extends the first"). `touch` returning `false`
-  or a session with `endedAt` set is `CHARACTER_BUSY` (receipt `FAILED`, R12): the command never waits for a session to
-  end, the platform retries with the same `requestId` and the retry opens a new session. A refusal that does not reach
-  the engine operation neither opens nor extends a session: `touch` comes after the pre-checks. **Phantom limits** (host
-  start rules, keys in R15): one `OFFLINE_PHANTOM` session per user, per game account and per hwid by default
-  (`ALREADY_ACTIVE` + `scope` from `AlreadyActiveScope`: `CHARACTER`, `USER`, `ACCOUNT`, `HWID`, the first
-  limit hit, the same vocabulary as [`offline-fishing.md`](offline-fishing.md)); a `null` hwid snapshot limits nothing.
+  | Key                                  | Type    | Default | Meaning                                                           |
+  | ------------------------------------ | ------- | ------- | ----------------------------------------------------------------- |
+  | `app.character.item-enchant.enabled` | boolean | `false` | Item enchant from the app on this server; off: `FEATURE_DISABLED` |
 
-- [planned] R10. Idle end. `NxAppSessions.touch(sessionId)` moves the idle deadline to `now + app.phantom.idle-seconds`
-  (read on every use, so a hot reload applies from the next `touch`) and returns whether it extended the session; it
-  returns immediately from any thread and never queues behind a slot task (`false` once the session is ending). With no
-  command until the deadline the engine ends the session with `LogoutReason.IDLE`. An `OFFLINE_PHANTOM` session
-  always returns the character to its origin: the return threshold does not apply to the type. The session has no
-  planned duration. The idle deadline lives in memory only (R13).
-- [planned] R11. The app-phantom yields. A start of another app session type (offline fishing, app private store) for a
-  character with an open `OFFLINE_PHANTOM` session first calls `NxAppSessions.supersede(characterId)` — before it takes
-  any character lock of its own — and waits, within its `deadline`, until the engine has ended that session with
-  `LogoutReason.SUPERSEDED` and removed the character; only then it runs its own start checks, which see an offline
-  character. The recent-logout rule does not apply, it is about a client logout. The yield is a property of the session
-  type (`OFFLINE_PHANTOM` is preemptible), not a host rule. An item-modification command in flight when the supersede
-  lands is serialized by the operation lock: the operation re-checks the session under the inventory write lock and
-  refuses `CHARACTER_BUSY` instead of mutating a character that is leaving. A standing phantom seen by another type's
-  start is `CHARACTER_BUSY` (retryable), never `IN_TRADE`.
-- [planned] R12. Operation idempotency and receipts. A repeated command with the same `idempotencyKey` returns the stored
-  result and spends nothing again: the handler claims a receipt ([`../040-command-receipts.md`](../040-command-receipts.md))
-  before the session step and the engine call. `REPLAY_OK` neither opens nor extends a session. The platform derives the
-  key as `IdempotencyKeys.derive(requestId, "<ENCHANT_ITEM | ADD_ITEM_ATTRIBUTE | AUGMENT_ITEM | SELECT_AUGMENTATION |
-REMOVE_AUGMENTATION>", serverId, characterId, itemId, <material instance ids>, <count | replace ? 1 : 0 | choice>)`
-  from a fresh UUIDv7 `requestId` (`RequestIds.requireFreshUuidV7`): a different intent is a different key and an honest
-  second operation, never another operation's result; the per-command prefix makes a `requestId` reused across commands
-  two independent operations. The protocol is "Receipt protocol" below: pre-state in the claim, the outcome journaled
-  before the first mutation, every refusal after `claim` and before the first mutation closes the receipt as `FAILED`,
-  `deadline` passed after `claim` is `FAILED` + `COMMAND_EXPIRED`, a boot resolver settles open rows. The session's own
-  key is fresh, never the key of a command: a retry of a command whose session has ended meanwhile is still answered
-  from the receipt, and a new command opens a new session.
-- [planned] R13. A restart does not restore `OFFLINE_PHANTOM` sessions: when the engine boots, before it accepts any
-  command, it ends each open one with `LogoutReason.SERVER_STOP` and returns the character to its origin, without a
-  loaded world (stored rows only). The row's end is `startedAt + activeMs` as of the last flush, not the boot time. A
-  standing app-phantom holds nothing worth restoring (a pending augmentation attempt is dropped as on a client restart, R5).
-- [planned] R14. Commands that act on online or offline characters (mail send, accept and read, private store buy and
-  sell, chat) treat an app-phantom as an online character, as they treat an app fisher. A mail returned or expired to a
-  phantom sender takes the online branch under the sender's mail lock, serialized with the item-modification operation
-  (verified in the reference host).
+  The snapshot carries it as `character.itemEnchant.enabled` (`ItemEnchantSettings`, nullable on `CharacterSettings`,
+  [`041`](../041-settings-sync.md) R10); `null` comes from a host whose adapter predates the group and reads as "no
+  enchant on this server". The platform shows the action only when the group is present and `enabled`; a host without
+  a handler answers `UNSUPPORTED_COMMAND` anyway. Off by default like every feature that acts on the world.
 
-### Owner verification
-
-- [planned] R15. `ownerVerified` travels on every command; for an app-phantom session the host also keeps it in the
-  session row next to `userId`: the opening command sets it, a later command carrying `true` raises it, `false`
-  or absent never lowers it, and every command of the session is judged by the stored value. So a failed platform
-  refresh on one command does not doom the session: the next command that verifies raises it. The meaning is the one of
-  `OwnerVerified` in [`spec.md`](spec.md) R28: `true` bypasses the item lock of the player's device (hwid item lock)
-  for **every** item-modification operation (enchant, attribute, augment, select, remove), exactly as for buy-now;
-  `false` with a locked item is `ITEM_LOCKED`. Making the attestation cheap across a series is the platform's business
-  (one user-portal refresh per series, reused while the series lives); the mechanism, the refresh budget and the
-  edge cases live in `nx-gameservers/docs/specs/089-owner-verification.md`. Nothing new travels on the wire.
-
-### App settings
-
-- [planned] R16. New keys of `l2nx-app.properties` (catalog, reference file and `configuration.md` en / ru in the same
-  change):
-
-  | Key                                  | Default  | Allowed                | Meaning                                                                                                         |
-  | ------------------------------------ | -------- | ---------------------- | --------------------------------------------------------------------------------------------------------------- |
-  | `app.phantom.idle-seconds`           | `180`    | 30-1800                | Idle time after which an app-phantom session ends (R10)                                                         |
-  | `app.phantom.max-per-user` | `1`      | int `>= 1`             | Open `OFFLINE_PHANTOM` sessions one user may hold on this server (`ALREADY_ACTIVE`, `USER`) |
-  | `app.phantom.max-per-account`        | `1`      | int `>= 1`             | The same per game account (`ACCOUNT`)                                                                           |
-  | `app.phantom.max-per-hwid`           | `1`      | int `>= 1`             | The same per hwid snapshot (`HWID`); a `null` snapshot is never counted                                         |
-  | `app.item-modification.enabled`      | `false`  | boolean                | Item modification on this server; `false`: every item-modification command is refused                           |
-  | `app.session.spot-pool`              | empty    | list of pool names     | Spot pools of every session type without a pool of its own (`OFFLINE_PHANTOM` today)                            |
-  | `app.session.spot-order`             | `RANDOM` | `RANDOM`, `FIRST_FREE` | How a free spot is picked across the listed pools                                                               |
-
-  The three `max-per-*` keys count open `OFFLINE_PHANTOM` sessions; the host enforces them in its start rules (a game
-  rule), the adapter only owns the keys and their validation. `OFFLINE_PHANTOM` joins `AppRules.SESSION_TYPES` without
-  an `enabled` key of its own: its `AppSessionTypeSettings.enabled` is published as "any of its actions is enabled".
-  `AppSettings` gains `itemModificationEnabled`, `phantomIdleSeconds` and the three limits. `app.item-modification.enabled
-= true` with an empty `app.session.spot-pool` is a file validation error, as for fishing. A kill switch while a phantom
-  stands (`enabled` flipped to `false`) refuses every command with `FEATURE_DISABLED` and lets the phantom idle out; no
-  forced end.
-
-- [planned] R17. Spot pools. A pool-name key takes a comma-separated list (each name 1-32 characters of `a-z`, `0-9`,
-  `_`; a repeated name is a validation error). `app.fishing.spot-pool` takes a list too: `AppRules.fishingSpotPool`
-  (`String`) becomes `fishingSpotPools` (`List<String>`), an SPI break listed in the rollout. A pool listed in
-  `app.session.spot-pool` may neither be the private-store pool nor appear in `app.fishing.spot-pool`: the spot key
-  `<pool>:<spotId>` is unique across types only because pool names differ, so the overlap is a file validation error.
-  `RANDOM` picks any free spot of the union of the listed pools; `FIRST_FREE` walks the pools in list order and, inside a
-  pool, the lowest spot id. A listed pool missing from the host's data is logged at `ERROR` and skipped; no pool left:
-  the type is refused with `FEATURE_DISABLED`. A type with a zone of its own (fishing) never falls back to the shared
-  pool. The set of spots already tried during one start is keyed by the full spot key. The session row stores the pool
-  of the spot it got. A full pool is `NO_FREE_SPOT` with a host log line naming the pool; the platform counts it.
-
-### Catalog (gd-sync)
-
-The catalog is the engine's loaded data, published per server; `null` means the build has no such field. Where the
-engine decides applicability with a rule, the host publishes the resolved value (R19, R20, R21), so platform filters
-compare fields only. Entities and fields below; the living wire contract is `030-gamedata-sync/enchant-contract.md`
-and `attribute-contract.md` (new), and `augmentation-contract.md` (changed), written with the code. Every entity has a
-numeric `pk` (`GameDataSyncEvent.pk` is a `long`; the platform's receipts and `count` check need one number per
-record): an entity the engine keys by a name or a tuple is published under a stable host integer id with the name as a
-field, or as an aggregate on the id its rows share. A build without the feature registers no provider; a registered
-provider with an empty catalog returns an **empty** collection (`count = 0`: the platform deletes all rows of the entity for that server);
-`null` only while the host is not ready (030 §3.7).
-
-- [planned] R18. Enchant entities:
-
-  | Entity                 | Key (`pk`)        | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-  | ---------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-  | `enchantscroll`        | `itemTemplateId`  | `kind` / `kindRaw` (`REGULAR`, `BLESSED`, `BLESSED_DOWN`, `SAFE`, `CURSED`, `GIANT`); `target` (`WEAPON`, `ARMOR`: accessories are enchanted by armor scrolls in both lines); `grade` (`ItemGrade`, required; `NONE` = items without a grade), compared with the item's `enchantGrade`; `minEnchantLevel` (inclusive; `null` when the engine's default sentinel `0`), `maxEnchantLevel` (exclusive: the scroll applies while the level is below it; `null` = no limit of its own, including the engine's default sentinel); `safeEnchantLevel`; `bonusRatePercent`; `stepMin`, `stepMax`, `stepChancePercent`; `onFailure` (`DESTROY`, `RESET`, `DECREASE`, `KEEP`) with `failureLevelLoss` (`DECREASE`) or `failureResetLevel` (`RESET`); `onSuccessLevelChange` (`CURSED` lowers on success); `scrollGroupId`; `items`: `{itemTemplateId, scrollGroupId}` (explicit list, each row with its own group; empty = by target and grade); `excludedItemTemplateIds`: items another scroll's explicit list took from this one's target-and-grade set (`null` where the build has no such rule) |
-  | `enchantsupportitem`   | `itemTemplateId`  | `target`, `grade`, `minEnchantLevel`, `maxEnchantLevel` (as for the scroll); `chanceBonusPercent` with `chanceBonusMode` / `chanceBonusModeRaw` (canonical `ADD`; a build's own mode stays raw with `null` mode); `compatibleKinds` (scroll kinds it pairs with; `null` = the build has no pairing rule, a non-empty list is exact); `stepMin`, `stepMax`, `stepChancePercent` (filled only by a build whose support changes the step); `itemTemplateIds`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-  | `enchantrategroup`     | `id` (host `int`) | `name` (the engine's group name, a field, not the key); `rates`: `{enchantLevelFrom, enchantLevelTo, chancePercent}` (`0 <= p <= 100`: `0` is a real "does not advance" value); a level past the last range takes the last range's chance, as the engine does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-  | `enchantscrollgroup`   | `id` (host `int`) | `name`; `rules`: ordered `{equipSlots[]?, magicWeapon?, itemTemplateIds[]?, enchantRateGroupId}`; the first matching rule picks the rate group of an item                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-  | `enchantitemoption`    | `itemTemplateId`  | `levels`: `{enchantLevel, itemOptionIds}` (into the `itemoption` catalog)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-  | `enchanthpbonus`       | `0` (singleton)   | `grades`: `{grade (ItemGrade, the collapsed grade the engine looks up), bonuses[] (index = enchant level - 1; a level past the list takes the last value, as the engine does), fullBodyMultiplier}`; grades the engine never looks up (sub-grades it collapses) are not published                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-  | `enchantfailurereward` | `itemTemplateId`  | `levels`: `{enchantLevel, items: {itemTemplateId, count, chancePercent}}`, given when the item is destroyed at that level                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-
-  A scroll's `kind` and failure outcome are given as the engine resolves them from one and the same branch of its own
-  data (the platform never infers one from the other, and the host never derives `kind` from a field the engine does
-  not use for the outcome). Duplicates in the engine's data are resolved per entity as the engine loads them (first or
-  last wins), stated in the contract doc per entity. Rates carry no personal bonus: the final chance is `rate +
-bonusRatePercent + support bonus + character enchant stat`, capped at 100.
-
-- [planned] R19. Item template changes: the enchant level from which an item skill is active is
-  `ItemSkillRef.minEnchantLevel` with `type = EQUIPPED_ENCHANT` (`030-gamedata-sync/spec.md` §8; not part of the skill
-  ref's identity). `ItemTemplate.upgrade` gains:
-  - `maxEnchantLevel` (`Integer?`): the item's own enchant limit where the build has one;
-  - `enchantGrade` (`ItemGrade?`): the grade the engine compares a scroll's grade with (sub-grades collapsed, for
-    example `S80` to `S`); the raw `grade` stays as it is;
-  - `augmentable` (`Boolean?`): the template belongs to at least one augmentation target group after every
-    configured restriction.
-- [planned] R20. `attributeitem`, key `itemTemplateId`: `attribute` (`Attribute`, FIRE..DARK); `weaponAttribute`,
-  `armorAttribute` (the element it gives a weapon and an armor, as the engine resolves it; `null` where it cannot be
-  used); `type` / `typeRaw` (`STONE`, `STONE_SUPER`, `ROUGH_ORE`, `CRYSTAL`, `CRYSTAL_SUPER`, `JEWEL`, `ENERGY`);
-  `maxLevel` (attribute level the type reaches); `powerPerUse`: `{weaponFirst, weaponNext, armor}`. The entity carries
-  no power limit: the limit depends on the item's grade, the type and the server's configuration, and its single
-  source is `gamesettings.attribute.limits` (R22). A build that loads no attribute data registers no provider for the
-  entity, so the platform simply has no rows; the same holds for every entity of R18-R21 a build lacks.
-- [planned] R21. Augmentation contract changes:
-  - `AugmentationOutcome.slot` is the ordinal option slot `1..3` (the Essence line has three option slots; the former
-    "low / high 16 bits" wording is dropped); `ItemAugmentation` gains `option3Id` (`Integer?`) and
-    `lifeStoneItemTemplateId` (`Integer?`, the stone that produced the augmentation where the build keeps it) in the
-    same api release.
-  - The members of an augmentation target group are published after every configured restriction (a blacklisted item
-    is not a member).
-  - New entity `augmentationfee`, `pk = lifeStoneItemTemplateId`, an aggregate per life stone: `fees`:
-    `{augmentationTargetGroupId, itemGrade?, feeItemTemplateId?, feeCount, feeAdena}`. `itemGrade` is the **raw**
-    template grade the engine prices by (sub-grades included where the engine distinguishes them); a `null` `itemGrade`
-    matches any grade; the most specific row wins. Rows the engine itself would refuse (a zero adena fee where the
-    engine requires one) are not published.
-  - New entity `augmentationcancelfee`, `pk = itemTemplateId`, an aggregate per template: `prices`:
-    `{enchantLevelFrom, enchantLevelTo, lifeStoneItemTemplateId?, cancelAdena}`, the price of removing the augmentation
-    of that item at that enchant level (per life stone where the build prices by stone). The host resolves its own
-    price rules (grade, crystal count, multipliers) into this table.
-
-### Server settings (settings-sync)
-
-- [planned] R22. The server-wide caps and attribute rules come from the settings entity `gamesettings` (groups
-  `enchant` and `attribute`); its contract, publication and tick live in
-  [`041-settings-sync`](../041-settings-sync.md). This feature only reads it.
-
-### Runtime sync
-
-- [planned] R23. The `stateStamp` of every runtime row keyed by a character (character, activity usage, effects) MUST
-  change on every entry of the character into the world: a client login, an app-session placement, a restore. The
-  entry counter is incremented before the character becomes visible to the runtime snapshot (before spawn and the online
-  flag), so one entry republishes once, and a check-load that never enters the world does not touch it. An activity
-  usage pack that is equal byte for byte before and after a quick leave and return is otherwise never republished, while
-  the character's offline tombstone has already stopped the platform's rows. Documented in
-  [`../006-runtime-sync.md`](../006-runtime-sync.md) and [`../017-character-runtime-activity.md`](../017-character-runtime-activity.md).
+- [host rule] R14. Bans ([`spec.md`](spec.md) R29). An embedded host refuses a character with an active in-game BAN or
+  JAIL with `FORBIDDEN` and `CHARACTER_BANNED` / `CHARACTER_JAILED`, BAN before JAIL, on both commands. A headless host
+  acts as the player's client and the game server applies its own rules: a banned account never enters the world
+  (`NO_HEADLESS_SESSION`).
+- [planned] R15. `ownerVerified` ([`spec.md`](spec.md) R28). An embedded host relaxes only the device-bound item lock
+  with it: an item under a device-bound lock is `ITEM_LOCKED` unless `ownerVerified = true`. The platform sends `true`
+  only after its fresh owner verification, which it runs only when its replica shows a device-bound item lock on the
+  character (`nx-gameservers/docs/specs/089-owner-verification.md`). A headless host ignores the field: the game server
+  judges the lock against the session's own client, and the platform sends `false` to it without a verification.
+  `ListEnchantTargetsCommand` spends and unlocks nothing; the platform sends `false`, and the field is on the wire only
+  because every owner-scoped command implements `OwnerVerified`.
 
 ### Reason codes
 
-> Outline: the shared session reasons are final; the operation reasons are a first list, completed by each command's
-> own design.
+| Reason                  | Command | When                                                                                                                                                 | Status                          |
+| ----------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `ITEM_NOT_FOUND`        | Enchant | The character has no item `itemId`                                                                                                                   | `NOT_FOUND`                     |
+| `MATERIAL_NOT_FOUND`    | both    | The character has no scroll or support item with that id, its template is not the one named, or it is not an enchant scroll / enchant support item   | `NOT_FOUND`                     |
+| `ITEM_CHANGED`          | Enchant | The item's template or enchant level is not `itemTemplateId` / `expectedEnchantLevel`                                                                | `INVALID_STATE`                 |
+| `SCROLL_NOT_APPLICABLE` | Enchant | The engine's pre-attempt check refuses: grade, item type, the scroll's level window, a server cap, a chance of `0`, a support item that does not fit | `INVALID_STATE`                 |
+| `CHARACTER_ONLINE`      | both    | Embedded host: the character is in the game, in an offline store or in an app session (running or waiting for its restore)                           | `INVALID_STATE`                 |
+| `NO_HEADLESS_SESSION`   | both    | Headless host: the character has no headless session, or it ended before the enchant request reached the game                                        | `INVALID_STATE`                 |
+| `STORE_OR_TRADE_OPEN`   | Enchant | Headless host: the engine refuses because a trade or a store of the character is open                                                                | `INVALID_STATE`                 |
+| `ACTIONS_DISABLED`      | Enchant | The engine refuses because the character cannot act: it logged out dead or with a stun, sleep or paralysis that is restored with it  | `INVALID_STATE`                 |
+| `ITEM_LOCKED`           | Enchant | The item carries a device-bound lock and `ownerVerified` is `false` (R15)                                                                            | `FORBIDDEN`                     |
+| `FEATURE_DISABLED`      | both    | Embedded host: `app.character.item-enchant.enabled = false`                                                                                          | `INVALID_STATE`                 |
+| `CHARACTER_BANNED`      | both    | Active in-game ban (R14)                                                                                                                             | `FORBIDDEN`                     |
+| `CHARACTER_JAILED`      | both    | Jailed (R14)                                                                                                                                         | `FORBIDDEN`                     |
+| `CHARACTER_BUSY`        | both    | The character's lock is held by another command (embedded), or another operation is in flight in the session (headless)                              | `INVALID_STATE`                 |
+| `OUTCOME_UNKNOWN`       | Enchant | The outcome cannot be determined: an ambiguous recovery of the receipt, or a headless session lost after the request (R11)                           | `INTERNAL_ERROR`                |
+| `COMMAND_EXPIRED`       | both    | `deadline` passed before the host acted (R11)                                                                                                        | rail ([`spec.md`](spec.md) R23) |
+| `VALIDATION_FAILED`     | both    | A malformed payload (R2, R5); no reason                                                                                                              | rail                            |
+| `UNSUPPORTED_COMMAND`   | both    | A host without a handler, or a headless client profile whose enchant stage is not closed (R12)                                                       | rail                            |
 
-Refusals carry a stable `reason` in `CommandProblem.extensions`; the host never sends player-facing text. The only
-extensions item-modification uses are `reason`, `retryAt` and `scope`.
-
-| Reason                                                                                                                                         | Status           | When                                                                                                                                |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `FEATURE_DISABLED`                                                                                                                             | `INVALID_STATE`  | `app.item-modification.enabled = false`, or no spot pool is usable                                                                  |
-| `CHARACTER_ONLINE`, `RECENTLY_LOGGED_OUT` (+ `retryAt`), `RESTART_SOON`, `CHARACTER_BANNED`, `CHARACTER_JAILED`, `DEAD`, `NEGATIVE_REPUTATION` | `INVALID_STATE`  | shared start rules, only when the command opens the session                                                                         |
-| `ALREADY_ACTIVE` (+ `scope`)                                                                                                                   | `INVALID_STATE`  | a phantom limit of R9 / R16 is hit when the command opens the session                                                               |
-| `IN_TRADE`, `IN_OFFLINE_FISHING`                                                                                                               | `INVALID_STATE`  | the character runs another app session                                                                                              |
-| `NO_FREE_SPOT`                                                                                                                                 | `INVALID_STATE`  | every spot of the shared pool is taken                                                                                              |
-| `CHARACTER_BUSY`                                                                                                                               | `INVALID_STATE`  | the session is ending or just ended, the operation lock timed out, or the session changed under the operation; retryable            |
-| `COMMAND_EXPIRED`                                                                                                                              | `INVALID_STATE`  | `deadline` passed, at the first check or after a wait (rail)                                                                        |
-| `ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND`                                                                                                         | `NOT_FOUND`      | the item or the material is not in the character's inventory or paperdoll                                                           |
-| `ITEM_CHANGED`                                                                                                                                 | `INVALID_STATE`  | the live instance differs from what the app showed (`itemTemplateId`, `expectedEnchantLevel`, `expectedItemOptionIds`)              |
-| `ITEM_IN_STORE`, `ITEM_IN_USE`, `ITEM_LOCKED`                                                                                                  | `INVALID_STATE`  | as for `DeleteItemCommand`; `ITEM_LOCKED` only with `ownerVerified = false` (R15)                                                   |
-| `ITEM_NOT_ENCHANTABLE`, `SCROLL_NOT_APPLICABLE`, `SUPPORT_NOT_APPLICABLE`, `ENCHANT_LIMIT`                                                     | `INVALID_STATE`  | enchant checks of the engine (`ENCHANT_LIMIT`: the scroll's own `maxEnchantLevel` or the item's)                                    |
-| `ITEM_NOT_ATTRIBUTABLE`, `ATTRIBUTE_ITEM_NOT_APPLICABLE`, `ATTRIBUTE_CONFLICT`, `ATTRIBUTE_LIMIT`, `MAX_ARMOR_ATTRIBUTES`                      | `INVALID_STATE`  | attribute checks of the engine                                                                                                      |
-| `ITEM_NOT_AUGMENTABLE`, `LIFE_STONE_NOT_APPLICABLE`, `LIFE_STONE_LEVEL`, `ALREADY_AUGMENTED`, `NOT_AUGMENTED`                                  | `INVALID_STATE`  | augmentation checks of the engine                                                                                                   |
-| `ATTEMPT_PENDING`, `NO_PENDING_ATTEMPT`                                                                                                        | `INVALID_STATE`  | a re-roll while one waits for a choice; a select without a pending attempt (R5)                                                     |
-| `NOT_ENOUGH_FEE_ITEMS`, `NOT_ENOUGH_ADENA`                                                                                                     | `INVALID_STATE`  | the fee, the attempt price or the cancel price cannot be paid                                                                       |
-| `OUTCOME_UNKNOWN`                                                                                                                              | `INTERNAL_ERROR` | the operation may have mutated and its receipt is still open (a timeout, a write the engine reported as failed); retry the same key |
-
-`VALIDATION_FAILED` carries no reason of this table (payload shape, the same instance named twice). New values join
-`AppSessionRefusalReason` (shared) or a new `ItemModificationRefusalReason` (operation checks). The full mapping from
-engine checks to reasons is the host's, written with each command's design.
+The `rail` rows are `CommandStatus` values the command rail answers with ([`spec.md`](spec.md) R23), not constants of
+the reason enum. A missing character is `NOT_FOUND` without a reason code, as for every command; `ITEM_NOT_FOUND` and
+`MATERIAL_NOT_FOUND` are `NOT_FOUND` with a reason, so the reason tells a missing item from a missing character.
+`OUTCOME_UNKNOWN` is a problem only, no payload, as in [`accept-mail.md`](accept-mail.md): the platform treats it as
+final and never resends the command.
 
 ### Edge-flow table
 
-| Situation                                                                                | Result                                                                                                                                                                                           |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Repeated command, same `idempotencyKey`                                                  | the stored result, nothing spent again, the session untouched (R12)                                                                                                                              |
-| Same `requestId`, different item, material, `count` or `choice`                          | a different key: an honest second operation (R12)                                                                                                                                                |
-| Two POSTs with one `requestId` at once (two devices)                                     | one `OK`, the other `OUTCOME_UNKNOWN` (`IN_FLIGHT`), a later retry the stored result                                                                                                             |
-| Two first commands of one character at once                                              | the engine serializes the start; the loser `touch`es the session the winner opened and runs after it (R9)                                                                                        |
-| Command arrives while the session is ending by idle                                      | `touch` returns `false`; the command is refused `CHARACTER_BUSY`, its receipt is `FAILED`, the retry opens a new session (R9)                                                                    |
-| Command refused before the engine (`ITEM_NOT_FOUND`, `NOT_AUGMENTED`, `ATTEMPT_PENDING`) | no session is opened or extended; the receipt, if claimed, is `FAILED` (R6, R12)                                                                                                                 |
-| Second phantom of the same user, game account or hwid                          | `ALREADY_ACTIVE` with the `scope` of the first limit hit (R9)                                                                                                                                    |
-| Start of offline fishing or an app store during an app-phantom                           | `supersede` before any lock ends the app-phantom with `SUPERSEDED`, the new session starts (R11)                                                                                                 |
-| Item-modification command during offline fishing or an app store                         | refused `IN_OFFLINE_FISHING` / `IN_TRADE`                                                                                                                                                        |
-| Session ends (idle, supersede, login, kick) while an operation is on the game pool       | the operation sees the ending session under the inventory write lock before any mutation → `CHARACTER_BUSY`; or the exit waits for the lock the operation holds — no item row is lost or doubled |
-| The player logs in with the client, no command in flight                                 | the session ends with `CLIENT_LOGIN`, as every app session                                                                                                                                       |
-| The player logs in during an in-flight command                                           | the client is refused once ("try again"), the next attempt closes the session with `CLIENT_LOGIN`                                                                                                |
-| Session ends with a pending augmentation attempt                                         | the attempt is dropped (the engine's `KEEP`), the item keeps its augmentation, the drop is logged; the next select answers `NO_PENDING_ATTEMPT` (R5)                                             |
-| `app.item-modification.enabled = false` while a phantom stands                           | every command `FEATURE_DISABLED`; the phantom idles out, no forced end (R16)                                                                                                                     |
-| The server restarts with an open app-phantom                                             | the engine ends it with `SERVER_STOP` at boot, the character goes back to its origin, a pending attempt is dropped (R13)                                                                         |
-| Timeout or crash while a material is being spent                                         | `OUTCOME_UNKNOWN`; a retry with the same key answers `IN_FLIGHT` until the receipt settles (the task finishes or the boot resolver closes it), then the stored result ("Receipt protocol")       |
-| The engine reports a failed write (augmentation, element rows)                           | `OUTCOME_UNKNOWN`, the receipt stays open with an alert; never a false `OK`                                                                                                                      |
+| Situation                                                    | Outcome                                                                                                              |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Success                                                      | `success = true`, `enchantLevel` the new level (a random step may add more than one); the item row in `items`        |
+| Failure with a regular scroll, the item gives crystals       | `DESTROY`, `enchantLevel = null`, crystals in `received`, the crystal stack in `items`, the item in `deletedItemIds` |
+| Failure with a blessed scroll, the server saves a level      | `RESET`, `enchantLevel` the saved level, not necessarily `0`                                                         |
+| Failure with a safe scroll                                   | `RETAIN`, `enchantLevel = previousEnchantLevel`                                                                      |
+| Item at the server cap or the scroll's window                | Not a target of the list; the attempt is `SCROLL_NOT_APPLICABLE` before anything is spent                            |
+| The last scroll of the stack                                 | Its id in `deletedItemIds`                                                                                           |
+| An equipped item destroyed                                   | The engine unequips it as on the client path; the item's skills and the character's stats follow the same code       |
+| Double click: two commands with two keys on one item         | The second sees the first's result under the lock: `ITEM_CHANGED`; one roll                                          |
+| Retry with the same `idempotencyKey` after the outcome       | Embedded host: the recorded result; headless host: never reaches it, the platform answers from its audit             |
+| Crash between the scroll spend and the result                | The resolver settles from the live state against the pre-state; ambiguous: `OUTCOME_UNKNOWN`                         |
+| Headless: the player logs into the client during the attempt | The headless session is kicked: after the enchant request `OUTCOME_UNKNOWN`, before it `NO_HEADLESS_SESSION`         |
+| A server build without the handler                           | `UNSUPPORTED_COMMAND`; the snapshot has no `character.itemEnchant` group, the app hides the action                   |
+| `deadline` passes after the host acted                       | The real outcome, late; never `COMMAND_EXPIRED`                                                                      |
 
 ## Technical design
 
 ### Wire shape
 
+Plain Java 8 command, result and value classes with builders, `equals`, `hashCode`, `toString`, as
+`ChangeCharacterClassCommand`. `EnchantItemRefusal` holds the `REASON` extension key, as `ClassChangeRefusal`. Both
+commands join the owner-verification lists of [`spec.md`](spec.md) R28 and [`catalog.md`](catalog.md) › Owner
+verification. `ItemDbDto` is the item row db-sync publishes on the item topic.
+
+```json
+{
+  "characterId": 268481234,
+  "itemId": 268512001,
+  "itemTemplateId": 81,
+  "expectedEnchantLevel": 5,
+  "scrollItemId": 268512090,
+  "scrollItemTemplateId": 959,
+  "ownerVerified": false,
+  "deadline": "2026-12-10T12:00:30Z",
+  "idempotencyKey": "6c1f3a0e-5d0b-5b8e-9a51-0e2f1c4d7a10",
+  "initiator": { "source": "user", "userId": "…" }
+}
 ```
-kafka.commands.item.modification
-  ItemModificationCommand            (interface: characterId, itemId, itemTemplateId, OwnerVerified, deadline, idempotencyKey)
-  EnchantItemCommand / EnchantItemResult
-  AddItemAttributeCommand / AddItemAttributeResult
-  AugmentItemCommand / AugmentItemResult
-  SelectAugmentationCommand / SelectAugmentationResult
-  RemoveAugmentationCommand / RemoveAugmentationResult
-  model/ItemModificationRefusalReason, model/AugmentationChoice
-kafka.sync.gd.enchant.{scroll, supportitem, rategroup, scrollgroup, itemoption, hpbonus, failurereward}
-kafka.sync.gd.attributeitem
-kafka.sync.gd.augmentation.{fee, cancelfee}
-spi/provider                        one provider per new gd entity
-spi/capability/NxAppSessions        + boolean touch(UUID sessionId), + Optional<OfflineSession> supersede(int characterId)
-```
 
-### Engine changes (038)
+A refusal reply: `status = INVALID_STATE`, `problem.extensions.reason = "ITEM_CHANGED"`.
 
-- `AppSessionStartRequest` accepts `OFFLINE_PHANTOM`; it carries no `plannedMs` and no idle value: the idle length is
-  `rules.current().phantomIdleSeconds()`, read on every arming and every `touch`.
-- No schema change: the idle deadline is kept in memory, since a restart never restores the type (R13). A slot keeps
-  `volatile long idleDeadlineMs` and an `AtomicBoolean ending`; `close()` sets `ending` first. The idle timer compares
-  `now` with the deadline and re-arms itself when the deadline moved.
-- `touch` is a CAS on the deadline guarded by `!ending && phase == RUNNING`; it returns `true` when it moved the
-  deadline, `false` otherwise, immediately and from any thread. It never runs as a slot task: a slot task would queue
-  behind a `close` that waits for the character lock, and the slots share one bounded executor, so one hanging close
-  would stall every session of the server.
-- `supersede(characterId)` ends the character's preemptible session, if any, with `SUPERSEDED` through an ordinary
-  close (`removeFromWorld(session, true)`), queued on the session's slot so that it also catches a start still in flight
-  (`STARTING` → it closes the session once `RUNNING`), and returns the closed session once it has landed, empty with no
-  such session. The host calls it before it takes any character lock of its own (R11).
-- **Invariant:** the host never holds a character mutation lock while waiting on an engine future; the only exception
-  is the parked login holder (the login thread that waits for the session's exit while holding the lock for it).
-- A preemptible type always returns to the origin on its end; the return threshold applies to the other types only.
-- At boot, before the engine accepts a command, open sessions of a non-restorable type end with `SERVER_STOP`; the
-  row's `endedAt` is `startedAt + activeMs`, not the boot time (a downtime is not activity).
+### Embedded host semantics (summary)
 
-### Host semantics (summary)
+Order: wire validation → `COMMAND_EXPIRED` → receipt replay (R11) → `FEATURE_DISABLED` → the offline lock
+(`CHARACTER_ONLINE`, `CHARACTER_BUSY`) → load without placing in the world → `CHARACTER_BANNED` / `CHARACTER_JAILED`
+→ under the inventory lock: `ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND`, `ITEM_CHANGED`, the engine's own checks with
+`ITEM_LOCKED` and `SCROLL_NOT_APPLICABLE` → deadline again → receipt claim with the pre-state → the engine's enchant →
+receipt result → store, discard, `requestNow` of the touched items and the character. The order inside the engine's
+checks is the engine's; the handler only maps them.
 
-The handler of every command, in this order: `deadline`; payload validation; state refusals (enabled key, another
-session type, an ending session); data pre-checks on the live phantom or on a character loaded under a short offline
-lock and discarded (R6); receipt `claim` with the pre-state; session (`touch` or start, no character lock held across
-it); `deadline` again; the operation under the character lock and, inside the engine, under the inventory write lock in
-the packet's lock order, where it first re-reads the character's active session (`null` or ending → `CHARACTER_BUSY`
-without a mutation) and then runs check → attempt → journal → spend → apply as one synchronous step on the game pool; the
-engine's refusal mapped to a reason; `markOk`; sync request. Operation refusals of the engine never trigger the engine's
-client-only punishment path ("illegal action" counters that kick or ban after repeated client cheats): an app refusal
-is a refusal, not a cheat, and the counter stays on the packet path for what a client cannot physically send. The
-host's mapping doc names the engine entry points.
+Every engine gate of the client path stays where it is: the character state checks (actions disabled, online, store or
+trade open, the device-bound item lock) are false by construction for a character out of the world, except the item
+lock; ownership and enchantability of the item, the scroll's applicability and a chance above `0`, the level caps, the
+step and what a failure does are the engine's own code, never repeated by the handler or the platform.
 
-### Receipt protocol
+### Fit for HighFive and Essence
 
-Receipts are the only idempotency guard of the host: the host's in-memory dedup by correlation id is inert here, since
-the platform mints a fresh correlation id per dispatch. Per command:
+- Both lines share the enchant shape: a scroll, an optional support item, a chance, and one of the four failure
+  outcomes; Essence adds random steps and saved levels, which reach the wire as the resulting `enchantLevel`, and
+  scroll families the game names differently ("Protecting", "Stable" scrolls) that map to `BLESSED` / `SAFE`.
+- Ids are the host's instance and template ids; nothing of an engine's scroll catalog is on the wire, so a build with
+  other scroll data needs only its host mapping.
+- Multi-enchant of Essence (several items in one request) is another action, not this command.
 
-1. `claim(key, command, claimJson = pre-state)`: `itemId`, `itemTemplateId`, `enchantLevel`, augmentation id /
-   `itemOptionIds`, element values of the target; `objectId` and `count` of every material and fee stack; adena. The
-   exact composition is fixed in each command's session.
-2. State refusals come before `claim`; after `claim` only engine checks remain, and any refusal before the first mutation
-   is `failClean` (`FAILED`) so that a retry with the same `requestId` reopens the receipt instead of meeting `IN_FLIGHT`.
-   A `deadline` that passed after `claim` is `FAILED` + `COMMAND_EXPIRED`.
-3. The outcome (the attempt, the stones used, the new augmentation) is computed before the first mutation and journaled with
-   `markChargedOwnTx(key, chargedAdena, claimJson + outcome)` — `chargedAdena = 0` for operations without a price, the
-   attempt or cancel price for augmentation — **before** the first spend; `markOk(con, key, charged, result)` after the last
-   apply. A spend that fails after the journal (adena debited, a material gone) is rolled back where the engine itself
-   attempts back (the re-roll refunds the adena when a material cannot be destroyed) and recorded `markRefundedOwnTx`.
-4. `ItemModificationReceiptRecovery` is registered in the host's boot resolvers for all five commands: a `STARTED` row
-   spent nothing → `failStale` (retry allowed); a `CHARGED` row → compare the item rows with the pre-state and the
-   journaled outcome (the engine writes levels, counts, augmentation and element rows synchronously, so the database is
-   authoritative at boot), apply the missing steps as an offline mutation and `markOk` with the reconstructed result;
-   ambiguous → `OUTCOME_UNKNOWN` final with an alert.
-5. A write the engine reports as failed (augmentation or element rows) is `OUTCOME_UNKNOWN` with the receipt left open,
-   never a false `OK`: the engine's own store does not rewrite those tables, so a swallowed error would be a free
-   rollback on the next load.
+## Threat model
 
-### Anti-duplication and abuse invariants
+The commands cross a trust boundary: a player-initiated, destructive action on the game world, executed by the host
+on the player's behalf.
 
-Contract-level rows (host classes and lines are in the host's mapping doc). Format: vector → expected behaviour →
-enforced where → test.
-
-**EnchantItem**
-
-| Vector                                                              | Expected behaviour                                                                                                                                                                   | Enforced where                                    | Test                                         |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- | -------------------------------------------- |
-| Retry with the same `requestId` after `504` / `500 OUTCOME_UNKNOWN` | stored result, the scroll is not spent twice                                                                                                                                         | `claim` → `REPLAY_OK` (040), key R12              | host component: replay, fresh correlation id |
-| Same `requestId`, other `itemId` / `scrollItemId` / `supportItemId` | other key → an honest second operation, not another's result                                                                                                                         | `IdempotencyKeys.derive(…)` with the instance ids | platform IT                                  |
-| Two parallel POSTs, one `requestId`                                 | one `200`, the other `500 OUTCOME_UNKNOWN` (`IN_FLIGHT`), the third `200` with the same body                                                                                         | atomic `claim` INSERT                             | platform IT                                  |
-| `supportItemId == scrollItemId` (stack of 2)                        | `400` on the platform, `VALIDATION_FAILED` on the host, nothing claimed or spent                                                                                                     | R2                                                | IT + component                               |
-| `supportItemId` is not a support item                               | `SUPPORT_NOT_APPLICABLE` before `claim`                                                                                                                                              | pre-checks R6                                     | component                                    |
-| Stale or reused `itemId`                                            | `ITEM_NOT_FOUND` / `ITEM_CHANGED` by `itemTemplateId` + `expectedEnchantLevel`, before `claim`                                                                                       | R2, R6                                            | component                                    |
-| Item at the server cap                                              | the engine's behaviour as published (refuse, or spend the scroll and keep the level); the result reports `previousEnchantLevel == enchantLevel`, the platform warns before the click | engine; R22 `enchant` caps                        | component + platform UI check                |
-| Owner / not enchantable / zero chance reached after the spend       | unreachable for honest input (pre-checks); if reached, stored OK with `success = false`, `reason`, `scrollSpent`                                                                     | R6                                                | component (refusal after spend)              |
-| Scroll destroy returns nothing after a computed success             | the engine's own branch; the result reports it, no level change                                                                                                                      | engine                                            | component                                    |
-| Crash between the spend and `markOk`                                | boot resolver: `CHARGED` + item rows → `markOk` with the reconstructed result; retry → `REPLAY_OK`                                                                                   | Receipt protocol 4                                | integration                                  |
-| Crash before the first mutation (`STARTED`)                         | `failStale`, retry allowed                                                                                                                                                           | Receipt protocol 4                                | integration                                  |
-| Destruction of an equipped item                                     | unequipped, crystals added, the item row deleted, `gs_items` gets `DELETED` through the triggered cycle                                                                              | engine + R7                                       | e2e                                          |
-| Session end during the attempt on the game pool                     | the operation sees `ending` under the inventory write lock before any mutation → `CHARACTER_BUSY`; or the exit waits                                                                 | Host semantics                                    | component (hung operation + end)             |
-| Mail or trade changes the scroll stack between check and spend      | impossible: the whole operation runs under the inventory write lock                                                                                                                  | Host semantics                                    | component                                    |
-| Hwid item lock on the item                                          | `ownerVerified = true` of the session bypasses it (buy-now parity); `false` → `ITEM_LOCKED`                                                                                          | R15, `nx-gameservers` 089                         | component                                    |
-| Five refusals in a row ("wrong scroll")                             | the session is not kicked, no illegal-action counter                                                                                                                                 | Host semantics                                    | component                                    |
-| Enchant-bonus effect on a character without a client                | the same final chance through packet and command                                                                                                                                     | engine's chance; effect restore at placement      | component                                    |
-| Destruction → "item depleted" push                                  | no false "ran out of X" for a weapon                                                                                                                                                 | platform push producer filter                     | platform IT                                  |
-
-**AddItemAttribute**
-
-| Vector                                          | Expected behaviour                                                                                              | Enforced where             | Test        |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------- | ----------- |
-| `count` above the stones in the stack           | series = `min(count, stack)`, `attributeItemsSpent` = used stones                                               | engine                     | component   |
-| Limit reached before `count`                    | `limitReached`, the surplus stones are not spent                                                                | engine                     | component   |
-| Engine guard "element changed under the series" | the engine's own order (it spends, then guards); unreachable: the operation runs under the inventory write lock | Host semantics             | component   |
-| Opposite element on an armor                    | `ATTRIBUTE_CONFLICT`, no punishment                                                                             | pre-checks, Host semantics | component   |
-| `maxArmorAttributes` reached                    | `MAX_ARMOR_ATTRIBUTES` before the spend                                                                         | engine (before its spend)  | component   |
-| Huge `count`                                    | `400` (`@Max`) on the platform; the host cuts by stack and `maxPower`                                           | platform 088               | IT          |
-| A stone as the target                           | impossible: a stone is not attributable → `ITEM_NOT_ATTRIBUTABLE`                                               | engine                     | component   |
-| Crash between the spend and the element write   | resolver: element rows against the journaled series → apply → `markOk`                                          | Receipt protocol 4         | integration |
-| Failed element write                            | `OUTCOME_UNKNOWN` + alert, no false `OK`                                                                        | Receipt protocol 5         | component   |
-| Retry / two devices / other stone or `count`    | as for enchant; `count` is part of the key                                                                      | R12                        | IT          |
-
-**AugmentItem (insert and re-roll)**
-
-| Vector                                            | Expected behaviour                                                                                             | Enforced where     | Test          |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------ | ------------- |
-| `replace = false` on an augmented item            | `ALREADY_AUGMENTED` before `claim`, the session is not extended                                                | R6                 | component     |
-| `replace = true` while an attempt is pending      | `ATTEMPT_PENDING` before `claim`, nothing paid twice                                                           | R5                 | component     |
-| Re-attempt paid, choice pending                   | the receipt stores the attempt; retry → the same `pendingItemOptionIds`; the engine's pending request holds it | R5, R12            | component     |
-| Life stone spent, gemstones short                 | pre-checks count both before `claim` → `NOT_ENOUGH_FEE_ITEMS`; the engine's own two-step spend is unreachable  | R6                 | component     |
-| No augmentation can be generated for the stone    | `LIFE_STONE_NOT_APPLICABLE` before `claim` (catalog target groups)                                             | R6                 | component     |
-| Failure after the attempt price was debited       | `markChargedOwnTx` before the debit; the engine's refund + `markRefundedOwnTx`, refusal with a reason          | Receipt protocol 3 | component     |
-| Gemstone not a command field                      | the host takes the engine's gemstone and count for the item grade from the inventory                           | R4                 | component     |
-| A life stone as the target                        | impossible: not augmentable → `ITEM_NOT_AUGMENTABLE`                                                           | engine             | component     |
-| Failed augmentation write                         | `OUTCOME_UNKNOWN` + alert                                                                                      | Receipt protocol 5 | component     |
-| Session end during the operation                  | as for enchant                                                                                                 | Host semantics     | component     |
-| Fee by a sub-grade                                | raw grade rows (`augmentationfee.itemGrade`), not the collapsed one                                            | R21                | provider unit |
-| Other `lifeStoneItemId` with the same `requestId` | other key                                                                                                      | R12                | IT            |
-
-**SelectAugmentation**
-
-| Vector                                                           | Expected behaviour                                                                                         | Enforced where     | Test        |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------ | ----------- |
-| No pending attempt (none, expired, already chosen)               | `NO_PENDING_ATTEMPT` before `claim`; a retry of an applied select → `REPLAY_OK`                            | R5                 | component   |
-| `expectedItemOptionIds` differ from the item                     | `ITEM_CHANGED` before `claim`                                                                              | R6                 | component   |
-| Pending attempt of another item or previous augmentation changed | `NO_PENDING_ATTEMPT` (the engine's own check of the pending request)                                       | engine             | component   |
-| `KEEP`                                                           | the attempt is dropped, nothing changes, result = current augmentation                                     | engine             | component   |
-| `NEW`, crash between remove and set                              | resolver: no augmentation row + journaled attempt → set → `markOk`                                         | Receipt protocol 4 | integration |
-| Two devices choose at once                                       | one `OK`, the other `IN_FLIGHT` then the stored result (same key) or `NO_PENDING_ATTEMPT` (other `choice`) | R12                | IT          |
-| Session ended between attempt and select                         | `NO_PENDING_ATTEMPT`; the item keeps its augmentation; the attempt price is not refunded (client parity)   | R5                 | component   |
-
-**RemoveAugmentation**
-
-| Vector                                  | Expected behaviour                                                                                                  | Enforced where       | Test        |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------- | ----------- |
-| `NOT_AUGMENTED`                         | before `claim`, the session is neither opened nor extended                                                          | R6                   | component   |
-| The picker showed an older augmentation | `expectedItemOptionIds` differ → `ITEM_CHANGED`                                                                     | R6                   | component   |
-| Cancel price `<= 0`                     | refusal (`INVALID_STATE`) without a debit                                                                           | engine               | component   |
-| `NOT_ENOUGH_ADENA`                      | before the debit                                                                                                    | engine               | component   |
-| Crash between the debit and the removal | `CHARGED` (price in the receipt) + augmentation row present → finish the removal → `markOk`; no debit → `failStale` | Receipt protocol 3-4 | integration |
-| Failed removal write                    | `OUTCOME_UNKNOWN` + alert, not a free rollback after a relog                                                        | Receipt protocol 5   | component   |
-| Retry with the same key                 | `REPLAY_OK` with `adenaSpent` (the price depends on the crystal count, unrecoverable after the removal)             | 040                  | component   |
-
-**App-phantom session**
-
-| Vector                                                      | Expected behaviour                                                                                                                       | Enforced where       | Test         |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------ |
-| First command of a character                                | `engine.start` without the character lock; the placement takes its own offline lock                                                      | R9, Engine invariant | component    |
-| Two first commands at once (two devices)                    | one `STARTED`, the other `CHARACTER_BUSY` with the session → `touch` → both run                                                          | R9                   | component    |
-| `touch == false` / `endedAt != null`                        | `CHARACTER_BUSY` at once, receipt `FAILED`, the retry opens a new session                                                                | R9, R12              | component    |
-| `touch` while another session of the server closes          | returns immediately, never waits for a slot                                                                                              | Engine changes       | engine unit  |
-| Fishing or store start while a phantom stands               | `supersede` before any lock, waits for the removal, then the start's own lock; a phantom in the world → `CHARACTER_BUSY`, not `IN_TRADE` | R11                  | component    |
-| `supersede` meets a slot in `STARTING`                      | the queued close ends the session once `RUNNING`                                                                                         | Engine changes       | engine unit  |
-| Command refused before the operation                        | no session opened or extended                                                                                                            | R6, R9               | component    |
-| Second phantom of one user / account / hwid       | `ALREADY_ACTIVE` + `scope`; limits from R16, host-enforced                                                                               | R9                   | component    |
-| `idle-seconds` without a command                            | `IDLE`, return to origin, `active_ms` not published                                                                                      | R10                  | component    |
-| Hot reload of `app.phantom.idle-seconds`                    | applies from the next `touch`                                                                                                            | R10                  | unit         |
-| Client login during an in-flight command                    | refused once, the next attempt → `CLIENT_LOGIN`                                                                                          | host login closer    | component    |
-| Client login without a command                              | the session closes with `CLIENT_LOGIN` before the character loads                                                                        | 038                  | holds        |
-| Kick / ban of the phantom                                   | `KICKED` / `BANNED`, the next command is refused by the start rules (sanction)                                                           | 038                  | holds        |
-| Exit without the lock after its timeout during an operation | the exit takes the inventory write lock the operation holds; the operation reads `ending` under it → no item row lost                    | Host semantics       | component    |
-| Restart with an open phantom                                | `SERVER_STOP` at boot before commands, origin, `endedAt = startedAt + activeMs`, no loaded world                                         | R13                  | integration  |
-| `enabled = false` while a phantom stands                    | `FEATURE_DISABLED` per command, idle end                                                                                                 | R16                  | component    |
-| Pool spot outside a peace zone                              | host pool validation error (`ERROR`, pool skipped): a stunned phantom could not act                                                      | host pool parser     | parser unit  |
-| Pool full                                                   | `NO_FREE_SPOT` + host log + platform metric                                                                                              | R17, 088             | component    |
-| Pool name is the store pool or a fishing pool               | file validation error                                                                                                                    | R17                  | unit         |
-| Tick between the engine forgetting the session and the exit | no activity row                                                                                                                          | R8                   | mapping unit |
-| Phantom as a target of trade, party, duel, summon           | refused, invulnerable, receives nothing                                                                                                  | 038 protections      | holds        |
-| Mail returned or expired to a phantom sender                | online branch under the sender's mail lock                                                                                               | R14                  | holds        |
-
-**gd-sync catalog**
-
-| Vector                                                     | Expected behaviour                                                                           | Enforced where | Test                   |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------- | ---------------------- |
-| Entity with a non-numeric engine key                       | never on the wire: `pk` = host `int` id / singleton `0` / aggregate id                       | Catalog intro  | consumer IT per entity |
-| Registered provider, empty catalog                         | empty snapshot, `count = 0`, the platform deletes the entity's rows of that server, no error | Catalog intro  | consumer IT            |
-| Host not ready                                             | `null` → burst deferred, WARN inside the 15-minute window                                    | 030 §3.7       | holds                  |
-| Duplicates in the engine's data                            | first or last wins as the engine loads it, documented per entity                             | R18            | provider unit          |
-| Default sentinels of `minEnchantLevel` / `maxEnchantLevel` | `null`                                                                                       | R18            | provider unit          |
-| Scroll `kind` and `onFailure`                              | consistent, from the engine's one branch                                                     | R18            | provider unit          |
-| `enchanthpbonus` grades                                    | only the grades the engine looks up; a level past the list takes the last value              | R18            | unit                   |
-| `augmentationfee`                                          | raw grade; rows the engine refuses are not published                                         | R21            | unit                   |
-| `slot = 3` of a life-stone outcome                         | ordinal slot; the platform alters its live CHECK                                             | R21, 026       | CHECK IT               |
-| Attribute power limit                                      | one table `gamesettings.attribute.limits`; `attributeitem` has no limit                      | R20, R22       | filter IT              |
-| Old enchant tables                                         | removed after the golden diff, vocabulary → ingester → migration                             | 026            | release order          |
-
-**settings-sync `gamesettings`**: invariants of publication and storage live in
-[`041-settings-sync`](../041-settings-sync.md) and `nx-gameservers/docs/specs/090-settings.md`; this feature only reads
-`enchant` and `attribute`.
-
-**runtime-sync `stateStamp`**
-
-| Vector                                       | Expected behaviour                                                              | Enforced where | Test                   |
-| -------------------------------------------- | ------------------------------------------------------------------------------- | -------------- | ---------------------- |
-| Leave and return within one tick, same bytes | new hash, the pack is republished after the tombstone                           | R23            | counter + mapping unit |
-| Increment relative to visibility             | before spawn and the online flag: no extra republish                            | R23            | unit                   |
-| Check-load without entering the world        | the counter is not touched                                                      | R23            | unit                   |
-| Tombstone with stamp 0                       | allowed; tombstone → pack order on one topic by the character key               | engine         | holds                  |
-| Growth of the per-character counter map      | no eviction (the value must outlive the character's leave); limitation recorded | R23            | —                      |
-| Phantom without an active session            | no activity row                                                                 | R8             | unit                   |
-
-### Review round 2026-10-25 (roles EO / ED / CR / PA / IN)
-
-Five independent reviewers (exactly-once, engine duplication, crash and recovery, platform abuse, integrations)
-reviewed the adapter, platform, host and catalog specs together; all five verdicts were "not ready". Rows below are
-the adapter-level findings and decisions, including the rejected ones; platform rows live in the platform spec 088,
-host rows in the host's mapping doc.
-
-| #   | Role       | Risk    | Finding                                                                                                                                                                                                                   | Fix / decision                                                                                                                         |
-| --- | ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | EO, ED, CR | blocker | The character lock was held across the session start: the placement needs the same lock, so the first command could never open a session; waiting for a session end under the lock made the exit leave the world unlocked | R9, Engine invariant: lock only around the operation, fishing-like order                                                               |
-| 2   | EO, ED, CR | major   | Receipts without a resolver: an open row after a crash refused retries forever; an attempt leaves no durable evidence                                                                                                     | Receipt protocol: pre-state in `claim`, outcome journaled before the first mutation, boot resolver                                     |
-| 3   | IN         | blocker | `GameDataSyncEvent.pk` is numeric, five entities were keyed by strings or tuples                                                                                                                                          | Catalog intro, R18, R21: host `int` ids, singleton, aggregates                                                                         |
-| 4   | PA         | blocker | Owner verification on every command would exhaust the platform's shared refresh budget and break neighbouring commands                                                                                                    | D2: a session property, R15, platform spec 089                                                                                         |
-| 5   | PA         | blocker | No "one phantom per user / account / device"; holding a spot was free                                                                                                                                           | D4: `ALREADY_ACTIVE` + `scope`, keys of R16, R9                                                                                        |
-| 6   | ED, CR, EO | major   | The host's lock helpers release the character lock under a still-running operation; the phantom exit held no inventory lock                                                                                               | Host semantics: operation and exit under the inventory write lock, `ending` re-read under it                                           |
-| 7   | CR         | major   | `touch` as a slot task waited behind `close`; a shared bounded executor stalled every session                                                                                                                             | Engine changes: `touch` is a CAS without a slot hop                                                                                    |
-| 8   | CR, EO     | major   | "Wait for the end" on `touch == false`: the end is written on a flush tick, up to a minute away                                                                                                                           | R9: `CHARACTER_BUSY` at once, retry from the platform                                                                                  |
-| 9   | ED, CR     | major   | `supersede` after the start's own lock → unlocked exit; a standing phantom read as a private store                                                                                                                        | R11, Engine changes                                                                                                                    |
-| 10  | EO, CR     | major   | Refusals after `claim` left the receipt open; `deadline` checked only first                                                                                                                                               | Receipt protocol 2, R2                                                                                                                 |
-| 11  | EO, ED     | major   | A stale or reused instance id operates on another item                                                                                                                                                                    | R2 `itemTemplateId`, expected state, `ITEM_CHANGED`                                                                                    |
-| 12  | EO, PA     | minor   | Idempotency key without the item and materials; UUIDv7 freshness not required                                                                                                                                             | R12                                                                                                                                    |
-| 13  | PA         | major   | The session opened before the operation checks: a free placement; a refusal extended the session                                                                                                                          | R6, R9                                                                                                                                 |
-| 17  | PA, ED     | major   | `ownerVerified` bypasses the device item lock of an irreversible operation                                                                                                                                                | D1: bypass kept for every operation, buy-now parity; session-stored flag raised by `true`, platform refresh once per series (R15, 089) |
-| 19  | ED, IN     | major   | At the server cap the scroll is spent and the level stays; `maxJewelry` was not published                                                                                                                                 | D6: engine behaviour kept and recorded; 041 R4 publishes the applied cap; the platform warns                                           |
-| 20  | EO, ED     | major   | The native two-step re-roll loses a paid attempt on any session end                                                                                                                                                       | D5: native flow kept, `SelectAugmentationCommand`, R5 invariants                                                                       |
-| 21  | EO         | major   | Adena debited before apply without a journal (removal and re-roll)                                                                                                                                                        | Receipt protocol 3                                                                                                                     |
-| 22  | EO         | major   | One instance as scroll and support: two spends per attempt                                                                                                                                                                | R2, platform `400`                                                                                                                     |
-| 23  | IN         | major   | Tenant directory settings map without `gamesettings`: the platform would never see a snapshot                                                                                                                             | Rollout 2                                                                                                                              |
-| 24  | IN         | major   | Two sources of the attribute power limit                                                                                                                                                                                  | R20, R22                                                                                                                               |
-| 25  | IN         | major   | `ItemAugmentation` without `lifeStoneItemTemplateId`: the per-stone cancel row is unselectable                                                                                                                            | R21                                                                                                                                    |
-| 26  | IN         | major   | Scroll `kind` derived from a field the engine does not use for the outcome                                                                                                                                                | R18                                                                                                                                    |
-| 29  | IN         | major   | "Never sends an empty snapshot" contradicted 030 (`null` = not ready → permanent error)                                                                                                                                   | Catalog intro; `nx-gs-adapter/CLAUDE.md` corrected                                                                                     |
-| 33  | EO         | minor   | Ownership / enchantable / zero-chance checks sit after the scroll spend in the engine                                                                                                                                     | R6: pre-checks make them unreachable; honest stored result otherwise                                                                   |
-| 34  | EO         | minor   | Attribute series guard after the spend, no refund                                                                                                                                                                         | unreachable under the inventory write lock (Host semantics)                                                                            |
-| 35  | EO         | minor   | Augmentation generated after the stone is spent                                                                                                                                                                           | R6 pre-check                                                                                                                           |
-| 36  | EO         | minor   | `deadline` equal to the reply timeout against a session start → `504` loop                                                                                                                                                | R2: re-checked after waits; a longer deadline for the opening command is measured first                                                |
-| 38  | ED         | minor   | Life stone and gemstones spent in two steps                                                                                                                                                                               | R6 pre-check of both counts                                                                                                            |
-| 39  | ED         | minor   | Swallowed write errors of augmentation and element rows                                                                                                                                                                   | Receipt protocol 5                                                                                                                     |
-| 40  | ED         | minor   | Folding the host's paid auto-enchant into the shared service would change its odds                                                                                                                                        | D6: core behaviour unchanged; the shared service wraps the packet path verbatim                                                        |
-| 41  | ED         | minor   | `requestNow` for a destroyed item leaves a ghost (hypothesis)                                                                                                                                                             | **false**: the triggered cycle publishes `DELETED` (R7)                                                                                |
-| 43  | ED         | minor   | A mail returned to a phantom sender writes behind the live inventory (hypothesis)                                                                                                                                         | **holds**: online branch under the sender's lock (R14)                                                                                 |
-| 44  | CR         | minor   | Boot close stamped the boot time; the exit on an empty world was not written                                                                                                                                              | R13, Engine changes                                                                                                                    |
-| 45  | CR         | minor   | `idleMs` in the start request against the live key                                                                                                                                                                        | Engine changes, R10                                                                                                                    |
-| 46  | CR         | minor   | Kill switch while a phantom stands                                                                                                                                                                                        | R16                                                                                                                                    |
-| 52  | CR         | minor   | Client login during an in-flight command                                                                                                                                                                                  | Edge-flow table                                                                                                                        |
-| 58  | PA         | minor   | Refusal `extensions` not fixed                                                                                                                                                                                            | Reason codes: `reason`, `retryAt`, `scope` only                                                                                        |
-| 60  | IN         | minor   | Default sentinels of the enchant window published as numbers                                                                                                                                                              | R18                                                                                                                                    |
-| 61  | IN         | minor   | `stepChancePercent` and the support's step undefined across builds                                                                                                                                                        | command session (Enchant)                                                                                                              |
-| 62  | IN         | minor   | `compatibleKinds`: empty vs `null`                                                                                                                                                                                        | R18                                                                                                                                    |
-| 63  | IN         | minor   | `enchanthpbonus`: raw grade, level index, fallback                                                                                                                                                                        | R18                                                                                                                                    |
-| 64  | IN         | minor   | `augmentationfee.itemGrade` raw vs collapsed; zero fees                                                                                                                                                                   | R21                                                                                                                                    |
-| 65  | IN         | minor   | `slot = 3` defined through bits                                                                                                                                                                                           | R21                                                                                                                                    |
-| 66  | IN         | minor   | `GameSettings` without `updatedAt` and a publication moment                                                                                                                                                               | R22                                                                                                                                    |
-| 69  | IN         | minor   | Names: `ItemGrade`, `scroll_group_id`, glossary, `excludedItemTemplateIds`                                                                                                                                                | R18, R19, Problem                                                                                                                      |
-| 71  | IN         | minor   | Duplicate rule stated for one entity only                                                                                                                                                                                 | R18                                                                                                                                    |
-| 72  | IN         | minor   | A shared pool name could collide with the store or fishing pools                                                                                                                                                          | R17                                                                                                                                    |
-| —   | CR         | —       | `awaitEnd(sessionId)` on the engine as an alternative to `CHARACTER_BUSY`                                                                                                                                                 | **rejected**: idempotent by receipt, no new engine API                                                                                 |
-| —   | EO         | —       | Host compares the intent in `claimJson` on `REPLAY_OK`                                                                                                                                                                    | **replaced** by the key composition (R12)                                                                                              |
-| —   | PA         | —       | A platform concurrent quota as a second line against phantoms                                                                                                                                                             | **not now**: per-account / per-device rules are the host's; revisit on metrics                                                         |
-| —   | PA         | —       | A host-side cooldown key                                                                                                                                                                                                  | **rejected**: a rule of its own over the game's mechanics                                                                              |
-| —   | ED, IN     | —       | Refuse at the server cap before the spend                                                                                                                                                                                 | **rejected** (D6): core behaviour is not changed; recorded as a fact, the platform warns                                               |
-
-**Holds (verified in code).** The receipt key is `idempotencyKey`, not the correlation id; `claim` is an INSERT on a
-unique key with `REPLAY_OK` for `OK`, `IN_FLIGHT` for an open row, `FAILED` reopened by CAS; a retry after `markOk`
-executes nothing. The consumer's at-most-once (commit before dispatch) rules out a Kafka redelivery. Two commands of one
-character with different `requestId`s are serialized by the host's character lock: the second is `CHARACTER_BUSY` or
-runs after — two legitimate attempts, not a duplicate. A login under a phantom without a command closes the session with
-`CLIENT_LOGIN` before the character loads. Kick or ban of a phantom ends the session `KICKED` / `BANNED`. A crash
-mid-placement or mid-removal is closed by `SERVER_STOP` at boot with an idempotent position update; pending writes keep
-the character busy until the end is written. `supersede` on a `STARTING` slot is not lost (serial slot queue). The
-engine writes levels, counts, augmentation and element rows synchronously, so the database is authoritative at boot and
-the resolver may rely on it. The item-source rules cover store, trade, active enchant, pet and cast; mail attachments
-never load into the live inventory. A stone is not attributable and a life stone is not augmentable: "material = target"
-is impossible except for scroll / support (R2). The packet's lock order (inventory write lock → item monitor) matches the
-inventory container's own, so the service introduces no inversion. Destruction of an equipped item unequips it; crystals
-into a full inventory behave as for the client. Multi-enchant and auto-enchant are unreachable without a client. The
-phantom is invulnerable and not a target of trade, party, duel or summon. Rolling deploy: the enum parity test fails the
-build without enum + CHECK; unknown `activity` → `NULL`, `logoutReason` → `OTHER`, bucket and usage row → skip with a
-metric, unknown settings entity → WARN + skip; `SERVER_STOP` is already in the close-reason CHECK; the pool-key SPI break
-keeps the file, no platform straddle; the presence consumer skips `source == APP`. Catalog: `maxEnchantLevel` exclusive
-and `minEnchantLevel` inclusive in both lines; grade collapse and `NONE` for gradeless scrolls are right (the old
-"`NULL` = any grade" was a dictionary error); a level past the last range takes its chance, `chance = 0` is a real
-value; `attributable` is published resolved; a build without attribute data has no provider → `UNSUPPORTED_COMMAND`;
-`enchantfailurereward` has a real filler in the Essence line; three option slots per enchant in both lines, option slot 3
-of augmentation in Essence; `option3Id` is additive; `UNIQUE NULLS NOT DISTINCT` needs PostgreSQL ≥ 15; Java 8 / no-deps:
-the new POJOs and enums fit the api's constraints. `stateStamp` (R23) closes a real race of two tick loops; `active_ms`
-and retention do not concern the phantom.
+- **Attacker:** the player, or a script holding the player's own platform token. It controls every request field (ids,
+  expected level, support pair, `requestId`), their timing (parallel requests, retries) and their rate.
+- **What holds:** the platform authorizes the owner (owned characters only, checked on every request, no linked
+  characters) and limits the rate; the host's commands consumer requires a user initiator (owner scope); the host checks
+  that every named instance belongs to the character and re-validates the payload; every check and the attempt run
+  under one lock (R10), so parallel requests cannot enchant a stale level; the roll and every game rule are the
+  engine's (R9); a retry never rolls twice (R11); bans hold (R14); the device-bound item lock is relaxed only with the
+  platform's fresh owner verification (R15). Enchanting in series is a game mechanic: allowed, bounded by the rate
+  limit.
+- **Headless risk:** a packet built on a stale mirror would make the game server punish the player's account; the
+  mirror gate refuses before the first packet (R12).
+- **Out of scope:** another local OS account, local admin, malware under the player's account, a compromised signing
+  key, a captured platform or host node.
+- **Baseline:** the game client's own enchant window: the app path offers nothing the client cannot do, with the same
+  engine code and the same outcome.
 
 ## Rollout
 
-1. API release: commands and results (five), refusal reasons, `AugmentationChoice`, `ActivityType.OFFLINE_PHANTOM`,
-   `ServerOnlineBucket`, `LogoutReason.IDLE` / `SUPERSEDED`, gd entities with numeric `pk`, `ItemSkillRef.minEnchantLevel` (030-gamedata-sync §8.2), `ItemTemplate.upgrade.{maxEnchantLevel, enchantGrade, augmentable}`,
-   `AugmentationOutcome.slot = 3` (ordinal), `ItemAugmentation.{option3Id, lifeStoneItemTemplateId}`, engine
-   `touch` / `supersede`, idle end, boot end of non-restorable sessions, list-valued pool keys, the app settings keys of
-   R16 (reference file, `configuration.md` en / ru). SPI break: `AppRules.fishingSpotPool` becomes `fishingSpotPools`; a
-   host switches in the same release. Contract docs (`enchant-contract.md`, `attribute-contract.md`,
-   `augmentation-contract.md`), 038, 006, 017 and the glossary land in the same change.
-2. Platform consumers accept the new values first and are deployed to every replica before any host sends them
-   (nx-gamedata, nx-gameservers, and every other reader of the activity and logout vocabularies): accept-then-emit.
-   `gamesettings` ships before this feature ([`041-settings-sync`](../041-settings-sync.md) rollout).
-3. Host release with providers, handlers, the receipt resolver, the app-phantom placement, spot pools and the
-   world-entry stamp; the owner merges and restarts the game servers.
+Order: api minor release (both commands, results, `model/` types, the refusal enum, `ItemEnchantSettings` and the key in
+the catalog, and the breaking rename below); nx-gameservers (endpoints, the reply's item write, the legacy read of the
+renamed token); the embedded host (engine service, handlers, receipt resolver, the key turned on per server in its
+`l2nx-app.properties`); nx-pulse per client profile once its enchant stage closes. An older host does not know the
+commands and answers `UNSUPPORTED_COMMAND`, and its snapshot has no `character.itemEnchant` group.
 
-Platform rate limits for the five endpoints are the platform's (088): starting numbers in that spec, tuned later by
-usage metrics; the host has no cooldown of its own.
+**Breaking (wire): `NOT_IN_GAME` is renamed `NO_HEADLESS_SESSION`** in `TeleportRefusalReason` and
+`AutoHuntRefusalReason`, in the same api release, without a deprecated copy (`CLAUDE.md` › Breaking wire changes). The
+headless host switches in its release and sends only `NO_HEADLESS_SESSION` from then on; the platform reads
+`NOT_IN_GAME` from a headless host not yet on that release with its own legacy mapping, marked `TODO: drop once`, until
+the gate "every nx-pulse instance of every tenant runs the release with the new token". The platform's catalog key and
+its texts in four locales are renamed in the same delivery.
+
+## Decisions
+
+- **One command family `item.enchant`, no `item.modification` family** (owner, 2026-12-10): the attribute and life
+  stone designs are obsolete and are redone later after this one. Rejected: the `ItemModificationCommand` interface and
+  a shared refusal enum for five commands (an interface and an enum without a second consumer).
+- **No app-phantom: offline lock, load without placing, engine call, discard** (owner, 2026-12-10, R8): enchant has no
+  state between attempts, and the out-of-game pattern is already proven by the class change. Rejected: a character held
+  in the world between clicks (needed only by a life stone re-roll; it brought spot pools, idle and supersede ends and
+  their invariants).
+- **One engine service for the packet and the command** (R9): app paths that copied packet logic drifted from the
+  client before. Rejected: a command handler next to the packet with its own copy of the logic.
+- **The engine order stays; the receipt claims a pre-state before the attempt and records the result after** (R11).
+  Rejected: moving the roll before the scroll spend so the receipt could journal the outcome first (it changes the
+  client path too).
+- **Applicability from the engine: `ListEnchantTargetsCommand`** (R5, R6): the platform never repeats the engine's
+  check, and builds without a published enchant catalog work the same. Rejected: an enchant catalog in the gamedata
+  sync plus platform filters (a copy of the engine rule that drifts).
+- **`success` + `EnchantFailureOutcome`, the client's wording** (R3): `DESTROY` (the client's "destroyed
+  (crystallized)"; crystals are a by-product, in `received`), `RESET`, `DECREASE`, `RETAIN`. Rejected: an
+  `EnchantOutcome` with `FAILED_*` values (a second vocabulary for one concept), `CRYSTALLIZE` (the game destroys with
+  or without crystals), `EnchantFailureEffect` (owner's choice of name).
+- **One `SCROLL_NOT_APPLICABLE` for everything the engine's check refuses**: the engine answers one boolean and the
+  client one message. Rejected: `ENCHANT_LIMIT`, `SUPPORT_NOT_APPLICABLE`, `ITEM_NOT_ENCHANTABLE` apart (they would
+  need logic next to the engine's).
+- **`EnchantScrollType` stays in the list result** (owner, 2026-12-10, Q4): the app shows the scroll's type next to
+  its failure outcome. Rejected: dropping it as derivable from `failureOutcome`.
+- **`NO_HEADLESS_SESSION`, and `NOT_IN_GAME` renamed in all three enums** (owner, 2026-12-10, Q9): the name says what
+  is missing. Rejected: reusing `NOT_IN_GAME` (it reads as the opposite of the embedded host's `CHARACTER_ONLINE`).
+- **`ITEM_NOT_FOUND` / `MATERIAL_NOT_FOUND` are `NOT_FOUND` with a reason** (design, 2026-12-10): the platform answers
+  `404` for both. This differs from teleport, where a missing destination is `INVALID_STATE` so that `NOT_FOUND` stays
+  the character's; here the reason disambiguates, and a missing character carries none.
+- **A non-scroll named as the scroll is `MATERIAL_NOT_FOUND`** (this spec): the named material does not exist as an
+  enchant scroll; the list command has no `SCROLL_NOT_APPLICABLE`. Rejected: an empty target list (the result would
+  have no scroll type to show).
+- **`OUTCOME_UNKNOWN` is final** (owner, 2026-12-10, Q6): the platform answers `500 OUTCOME_UNKNOWN` and never repeats
+  the command. Rejected: a `202` the client would poll forever.
+- **Per-server switch only on the embedded host** (owner, 2026-12-10, Q3): nx-pulse gets the feature per client profile
+  through its onboarding stage. Rejected: a pulse switch through its `APP` snapshot in this delivery.
+- **The list command implements `OwnerVerified`** (this spec, by [`spec.md`](spec.md) R28): every owner-scoped command
+  does, as `CheckOfflineFishingCommand`; the platform sends `false`. Rejected: a read command outside the owner scope
+  (the consumer would accept a service initiator for a player's character).
+
+## Out of scope
+
+- Attribute, life stone insert and re-roll, augmentation removal: separate designs after this one, on a shared engine
+  service pattern. The app-phantom session, its spot pools, `OFFLINE_PHANTOM` and its logout reasons went with the old
+  design and are not planned.
+- Multi-enchant (several items in one request).
+- An enchant catalog in the gamedata sync and platform picker filters: replaced by `ListEnchantTargetsCommand`.
+- Owner verification for user portals other than the one the platform supports today (a limit that existed before
+  this feature): an item under a device-bound lock stays `ITEM_LOCKED` there.
 
 ## Open questions
 
@@ -720,9 +405,9 @@ None.
 
 ## Links
 
-- Platform: `nx-gameservers/docs/specs/088-item-modification.md`, `nx-gameservers/docs/specs/089-owner-verification.md`,
-  `nx-gamedata/docs/specs/026-enchant-attribute-via-adapter.md`.
-- Glossary: `nx-l2/docs/public/en/glossary.md` (new terms `enchant-support-item`, `enchant-rate-group`,
-  `enchant-scroll-group`, `enchant-failure-reward`, `attribute-item`, `gemstone`, `item-modification`, `app-phantom`;
-  `enchant-scroll` kinds `BLESSED_DOWN`, `CURSED`, `GIANT`; `fake-player` renamed `server-phantom`; the `phantom`
-  collision).
+- [`spec.md`](spec.md), [`catalog.md`](catalog.md), [`change-character-class.md`](change-character-class.md),
+  [`teleport-character.md`](teleport-character.md), [`accept-mail.md`](accept-mail.md)
+- [`../038-app-offline-sessions.md`](../038-app-offline-sessions.md), [`../040-command-receipts.md`](../040-command-receipts.md),
+  [`../041-settings-sync.md`](../041-settings-sync.md)
+- `nx-gameservers/docs/specs/088-item-enchant.md`, `nx-gameservers/docs/specs/089-owner-verification.md`,
+  `nx-pulse/docs/specs/001-headless-sessions/`

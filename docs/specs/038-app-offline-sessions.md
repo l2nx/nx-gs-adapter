@@ -189,6 +189,10 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   host knows app sessions); a host that publishes the snapshot without the adapter's settings file and runs no app
   sessions sends `null` (nx-pulse, once it publishes the snapshot: l2nx/nx-pulse#35). Consumers that read `appSession` values handle `null`. Owner decision 2026-12-08
   (l2nx/nx-gameservers#287); consumer side: `nx-gameservers/docs/specs/090-settings.md` §5.1, §5.2.
+- [planned] R30. **Item enchant group.** The `character` domain gains the feature group `itemEnchant`
+  (`ItemEnchantSettings` / `ItemEnchantRules`: `enabled`), key `app.character.item-enchant.enabled`, default `false`
+  ([`enchant-item`](009-commands/enchant-item.md) R13, [`041`](041-settings-sync.md) R10). Nullable in the snapshot as a
+  group added after the canon; non-null in `AppRules`. Owner decision 2026-12-10 (l2nx/nx-gameservers#88).
 
 **Out of scope:**
 
@@ -437,7 +441,7 @@ Table `l2nx_offline_sessions`, owned by the adapter and created by the changelog
 | `end_reason`           | `varchar(32)` NULL            | end reason: the `LogoutReason` constant name; a CHECK allows only the constants of `LogoutReason`                                                                                                                                                                                                                |
 | `end_published_at`     | `datetime` NULL               | when Kafka acknowledged the end event (R24); `NULL` on a closed row means the end still has to reach the platform; the flush tick republishes it                                                                                                                                                                 |
 | `result`               | `clob` NULL                   | the last block of the session's result as JSON, written by the close (R27, changeset `0014-offline-sessions-result`); `NULL` when there is none. On an open row the block since the last checkpoint, from a graceful stop until a restore placed the character. Read only to publish the end and by a restore    |
-| `result_sequence`      | `int` NULL                    | on an open row the number of the next result block, written before each checkpoint is sent; on a closed row the number of the end's block (R27, changeset `0023-offline-sessions-result-sequence`); `NULL` reads as `1`. Read together with `result`                                                      |
+| `result_sequence`      | `int` NULL                    | on an open row the number of the next result block, written before each checkpoint is sent; on a closed row the number of the end's block (R27, changeset `0023-offline-sessions-result-sequence`); `NULL` reads as `1`. Read together with `result`                                                             |
 
 Indexes: `UNIQUE(active_character_id)`, `UNIQUE(active_spot_key)`, `UNIQUE(idempotency_key)`,
 `(account_name, ended_at)`, `(hwid, ended_at)`, `(user_id, ended_at)`,
@@ -607,13 +611,13 @@ host's own configuration, never in `l2nx-app.properties`.
 
 - The snapshot root holds only domains and `updatedAt`. Domains: `appSession` (characters the app places in the world:
   the session types and the rules they share), `character` (actions on a character out of the world: revive, class
-  change), `chat` (chat with the app).
+  change, item enchant), `chat` (chat with the app).
 - A domain holds its shared fields and its feature groups; a feature group holds every field of that feature, its
   `enabled` included.
 - Forbidden: a shared field at the root, a flag list (one list of `{type, enabled}` entries instead of groups), a
   feature prefix in a field name (`fishingMinDurationMs` instead of `fishing.minDurationMs`).
 - A group is `null` only for "this host does not know the feature": a group added after the canon (today
-  `character.classChange`) is nullable; every group that existed when the canon landed is always present, except the
+  `character.classChange` and `character.itemEnchant`) is nullable; every group that existed when the canon landed is always present, except the
   `appSession` domain, nullable for a host without app sessions (R29).
 - A key mirrors the snapshot path in kebab-case segments: `app.<domain>.<feature>.<field>`, with `app.session` for the
   `appSession` domain (`appSession.fishing.startCooldownMinutes` is `app.session.fishing.start-cooldown-minutes`). A key
@@ -648,6 +652,7 @@ snapshot carries, with its snapshot path.
 | `app.character.revive.town.mode`                 | enum    | `NATIVE` / `SPOT_POOL`                                                            | `NATIVE`                      | how the host picks the location of a `TOWN` revive: `NATIVE` as the game does for "to village", `SPOT_POOL` a spot of `app.character.revive.town.spot-pool`. `SPOT_POOL` requires a non-empty `app.character.revive.town.spot-pool`                                                                                                      |
 | `app.character.revive.town.spot-pool`            | list    | comma-separated `[a-z0-9_]{1,32}`, no repeats; blank = empty                      | empty                         | spot pools of a `SPOT_POOL` revive; may name the fishing pool; the pools are host data                                                                                                                                                                                                                                                   |
 | `app.character.class-change.enabled`             | boolean | `true` / `false`                                                                  | `false`                       | change of the active class of an out-of-game character from the app ([`change-character-class`](009-commands/change-character-class.md)); off: `FEATURE_DISABLED`. Snapshot `character.classChange.enabled`                                                                                                                              |
+| `app.character.item-enchant.enabled`             | boolean | `true` / `false`                                                                  | `false`                       | item enchant from the app ([`enchant-item`](009-commands/enchant-item.md)): an embedded host enchants an out-of-game character, a character in the game or in an app session is refused; off: `FEATURE_DISABLED`. Snapshot `character.itemEnchant.enabled`                                                                               |
 | `app.chat.enabled`                               | boolean | `true` / `false`                                                                  | `false`                       | chat with the app as a whole ([`send-chat-message`](009-commands/send-chat-message.md) R33); off: the host publishes no game chat, refuses every send from a character with `CHAT_DISABLED` (the platform's own lines still go out) and answers an in-game whisper to `Name*` out of game as to an unknown name. Snapshot `chat.enabled` |
 | `app.chat.online-send-channels`                  | list    | comma-separated `CLAN`, `ALLIANCE`, `PARTY`, `WHISPER`, no repeats; blank = empty | `CLAN,ALLIANCE,PARTY,WHISPER` | channels the app may send to while the character is in game (`CHANNEL_DISABLED` outside); empty: read-only. Snapshot `chat.onlineSendChannels`                                                                                                                                                                                           |
 | `app.chat.offline-send-channels`                 | list    | as above, `PARTY` invalid                                                         | `CLAN,ALLIANCE,WHISPER`       | channels the app may send to while the character is out of game (`CHANNEL_DISABLED` outside); empty: read-only. Snapshot `chat.offlineSendChannels`                                                                                                                                                                                      |
@@ -736,6 +741,7 @@ AppRules
   CharacterRules character()
     ReviveRules revive()                   // boolean enabled(), ReviveTownMode townMode(), List<String> townSpotPools()
     ClassChangeRules classChange()         // boolean enabled()
+    ItemEnchantRules itemEnchant()         // boolean enabled()
   ChatRules chat()                         // boolean enabled(), Set<ChatChannel> onlineSendChannels(),
                                            // Set<ChatChannel> offlineSendChannels()
   static AppRules defaults()
@@ -782,7 +788,8 @@ The adapter publishes the snapshot (R18) itself from the live `AppRules`. It rid
   },
   "character": {
     "revive": { "enabled": true },
-    "classChange": { "enabled": false }
+    "classChange": { "enabled": false },
+    "itemEnchant": { "enabled": false }
   },
   "chat": {
     "enabled": true,
@@ -793,16 +800,17 @@ The adapter publishes the snapshot (R18) itself from the live `AppRules`. It rid
 }
 ```
 
-| Class                    | Fields                                                                                                                                       |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AppSettings`            | `appSession` (nullable, R29), `character`, `chat` (required), `updatedAt`; `ENTITY_NAME = "appsettings"`                                     |
-| `AppSessionSettings`     | `recentlyLeftGameMinutes`, `returnThresholdMinutes`, `restartWindowMinutes`, `fishing`, `trade` (both groups required)                       |
-| `FishingSessionSettings` | `enabled`, `startCooldownMinutes`, `minDurationMs`, `maxDurationMs` (`0 <= minDurationMs <= maxDurationMs`)                                  |
-| `TradeSessionSettings`   | `enabled`, `startCooldownMinutes` (`0`: no rule)                                                                                             |
-| `CharacterSettings`      | `revive` (required), `classChange` (nullable: `null` from a host whose adapter predates the group, read as "no class change on this server") |
-| `ReviveSettings`         | `enabled`                                                                                                                                    |
-| `ClassChangeSettings`    | `enabled`                                                                                                                                    |
-| `ChatSettings`           | `enabled`, `onlineSendChannels`, `offlineSendChannels` (`ChatChannel` names as strings, [`041-settings-sync`](041-settings-sync.md) R9)      |
+| Class                    | Fields                                                                                                                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AppSettings`            | `appSession` (nullable, R29), `character`, `chat` (required), `updatedAt`; `ENTITY_NAME = "appsettings"`                                                                           |
+| `AppSessionSettings`     | `recentlyLeftGameMinutes`, `returnThresholdMinutes`, `restartWindowMinutes`, `fishing`, `trade` (both groups required)                                                             |
+| `FishingSessionSettings` | `enabled`, `startCooldownMinutes`, `minDurationMs`, `maxDurationMs` (`0 <= minDurationMs <= maxDurationMs`)                                                                        |
+| `TradeSessionSettings`   | `enabled`, `startCooldownMinutes` (`0`: no rule)                                                                                                                                   |
+| `CharacterSettings`      | `revive` (required), `classChange` and `itemEnchant` (nullable: `null` from a host whose adapter predates the group, read as "no class change" / "no item enchant on this server") |
+| `ReviveSettings`         | `enabled`                                                                                                                                                                          |
+| `ClassChangeSettings`    | `enabled`                                                                                                                                                                          |
+| `ItemEnchantSettings`    | `enabled` (R30)                                                                                                                                                                    |
+| `ChatSettings`           | `enabled`, `onlineSendChannels`, `offlineSendChannels` (`ChatChannel` names as strings, [`041-settings-sync`](041-settings-sync.md) R9)                                            |
 
 Minutes stay minutes, fishing durations travel in ms (`minDurationMs`, `maxDurationMs`); every minute value is
 non-negative. The DTOs read their lists null-safe where Gson bypasses the constructor.

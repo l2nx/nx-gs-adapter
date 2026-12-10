@@ -77,13 +77,13 @@ delivery.
 - [planned] R2. `TeleportCharacterCommand` payload. The protection, dedup and idempotency fields are the canonical ones
   of every command that changes the game world ([`offline-fishing.md`](offline-fishing.md) R2):
 
-  | Field            | Type                  | Required | Notes                                                                              |
-  | ---------------- | --------------------- | -------- | ---------------------------------------------------------------------------------- |
-  | `characterId`    | `long`                | yes      | Character to teleport                                                              |
-  | `destination`    | `TeleportDestination` | yes      | Where it goes (R3)                                                                 |
-  | `ownerVerified`  | `boolean`             | no       | See R28 in [`spec.md`](spec.md); absent reads as `false`                           |
-  | `deadline`       | `Instant`             | yes      | Checked first; past it the host replies `COMMAND_EXPIRED` before any effect (R4)     |
-  | `idempotencyKey` | `UUID`                | yes      | Business identity of the teleport, stable across retries (R9)                      |
+  | Field            | Type                  | Required | Notes                                                                            |
+  | ---------------- | --------------------- | -------- | -------------------------------------------------------------------------------- |
+  | `characterId`    | `long`                | yes      | Character to teleport                                                            |
+  | `destination`    | `TeleportDestination` | yes      | Where it goes (R3)                                                               |
+  | `ownerVerified`  | `boolean`             | no       | See R28 in [`spec.md`](spec.md); absent reads as `false`                         |
+  | `deadline`       | `Instant`             | yes      | Checked first; past it the host replies `COMMAND_EXPIRED` before any effect (R4) |
+  | `idempotencyKey` | `UUID`                | yes      | Business identity of the teleport, stable across retries (R9)                    |
 
   The command is owner-scoped ([`spec.md`](spec.md) R30): the player is `initiator.userId`. The constructor rejects a
   `null` `destination`, `deadline` or `idempotencyKey`; Gson bypasses the constructor, so the host re-validates
@@ -157,27 +157,27 @@ delivery.
   with `FORBIDDEN` and `CHARACTER_BANNED` / `CHARACTER_JAILED`, BAN checked before JAIL. Both codes are in
   `TeleportRefusalReason` from the first api release, so a host that implements the command later needs no new enum
   value. nx-pulse acts as the player's client and the game server applies its own rules: a banned account never enters
-  the world (`NOT_IN_GAME`); a jailed character is `CHARACTER_JAILED` when the host can tell it from the game's
+  the world (`NO_HEADLESS_SESSION`); a jailed character is `CHARACTER_JAILED` when the host can tell it from the game's
   refusal, otherwise the game's refusal maps as any other restricted place.
 
 ### Reason codes
 
-| Reason                    | When                                                                                                                        | Status                          |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `CHARACTER_BANNED`        | Active in-game ban ([`spec.md`](spec.md) R29)                                                                               | `FORBIDDEN`                     |
-| `CHARACTER_JAILED`        | Jailed ([`spec.md`](spec.md) R29)                                                                                           | `FORBIDDEN`                     |
-| `COMMAND_EXPIRED`         | `deadline` passed before the host acted (R4)                                                                                | rail ([`spec.md`](spec.md) R23) |
-| `NOT_IN_GAME`             | The character is not in the world, or its session ended before the teleport finished (disconnect, drain, fence)             | `INVALID_STATE`                 |
-| `DESTINATION_UNSUPPORTED` | The host does not support `destination.type` (an unknown token included)                                                    | `VALIDATION_FAILED`             |
-| `DESTINATION_NOT_FOUND`   | The character has no destination with that identity (a point deleted in the game, a stale list)                             | `INVALID_STATE`                 |
-| `NO_TELEPORT_ITEM`        | The character lacks the item the game spends on this teleport                                                               | `INVALID_STATE`                 |
-| `IN_COMBAT`               | The character is in combat                                                                                                  | `INVALID_STATE`                 |
-| `CHARACTER_DEAD`          | The character is dead                                                                                                       | `INVALID_STATE`                 |
-| `RESTRICTED_STATE`        | A state of the character forbids it: siege, duel, olympiad, flying, paralysed, in water                                     | `INVALID_STATE`                 |
-| `RESTRICTED_ZONE`         | The place forbids it: a zone without teleports, a timed hunting zone, a vehicle                                             | `INVALID_STATE`                 |
-| `TELEPORT_IN_PROGRESS`    | Another teleport of this character is still pending                                                                         | `INVALID_STATE`                 |
-| `CAST_CANCELLED`          | The cast was aborted by `CancelTeleportCommand`                                                                             | `INVALID_STATE`                 |
-| `CAST_INTERRUPTED`        | The cast broke without our cancel (the game interrupted it: an attack stun, death during the cast, the player's own action) | `INVALID_STATE`                 |
+| Reason                    | When                                                                                                                                   | Status                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `CHARACTER_BANNED`        | Active in-game ban ([`spec.md`](spec.md) R29)                                                                                          | `FORBIDDEN`                     |
+| `CHARACTER_JAILED`        | Jailed ([`spec.md`](spec.md) R29)                                                                                                      | `FORBIDDEN`                     |
+| `COMMAND_EXPIRED`         | `deadline` passed before the host acted (R4)                                                                                           | rail ([`spec.md`](spec.md) R23) |
+| `NO_HEADLESS_SESSION`     | The character has no headless session (not in the world), or its session ended before the teleport finished (disconnect, drain, fence) | `INVALID_STATE`                 |
+| `DESTINATION_UNSUPPORTED` | The host does not support `destination.type` (an unknown token included)                                                               | `VALIDATION_FAILED`             |
+| `DESTINATION_NOT_FOUND`   | The character has no destination with that identity (a point deleted in the game, a stale list)                                        | `INVALID_STATE`                 |
+| `NO_TELEPORT_ITEM`        | The character lacks the item the game spends on this teleport                                                                          | `INVALID_STATE`                 |
+| `IN_COMBAT`               | The character is in combat                                                                                                             | `INVALID_STATE`                 |
+| `CHARACTER_DEAD`          | The character is dead                                                                                                                  | `INVALID_STATE`                 |
+| `RESTRICTED_STATE`        | A state of the character forbids it: siege, duel, olympiad, flying, paralysed, in water                                                | `INVALID_STATE`                 |
+| `RESTRICTED_ZONE`         | The place forbids it: a zone without teleports, a timed hunting zone, a vehicle                                                        | `INVALID_STATE`                 |
+| `TELEPORT_IN_PROGRESS`    | Another teleport of this character is still pending                                                                                    | `INVALID_STATE`                 |
+| `CAST_CANCELLED`          | The cast was aborted by `CancelTeleportCommand`                                                                                        | `INVALID_STATE`                 |
+| `CAST_INTERRUPTED`        | The cast broke without our cancel (the game interrupted it: an attack stun, death during the cast, the player's own action)            | `INVALID_STATE`                 |
 
 The `rail` row is a `CommandStatus` the command rail answers with ([`spec.md`](spec.md) R23), not a constant of the
 reason enum. A missing character is `NOT_FOUND` without a reason code, as for every command; a malformed payload is
@@ -187,6 +187,11 @@ a token the host cannot serve is `VALIDATION_FAILED` (as `RESTART_POINT_UNSUPPOR
 character that changed (as `RESTART_POINT_UNAVAILABLE`), and `NOT_FOUND` stays reserved for the character itself, so a
 consumer never has to read the reason to tell a missing character from a missing point.
 
+`NO_HEADLESS_SESSION` was `NOT_IN_GAME` until the api release of [`enchant-item.md`](enchant-item.md) (owner,
+2026-12-10): a breaking wire rename in `TeleportRefusalReason` and `AutoHuntRefusalReason` with no deprecated copy; the
+platform reads `NOT_IN_GAME` from a headless host not yet on that release with its own legacy mapping (gate and order in
+[`enchant-item.md`](enchant-item.md) › Rollout).
+
 ### Edge-flow table
 
 | Situation                                               | Outcome                                                                                                                        |
@@ -195,7 +200,7 @@ consumer never has to read the reason to tell a missing character from a missing
 | Pending teleport, then `CancelTeleportCommand`          | Cast aborted; the teleport answers `CAST_CANCELLED`, the cancel answers `{cancelled: true}`; the item stays spent (game rule)  |
 | `CancelTeleportCommand` with no teleport pending        | `{cancelled: false}`, nothing sent to the game                                                                                 |
 | Second `TeleportCharacterCommand` while one is pending  | The second answers `TELEPORT_IN_PROGRESS`; the first goes on                                                                   |
-| Session ends during the cast (disconnect, drain, fence) | The pending teleport answers `NOT_IN_GAME`; a later cancel answers `{cancelled: false}`                                        |
+| Session ends during the cast (disconnect, drain, fence) | The pending teleport answers `NO_HEADLESS_SESSION`; a later cancel answers `{cancelled: false}`                                |
 | Cast broken by the game (stun, attack interrupt, death) | `CAST_INTERRUPTED`; the item stays spent                                                                                       |
 | `destination.type` unknown to the host                  | `DESTINATION_UNSUPPORTED` (`VALIDATION_FAILED`), nothing read or spent                                                         |
 | Point deleted in the game before the command            | `DESTINATION_NOT_FOUND`; the deletion reaches the platform as a new full point set ([`051`](../051-teleport-bookmark-sync.md)) |

@@ -544,9 +544,10 @@ legacy mapping dropped. Deferred: [l2nx/nx-gs-adapter#77](https://github.com/l2n
   the restart window.
 - **Platform close reasons split from host reasons** (owner, 2026-12-02): a session carries either a host
   `LogoutReason` or a platform inference, never both, so a platform inference never poses as a host token.
-- **Planned values of [`009-commands/item-modification.md`](009-commands/item-modification.md) are not part of this
-  release** (owner, 2026-12-02): `ActivityType.OFFLINE_PHANTOM` and `LogoutReason.IDLE` / `SUPERSEDED` are plans of
-  that feature, named without `APP_` by the same rule, and approved with its design.
+- **Planned values of the former item-modification design are not part of this release** (owner, 2026-12-02):
+  `ActivityType.OFFLINE_PHANTOM` and `LogoutReason.IDLE` / `SUPERSEDED` were plans of its app-phantom session. That
+  design was replaced on 2026-12-10 by [`009-commands/enchant-item.md`](009-commands/enchant-item.md), which needs no
+  character in the world, so the values are not planned any more.
 - **Headless producer roles** (owner, 2026-12-02): a stop of a headless session by the player from the app is
   `STOPPED`, the producer's own logout is `LOGOUT`; `TIME_UP` stays unused until a session time limit exists.
 - **The headless producer joins without a straddle**: it is new, so no old form of it exists.

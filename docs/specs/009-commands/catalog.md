@@ -473,7 +473,7 @@ resends a key).
 
 **Errors.** A missing character is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
 (`TeleportRefusal.REASON`) from the closed enum `TeleportRefusalReason`: `DESTINATION_UNSUPPORTED` is
-`VALIDATION_FAILED`; `NOT_IN_GAME`, `DESTINATION_NOT_FOUND`, `NO_TELEPORT_ITEM`, `IN_COMBAT`,
+`VALIDATION_FAILED`; `NO_HEADLESS_SESSION`, `DESTINATION_NOT_FOUND`, `NO_TELEPORT_ITEM`, `IN_COMBAT`,
 `CHARACTER_DEAD`, `RESTRICTED_STATE`, `RESTRICTED_ZONE`, `TELEPORT_IN_PROGRESS`, `CAST_CANCELLED`, `CAST_INTERRUPTED`
 are `INVALID_STATE`; `CHARACTER_BANNED` / `CHARACTER_JAILED` are `FORBIDDEN`. A passed deadline is the rail's
 `COMMAND_EXPIRED`; a host without a handler answers `UNSUPPORTED_COMMAND`.
@@ -508,7 +508,7 @@ service initiator). Idempotent by `idempotencyKey`.
 `StopAutoHuntResult { state, stopped }`; `stopped = false` when the auto hunt was not running, a success.
 
 **Errors.** A refusal carries `extensions.reason` (`AutoHuntRefusal.REASON`) from the closed enum
-`AutoHuntRefusalReason`: `NOT_IN_GAME`, `CHARACTER_DEAD`, `REFUSED_BY_GAME` are `INVALID_STATE`;
+`AutoHuntRefusalReason`: `NO_HEADLESS_SESSION`, `CHARACTER_DEAD`, `REFUSED_BY_GAME` are `INVALID_STATE`;
 `SETTING_UNSUPPORTED`, `SETTING_OUT_OF_RANGE` are `VALIDATION_FAILED` with the concept in `AutoHuntRefusal.FIELD`. A
 passed deadline is the rail's `COMMAND_EXPIRED`; a server without auto hunt answers `UNSUPPORTED_COMMAND`.
 
@@ -541,9 +541,9 @@ removing one it does not hold changes nothing), so no `idempotencyKey`. Not owne
 
 **Result** (`ChangeClanDivisionsResult`)
 
-| Field    | Type                        | Notes                                                                                            |
-| -------- | --------------------------- | ------------------------------------------------------------------------------------------------ |
-| `clanId` | `long`                      | Echo                                                                                             |
+| Field    | Type                        | Notes                                                                                           |
+| -------- | --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `clanId` | `long`                      | Echo                                                                                            |
 | `parts`  | `List<ClanDivisionPartRef>` | Every part the clan holds after the change; for the reply only, the mirror follows the snapshot |
 
 **Errors.** A missing clan is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
@@ -705,6 +705,89 @@ possible.
 
 **Side effects on success.** `requestNow("item", itemId)` and
 `requestNow("character", [fromId, toId])`.
+
+---
+
+### `EnchantItemCommand`
+
+Planned. Package `item.enchant`. Full contract, reason-code table, edge flows and threat model:
+[`enchant-item.md`](./enchant-item.md).
+
+**Purpose.** One enchant attempt on an item of the character with an enchant scroll and, optionally, an enchant
+support item, by the engine's own enchant code (the client path's). An embedded host runs it on the character loaded
+out of the world under its offline lock and refuses a character in the game or in an app session; a headless host runs
+it in the character's headless session through the game protocol. Every refusal comes before anything is spent.
+Owner-scoped: the player is `initiator.userId`. Idempotent by `idempotencyKey` (embedded host: command receipts,
+[`040`](../040-command-receipts.md); headless host: the platform never resends a key).
+
+**Inputs**
+
+| Field                   | Type      | Required | Notes                                                                                                  |
+| ----------------------- | --------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `characterId`           | `long`    | yes      | Character whose item is enchanted                                                                      |
+| `itemId`                | `long`    | yes      | The item instance to enchant                                                                           |
+| `itemTemplateId`        | `long`    | yes      | Its template as the app saw it                                                                         |
+| `expectedEnchantLevel`  | `int`     | yes      | Its enchant level as the app saw it, `>= 0`                                                            |
+| `scrollItemId`          | `long`    | yes      | The item instance used as the enchant scroll                                                           |
+| `scrollItemTemplateId`  | `long`    | yes      | Its template                                                                                           |
+| `supportItemId`         | `Long?`   | no       | The enchant support item instance; set together with `supportItemTemplateId` or not at all             |
+| `supportItemTemplateId` | `Long?`   | no       | Its template                                                                                           |
+| `ownerVerified`         | `boolean` | no       | See Cross-cutting › Owner verification; `true` relaxes only the device-bound item lock (embedded host) |
+| `deadline`              | `Instant` | yes      | Checked only before the host acts; once the attempt may have started the host replies the real outcome |
+| `idempotencyKey`        | `UUID`    | yes      | Business identity of the attempt, stable across retries                                                |
+
+The three instance ids are pairwise distinct; a payload breaking it, or a support pair with one half set, is
+`VALIDATION_FAILED`.
+
+**Result** (`EnchantItemResult`)
+
+| Field                  | Type                     | Notes                                                                                           |
+| ---------------------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
+| `success`              | `boolean`                | The attempt succeeded                                                                           |
+| `failureOutcome`       | `EnchantFailureOutcome?` | `DESTROY`, `RESET`, `DECREASE`, `RETAIN`; `null` iff `success`                                  |
+| `previousEnchantLevel` | `int`                    | Level before the attempt                                                                        |
+| `enchantLevel`         | `Integer?`               | Level after the attempt; `null` iff `DESTROY`                                                   |
+| `received`             | `List<ReceivedItem>`     | `{itemTemplateId, count}` the attempt gave (crystals); empty when none                          |
+| `items`                | `List<ItemDbDto>`        | Rows after the attempt of the items it changed or created (item, material remainders, crystals) |
+| `deletedItemIds`       | `List<Long>`             | Instances it deleted (the destroyed item, exhausted stacks)                                     |
+| `observedAt`           | `Instant`                | Host time of the rows, ordered against CDC rows (newest wins)                                   |
+
+**Errors.** A missing character is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
+(`EnchantItemRefusal.REASON`) from the closed enum `EnchantItemRefusalReason`: `ITEM_NOT_FOUND`,
+`MATERIAL_NOT_FOUND` are `NOT_FOUND`; `ITEM_CHANGED`, `SCROLL_NOT_APPLICABLE`, `CHARACTER_ONLINE`,
+`NO_HEADLESS_SESSION`, `STORE_OR_TRADE_OPEN`, `ACTIONS_DISABLED`, `FEATURE_DISABLED`, `CHARACTER_BUSY` are `INVALID_STATE`;
+`ITEM_LOCKED`, `CHARACTER_BANNED`, `CHARACTER_JAILED` are `FORBIDDEN`; `OUTCOME_UNKNOWN` is `INTERNAL_ERROR` (a
+problem only, final, not retry-safe). A passed deadline is the rail's `COMMAND_EXPIRED`; a host without a handler, or a
+headless client profile without the enchant stage, answers `UNSUPPORTED_COMMAND`.
+
+**Side effects on success.** Embedded host: `requestNow("item", …)` for every changed or deleted instance and
+`requestNow("character", characterId)`.
+
+---
+
+### `ListEnchantTargetsCommand`
+
+Planned. Package `item.enchant`. Contract: [`enchant-item.md`](./enchant-item.md) R5, R6.
+
+**Purpose.** Which items of the character the chosen scroll (and support item) can enchant now, and with what chance:
+the host runs the engine's own pre-attempt check and chance calculation, without a roll, for every item of the
+character; the platform filters nothing itself. Read-only: no idempotency key, nothing stored. Owner-scoped.
+
+**Inputs.** `characterId` (`long`), `scrollItemId`, `scrollItemTemplateId` (`long`), `supportItemId`,
+`supportItemTemplateId` (`Long?`, both or none), `itemId`, `itemTemplateId` (`Long?`, both or none: the picked item; the
+result then holds at most that item), `ownerVerified` (the platform sends `false`), `deadline`.
+
+**Result** (`ListEnchantTargetsResult`)
+
+| Field            | Type                    | Notes                                                                                                                        |
+| ---------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `scrollType`     | `EnchantScrollType?`    | `REGULAR`, `BLESSED`, `SAFE`; `null` when the host does not disclose it before an attempt                                    |
+| `failureOutcome` | `EnchantFailureOutcome?`| What a failure with this scroll (and support item) does to the item; `null` as `scrollType`                                  |
+| `targets`        | `List<EnchantTarget>`   | `{itemId, itemTemplateId, enchantLevel, successChancePercent?}`; chance `0..100`, `null` when not disclosed; empty when none |
+
+**Errors.** As `EnchantItemCommand`, limited to `MATERIAL_NOT_FOUND`, `CHARACTER_ONLINE`, `NO_HEADLESS_SESSION`,
+`FEATURE_DISABLED`, `CHARACTER_BANNED`, `CHARACTER_JAILED`, `CHARACTER_BUSY` and the rail's `COMMAND_EXPIRED`,
+`VALIDATION_FAILED`, `UNSUPPORTED_COMMAND`.
 
 ---
 
@@ -1534,7 +1617,8 @@ Commands the platform sends on behalf of a player acting with their own characte
 `StartPrivateStoreSellCommand`, `StartPrivateStorePackageSellCommand`, `StartPrivateStoreBuyCommand`,
 `StopPrivateStoreCommand`, `BuyFromPrivateStoreCommand`, `SellToPrivateStoreCommand`, `SendPlayerMailCommand`, `AcceptMailCommand`, `StartOfflineFishingCommand`,
 `StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`,
-`TeleportCharacterCommand` and `CancelTeleportCommand` (planned).
+`TeleportCharacterCommand`, `CancelTeleportCommand`, `EnchantItemCommand` and
+`ListEnchantTargetsCommand` (planned).
 
 - `true` means the platform verified, against fresh user-portal data, that the acting user owns
   the character. Everything else sends `false`: staff actions, socially linked characters, the
@@ -1575,6 +1659,7 @@ Mapping:
 | `AcceptMailCommand`                 | `character` (receiver, and sender when COD paid)          |
 | `ReadMailCommand`                   | none: no `requestNow`, the `MailRead` event is the signal |
 | `TelegramCharacterLinkCommand`      | none                                                      |
+| `EnchantItemCommand`                | `item` (every changed or deleted instance), `character`   |
 
 > The remaining commands added to this catalog (`announcement`, `ban`,
 > `UpsertCharacterLockCommand`, `gd`, `privatestore`, `sync`) do not state
@@ -1717,3 +1802,17 @@ to players yet, so the contract is changed directly, with no deprecated fields a
   stays open to `0`: the lowest price and the highest count are host and platform rules, not an api constant. The former
   javadoc that called `0` a valid give-away price is gone.
 - Rollout: any order, the vocabulary is open.
+
+### Changes of the api release with item enchant (planned)
+
+- Added (additive): `EnchantItemCommand`, `ListEnchantTargetsCommand` (wire type = class name, `OwnerVerified`), their
+  results, `EnchantItemRefusal` and the package `item.enchant.model` (`EnchantFailureOutcome`, `EnchantScrollType`,
+  `ReceivedItem`, `EnchantTarget`, `EnchantItemRefusalReason`); `ItemEnchantSettings` as the nullable
+  `character.itemEnchant` group of `AppSettings` and the key `app.character.item-enchant.enabled`
+  ([`enchant-item.md`](enchant-item.md)).
+- **Breaking (wire):** `NOT_IN_GAME` is renamed `NO_HEADLESS_SESSION` in `TeleportRefusalReason` and
+  `AutoHuntRefusalReason`, no deprecated copy. The headless host sends only the new token from its release on; the
+  platform reads `NOT_IN_GAME` with its own legacy mapping until every nx-pulse instance runs that release
+  ([`enchant-item.md`](enchant-item.md) › Rollout).
+- Rollout: release the api, then the platform, then the hosts; a host that has not restarted answers
+  `UNSUPPORTED_COMMAND` for the new commands.
