@@ -5,7 +5,7 @@ gson = "2.15.0"
 slf4j = "2.0.20"
 fastutil-core = "8.5.19"
 jspecify = "1.0.1"
-liquibase = "5.0.4"
+liquibase = "5.0.5"
 # tests
 junit = "5.14.5"
 jackson = "2.23.0"
