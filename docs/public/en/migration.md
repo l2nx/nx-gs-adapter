@@ -14,7 +14,7 @@ here are drop-in: bump the version and restart.
   what changed, and what to do.
 - The documentation always describes the current version.
 
-## nx-gs-adapter-api (next release), core (next release): item enchant, `NO_HEADLESS_SESSION`
+## nx-gs-adapter-api 0.159.0, core 0.66.0: item enchant, `NO_HEADLESS_SESSION`
 
 Breaking at source for code that builds `CharacterSettings`, and on the wire for a host that sends or reads the teleport
 and auto hunt refusal `NOT_IN_GAME`. The new commands are additive: a host without item enchant answers them
