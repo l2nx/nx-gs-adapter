@@ -12,6 +12,7 @@ import app.l2nx.gs.adapter.api.spi.model.session.OfflineSession;
 import app.l2nx.gs.adapter.api.spi.provider.JdbcConnectionSource;
 import app.l2nx.gs.adapter.core.appsessions.OfflineSessionStore.InsertResult;
 import app.l2nx.gs.adapter.core.appsessions.OfflineSessionStore.PlaceResult;
+import app.l2nx.gs.adapter.core.appsessions.OfflineSessionStore.StoredResult;
 import app.l2nx.gs.adapter.core.appsessions.OfflineSessionStore.UnpublishedEnds;
 import app.l2nx.gs.db.migrator.liquibase5.Liquibase5SchemaMigrator;
 import java.lang.reflect.InvocationTargetException;
@@ -182,7 +183,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
         void insert_shouldSucceed_whenCharacterAndSpotWereFreedByAClose() {
             OfflineSession first = session(7, 1).build();
             store.insert(first);
-            store.close(first.getId(), 1_000L, STARTED.plusSeconds(60), LogoutReason.STOPPED, null);
+            store.close(first.getId(), 1_000L, STARTED.plusSeconds(60), LogoutReason.STOPPED, null, null);
 
             assertEquals(InsertResult.INSERTED, store.insert(session(7, 1).build()));
         }
@@ -217,7 +218,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
         void probeInsert_shouldReportInserted_whenTheHolderClosed() {
             OfflineSession first = session(7, 1).build();
             store.insert(first);
-            store.close(first.getId(), 1_000L, STARTED.plusSeconds(60), LogoutReason.STOPPED, null);
+            store.close(first.getId(), 1_000L, STARTED.plusSeconds(60), LogoutReason.STOPPED, null, null);
 
             assertEquals(InsertResult.INSERTED, store.probeInsert(7, "harbor", 1));
         }
@@ -265,7 +266,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
         void place_shouldReturnNotOpen_whenTheSessionIsClosed() {
             OfflineSession row = session(7, 1).build();
             store.insert(row);
-            store.close(row.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED, null);
+            store.close(row.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED, null, null);
 
             assertEquals(PlaceResult.NOT_OPEN, store.place(row.getId(), "harbor", 4, null, null));
         }
@@ -289,7 +290,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
         void flushActiveMs_shouldLeaveAClosedRow() {
             OfflineSession row = session(7, 1).build();
             store.insert(row);
-            store.close(row.getId(), 60_000L, STARTED.plusSeconds(60), LogoutReason.TIME_UP, null);
+            store.close(row.getId(), 60_000L, STARTED.plusSeconds(60), LogoutReason.TIME_UP, null, null);
 
             store.flushActiveMs(Collections.singletonMap(row.getId(), 90_000L));
 
@@ -308,7 +309,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
             store.insert(row);
             Instant ended = STARTED.plusSeconds(1_800);
 
-            store.close(row.getId(), 1_800_000L, ended, LogoutReason.CLIENT_LOGIN, null);
+            store.close(row.getId(), 1_800_000L, ended, LogoutReason.CLIENT_LOGIN, null, null);
 
             OfflineSession actual =
                     store.findByIdempotencyKey(row.getIdempotencyKey()).get();
@@ -328,7 +329,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
             OfflineSession closed = session(8, 2).build();
             store.insert(open);
             store.insert(closed);
-            store.close(closed.getId(), 0L, STARTED, LogoutReason.STOPPED, null);
+            store.close(closed.getId(), 0L, STARTED, LogoutReason.STOPPED, null, null);
 
             List<OfflineSession> actual = store.loadOpen();
 
@@ -343,8 +344,8 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
             store.insert(old);
             store.insert(recent);
             store.insert(open);
-            store.close(old.getId(), 0L, STARTED.minusSeconds(40L * 86_400L), LogoutReason.STOPPED, null);
-            store.close(recent.getId(), 0L, STARTED.minusSeconds(86_400L), LogoutReason.STOPPED, null);
+            store.close(old.getId(), 0L, STARTED.minusSeconds(40L * 86_400L), LogoutReason.STOPPED, null, null);
+            store.close(recent.getId(), 0L, STARTED.minusSeconds(86_400L), LogoutReason.STOPPED, null, null);
 
             int actual = store.deleteClosedBefore(STARTED.minusSeconds(30L * 86_400L));
 
@@ -361,7 +362,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
 
             assertTrue(store.updateTypeState(row.getId(), "{\"fee\":3}"));
             assertEquals("{\"fee\":3}", store.findOpenByCharacterId(7).get().getTypeState());
-            store.close(row.getId(), 0L, STARTED, LogoutReason.STOPPED, null);
+            store.close(row.getId(), 0L, STARTED, LogoutReason.STOPPED, null, null);
             assertFalse(store.updateTypeState(row.getId(), "{}"));
         }
 
@@ -382,24 +383,28 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
         private static final String BLOCK = "{\"partial\":true,\"overflow\":0}";
 
         @Test
-        void close_shouldStoreTheResultAndReadResultReturnIt() {
+        void close_shouldStoreTheResultAndItsSequence() {
             OfflineSession row = session(7, 1).build();
             store.insert(row);
 
-            store.close(row.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED, BLOCK);
+            store.close(row.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED, BLOCK, 3);
 
-            assertEquals(BLOCK, store.readResult(row.getId()));
+            StoredResult actual = store.readResult(row.getId());
+            assertEquals(BLOCK, actual.json);
+            assertEquals(Integer.valueOf(3), actual.sequence);
         }
 
         @Test
         void close_shouldReplaceACarriedBlock_whenTheEndHasNoResult() {
             OfflineSession row = session(7, 1).build();
             store.insert(row);
-            store.writeOpenResults(Collections.singletonMap(row.getId(), BLOCK));
+            store.writeOpenResults(Collections.singletonMap(row.getId(), new StoredResult(BLOCK, 2)));
 
-            store.close(row.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED_BEFORE_RESTORE, null);
+            store.close(row.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED_BEFORE_RESTORE, null, null);
 
-            assertNull(store.readResult(row.getId()));
+            StoredResult actual = store.readResult(row.getId());
+            assertNull(actual.json);
+            assertNull(actual.sequence);
         }
 
         @Test
@@ -407,11 +412,22 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
             OfflineSession row = session(7, 1).build();
             store.insert(row);
 
-            store.writeOpenResults(Collections.singletonMap(row.getId(), BLOCK));
-            assertEquals(BLOCK, store.readResult(row.getId()));
+            store.writeOpenResults(Collections.singletonMap(row.getId(), new StoredResult(BLOCK, 2)));
+            assertEquals(BLOCK, store.readResult(row.getId()).json);
 
-            store.writeOpenResults(Collections.<UUID, String>singletonMap(row.getId(), null));
-            assertNull(store.readResult(row.getId()));
+            store.writeOpenResults(Collections.singletonMap(row.getId(), new StoredResult(null, null)));
+            assertNull(store.readResult(row.getId()).json);
+        }
+
+        @Test
+        void writeOpenResults_shouldKeepTheStoredSequence_whenTheBatchHasNone() {
+            OfflineSession row = session(7, 1).build();
+            store.insert(row);
+            store.writeNextSequence(row.getId(), 4);
+
+            store.writeOpenResults(Collections.singletonMap(row.getId(), new StoredResult(BLOCK, null)));
+
+            assertEquals(Integer.valueOf(4), store.readResult(row.getId()).sequence);
         }
 
         @Test
@@ -420,30 +436,50 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
             OfflineSession second = session(8, 2).build();
             store.insert(first);
             store.insert(second);
-            Map<UUID, String> batch = new LinkedHashMap<UUID, String>();
-            batch.put(first.getId(), BLOCK);
-            batch.put(second.getId(), BLOCK);
+            Map<UUID, StoredResult> batch = new LinkedHashMap<UUID, StoredResult>();
+            batch.put(first.getId(), new StoredResult(BLOCK, 1));
+            batch.put(second.getId(), new StoredResult(BLOCK, 2));
 
             store.writeOpenResults(batch);
 
-            assertEquals(BLOCK, store.readResult(first.getId()));
-            assertEquals(BLOCK, store.readResult(second.getId()));
+            assertEquals(BLOCK, store.readResult(first.getId()).json);
+            assertEquals(Integer.valueOf(2), store.readResult(second.getId()).sequence);
         }
 
         @Test
         void writeOpenResults_shouldLeaveAClosedRowAsItIs() {
             OfflineSession row = session(7, 1).build();
             store.insert(row);
-            store.close(row.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED, BLOCK);
+            store.close(row.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED, BLOCK, 1);
 
-            store.writeOpenResults(Collections.<UUID, String>singletonMap(row.getId(), null));
+            store.writeOpenResults(Collections.singletonMap(row.getId(), new StoredResult(null, 5)));
 
-            assertEquals(BLOCK, store.readResult(row.getId()));
+            StoredResult actual = store.readResult(row.getId());
+            assertEquals(BLOCK, actual.json);
+            assertEquals(Integer.valueOf(1), actual.sequence);
         }
 
         @Test
-        void readResult_shouldBeNull_whenTheRowIsUnknown() {
-            assertNull(store.readResult(UUID.randomUUID()));
+        void writeNextSequence_shouldMoveTheNumberOfAnOpenRowOnly() {
+            OfflineSession open = session(7, 1).build();
+            OfflineSession closed = session(8, 2).build();
+            store.insert(open);
+            store.insert(closed);
+            store.close(closed.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED, BLOCK, 1);
+
+            store.writeNextSequence(open.getId(), 2);
+            store.writeNextSequence(closed.getId(), 9);
+
+            assertEquals(Integer.valueOf(2), store.readResult(open.getId()).sequence);
+            assertEquals(Integer.valueOf(1), store.readResult(closed.getId()).sequence);
+        }
+
+        @Test
+        void readResult_shouldBeEmpty_whenTheRowIsUnknown() {
+            StoredResult actual = store.readResult(UUID.randomUUID());
+
+            assertNull(actual.json);
+            assertNull(actual.sequence);
         }
     }
 
@@ -459,9 +495,9 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
             for (OfflineSession row : new OfflineSession[] {open, endedLater, endedFirst, acknowledged}) {
                 store.insert(row);
             }
-            store.close(endedLater.getId(), 0L, STARTED.plusSeconds(120), LogoutReason.STOPPED, null);
-            store.close(endedFirst.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.TIME_UP, null);
-            store.close(acknowledged.getId(), 0L, STARTED.plusSeconds(30), LogoutReason.STOPPED, null);
+            store.close(endedLater.getId(), 0L, STARTED.plusSeconds(120), LogoutReason.STOPPED, null, null);
+            store.close(endedFirst.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.TIME_UP, null, null);
+            store.close(acknowledged.getId(), 0L, STARTED.plusSeconds(30), LogoutReason.STOPPED, null, null);
             store.markEndsPublished(Collections.singletonList(acknowledged.getId()), STARTED.plusSeconds(31));
 
             UnpublishedEnds actual = store.findUnpublishedEnds(null, 10);
@@ -481,9 +517,9 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
             for (OfflineSession row : new OfflineSession[] {first, sameEnd, later}) {
                 store.insert(row);
             }
-            store.close(first.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED, null);
-            store.close(sameEnd.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED, null);
-            store.close(later.getId(), 0L, STARTED.plusSeconds(120), LogoutReason.STOPPED, null);
+            store.close(first.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED, null, null);
+            store.close(sameEnd.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.STOPPED, null, null);
+            store.close(later.getId(), 0L, STARTED.plusSeconds(120), LogoutReason.STOPPED, null, null);
 
             UnpublishedEnds page1 = store.findUnpublishedEnds(null, 1);
             UnpublishedEnds page2 = store.findUnpublishedEnds(page1.last, 1);
@@ -508,8 +544,8 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
             OfflineSession b = session(8, 2).build();
             store.insert(a);
             store.insert(b);
-            store.close(a.getId(), 0L, STARTED, LogoutReason.STOPPED, null);
-            store.close(b.getId(), 0L, STARTED, LogoutReason.STOPPED, null);
+            store.close(a.getId(), 0L, STARTED, LogoutReason.STOPPED, null, null);
+            store.close(b.getId(), 0L, STARTED, LogoutReason.STOPPED, null, null);
 
             store.markEndsPublished(Arrays.asList(a.getId(), b.getId()), STARTED.plusSeconds(5));
 
@@ -522,7 +558,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
             store.insert(row);
 
             store.markEndsPublished(Collections.singletonList(row.getId()), STARTED);
-            store.close(row.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.CLIENT_LOGIN, null);
+            store.close(row.getId(), 0L, STARTED.plusSeconds(60), LogoutReason.CLIENT_LOGIN, null, null);
 
             assertEquals(
                     row.getId(), store.findUnpublishedEnds(null, 10).rows.get(0).getId());
@@ -532,7 +568,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
         void markEndPublished_shouldKeepTheFirstAcknowledgement() throws SQLException {
             OfflineSession row = session(7, 1).build();
             store.insert(row);
-            store.close(row.getId(), 0L, STARTED, LogoutReason.STOPPED, null);
+            store.close(row.getId(), 0L, STARTED, LogoutReason.STOPPED, null, null);
 
             store.markEndsPublished(Collections.singletonList(row.getId()), STARTED.plusSeconds(5));
             store.markEndsPublished(Collections.singletonList(row.getId()), STARTED.plusSeconds(600));
@@ -567,7 +603,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
             store.insert(older);
             store.insert(tieLow);
             store.insert(tieHigh);
-            store.close(tieHigh.getId(), 0L, STARTED.plusSeconds(120), LogoutReason.STOPPED, null);
+            store.close(tieHigh.getId(), 0L, STARTED.plusSeconds(120), LogoutReason.STOPPED, null, null);
 
             List<OfflineSession> actual = store.findLatestStartedByUser(user, ActivityType.OFFLINE_FISHING, 3);
 
@@ -613,7 +649,7 @@ abstract class AbstractJdbcOfflineSessionStoreIT {
                     .startedAt(startedAt)
                     .build();
             store.insert(row);
-            store.close(id, 0L, startedAt.plusSeconds(30), LogoutReason.STOPPED, null);
+            store.close(id, 0L, startedAt.plusSeconds(30), LogoutReason.STOPPED, null, null);
             return row;
         }
 
