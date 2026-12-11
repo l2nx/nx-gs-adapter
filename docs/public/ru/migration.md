@@ -23,7 +23,8 @@ description: Шаги обновления адаптера через breaking 
 - **`ItemClass` переименован в `ItemType`** (`domain.item`), константы те же — `WEAPON`, `ARMOR`, `ETC`, deprecated-копии
   нет. `ItemTemplate.type` имеет тип `ItemType`. Исправьте импорты и имя типа.
 - **`EnchantScrollType` и `EnchantFailureOutcome` переехали в `domain.item`** из
-  `kafka.commands.item.enchant.model`, константы не изменились. Исправьте импорты.
+  `kafka.commands.item.enchant.model`. Исправьте импорты. В `EnchantScrollType` добавлен `CURSED` (успех снижает
+  уровень заточки на один); хост без таких свитков его не шлёт.
 - **Новые провайдеры игровых данных `EnchantScrollProvider` и `EnchantSupportItemProvider`** (сущности `enchantscroll`
   и `enchantsupportitem`, записи `EnchantScroll` и `EnchantSupportItem` в пакете
   `app.l2nx.gs.adapter.api.kafka.sync.gd.enchant`): свитки заточки и предметы поддержки заточки, которые ваш движок

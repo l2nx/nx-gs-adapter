@@ -69,7 +69,7 @@ Enchant is destructive: a failure can destroy the item. The app must not invent 
 byte for byte the one the client path gives.
 
 Terms follow the L2NX glossary: `enchant` (the action), `enchant-level`, `enchant-scroll` (reference data: what and
-which grade a scroll enchants, its `type` `REGULAR` / `BLESSED` / `SAFE`, its failure outcome, step and chances; the
+which grade a scroll enchants, its `type` `REGULAR` / `BLESSED` / `SAFE` / `CURSED`, its failure outcome, step and chances; the
 scroll itself is an `item`), `enchant-support-item` (new, reference data: an item that raises the chance and is spent
 with the scroll; itself an `item`), `enchant-failure-outcome` (new, concept: the closed list of what a failure does to
 the item), `crystallize` (new, concept: turning an item into crystals of its grade, by the crystallize skill or by an
@@ -140,7 +140,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 
   | Field            | Type                     | Notes                                                                                               |
   | ---------------- | ------------------------ | --------------------------------------------------------------------------------------------------- |
-  | `scrollType`     | `EnchantScrollType?`     | `REGULAR`, `BLESSED` or `SAFE`; `null` when the host does not disclose it before an attempt         |
+  | `scrollType`     | `EnchantScrollType?`     | `REGULAR`, `BLESSED`, `SAFE` or `CURSED`; `null` when the host does not disclose it before an attempt         |
   | `failureOutcome` | `EnchantFailureOutcome?` | What a failure with this scroll (and support item) does to the item; `null` as `scrollType`         |
   | `targets`        | `List<EnchantTarget>`    | The character's items this scroll (and support item) can enchant now; empty when none, never `null` |
 

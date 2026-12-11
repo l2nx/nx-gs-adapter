@@ -94,7 +94,7 @@ its table is not built: the constructor throws `IllegalArgumentException`, so a 
 | ----------------------- | ----------------------- | -------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `itemTemplateId`        | `int`                   | non-null | `> 0`                                                   | the scroll's item template; the scroll has no id of its own                                                           |
 | `targetItemType`        | `ItemType`              | non-null | `WEAPON` or `ARMOR`                                     | the item type the scroll enchants; jewelry is `ARMOR` (§3.3)                                                          |
-| `type`                  | `EnchantScrollType`     | non-null |                                                         | `REGULAR`, `BLESSED` or `SAFE`, as the enchant commands report it                                                     |
+| `type`                  | `EnchantScrollType`     | non-null |                                                         | `REGULAR`, `BLESSED`, `SAFE` or `CURSED` (a success lowers the enchant level by one), as the enchant commands report it |
 | `failureOutcome`        | `EnchantFailureOutcome` | non-null |                                                         | what a failed attempt with this scroll does to the item: `DESTROY`, `RESET`, `DECREASE`, `RETAIN`                     |
 | `decreaseSteps`         | `Integer`               | nullable | `> 0`; present exactly when `failureOutcome = DECREASE` | how many enchant levels a failure takes off                                                                           |
 | `targetGrade`           | `ItemGrade`             | non-null | main grade only                                         | the grade family the scroll enchants (§3.4); `NONE` = ungraded items only |
@@ -154,7 +154,7 @@ engines, which treat every non-weapon target alike.
 | `ENCHANT_SUPPORT_ITEM_WEAPON` | an enchant support item of the registry for weapons               | `SCROLL_INC_ENCHANT_PROP_WEAPON`                                                         |
 | `ENCHANT_SUPPORT_ITEM_ARMOR`  | an enchant support item of the registry for armor and jewelry     | `SCROLL_INC_ENCHANT_PROP_ARMOR`                                                          |
 
-The scroll type (`REGULAR` / `BLESSED` / `SAFE`) lives only in the registry record (`EnchantScroll.type`), never in the
+The scroll type (`REGULAR` / `BLESSED` / `SAFE` / `CURSED`) lives only in the registry record (`EnchantScroll.type`), never in the
 subtype. `SCROLL_ENCHANT_ATTR` (attribute scrolls) is not an enchant registry item and stays as it is.
 
 The four constants are glossary-named (`item-subtype`); the other `EtcItemType` constants are still engine tokens and are

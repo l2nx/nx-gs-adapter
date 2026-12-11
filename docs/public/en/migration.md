@@ -23,7 +23,8 @@ publishes the new entities, and an older gd-sync ignores the providers.
 - **`ItemClass` is renamed `ItemType`** (`domain.item`), with the same constants `WEAPON`, `ARMOR`, `ETC` and no
   deprecated copy. `ItemTemplate.type` is an `ItemType`. Fix the imports and the type name.
 - **`EnchantScrollType` and `EnchantFailureOutcome` move to `domain.item`** from
-  `kafka.commands.item.enchant.model`, constants unchanged. Fix the imports.
+  `kafka.commands.item.enchant.model`. Fix the imports. `EnchantScrollType` gains `CURSED` (a success lowers the
+  enchant level by one); a host without such scrolls never sends it.
 - **New game data providers `EnchantScrollProvider` and `EnchantSupportItemProvider`** (entities `enchantscroll` and
   `enchantsupportitem`, records `EnchantScroll` and `EnchantSupportItem` in the package
   `app.l2nx.gs.adapter.api.kafka.sync.gd.enchant`): the enchant scrolls and enchant support items your engine accepts
