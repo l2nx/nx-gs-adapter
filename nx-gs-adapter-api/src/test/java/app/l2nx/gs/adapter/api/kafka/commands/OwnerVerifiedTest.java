@@ -21,8 +21,8 @@ import app.l2nx.gs.adapter.api.kafka.commands.character.teleport.model.TeleportD
 import app.l2nx.gs.adapter.api.kafka.commands.character.teleport.model.TeleportDestinationType;
 import app.l2nx.gs.adapter.api.kafka.commands.chat.SendChatMessageCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.chat.model.ChatAudience;
+import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.CheckEnchantItemCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.EnchantItemCommand;
-import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.ListEnchantTargetsCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.AcceptMailCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.SendPlayerMailCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.offline.fishing.CheckOfflineFishingCommand;
@@ -225,7 +225,7 @@ class OwnerVerifiedTest {
                         .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000051"))
                         .initiator(TestInitiators.USER)
                         .build()),
-                Arguments.of(ListEnchantTargetsCommand.builder()
+                Arguments.of(CheckEnchantItemCommand.builder()
                         .characterId(5)
                         .scrollItemId(11)
                         .scrollItemTemplateId(959)

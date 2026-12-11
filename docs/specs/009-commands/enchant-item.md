@@ -17,7 +17,7 @@
 ## Summary
 
 Two commands let a player enchant an item of their character from the app with an enchant scroll and, optionally, an
-enchant support item. `ListEnchantTargetsCommand` asks the host which items of the character the chosen scroll (and
+enchant support item. `CheckEnchantItemCommand` asks the host which items of the character the chosen scroll (and
 support item) can enchant now and with what chance; the host answers with the engine's own applicability check, so the
 platform never repeats an engine rule (R5, R6). `EnchantItemCommand` performs one enchant attempt and answers its
 outcome: success with the new enchant level, or a failure with what the failure did to the item (`DESTROY`, `RESET`,
@@ -36,7 +36,7 @@ the headless host deduplicates by `Correlation-Id` (R11). An embedded server off
 sequenceDiagram
     participant P as platform
     participant H as host
-    P->>H: ListEnchantTargetsCommand (characterId, scroll, support?)
+    P->>H: CheckEnchantItemCommand (characterId, scroll, support?)
     H-->>P: scrollType, failureOutcome, targets with chance
     P->>H: EnchantItemCommand (item, expected level, scroll, support?, idempotencyKey)
     H-->>P: success or failureOutcome, enchantLevel, received, item rows
@@ -62,7 +62,7 @@ confirms. The app needs the same action: a list of what the scroll can enchant, 
 Which items are enchant scrolls and enchant support items on a server, and what each enchants in general, is reference
 data the host publishes through gd-sync, not through these commands: the enchant registry
 ([`../030-gamedata-sync/enchant-contract.md`](../030-gamedata-sync/enchant-contract.md)). The app picks the scroll and
-the support item from it; which of the character's items they can enchant now stays `ListEnchantTargetsCommand`.
+the support item from it; which of the character's items they can enchant now stays `CheckEnchantItemCommand`.
 
 Enchant is destructive: a failure can destroy the item. The app must not invent a different enchant: every rule
 (applicability, level limits, chance, step, what a failure does, the rewards) is the engine's, and the outcome must be
@@ -79,9 +79,9 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 
 **Must:**
 
-- R1. `EnchantItemCommand` and `ListEnchantTargetsCommand` MUST ship as `NxCommand`s in package
+- R1. `EnchantItemCommand` and `CheckEnchantItemCommand` MUST ship as `NxCommand`s in package
   `api.kafka.commands.item.enchant`, routed by their simple names, with result types `EnchantItemResult` and
-  `ListEnchantTargetsResult`. `EnchantItemRefusal` (the extension key `REASON`) sits in the same package;
+  `CheckEnchantItemResult`. `EnchantItemRefusal` (the extension key `REASON`) sits in the same package;
   `ReceivedItem`, `EnchantTarget` and `EnchantItemRefusalReason` in its `model/`. `EnchantFailureOutcome` and
   `EnchantScrollType` are shared with the gd-sync enchant registry and live in `api.domain.item` (moved from `model/`
   in api 0.160.0, [`../030-gamedata-sync/enchant-contract.md`](../030-gamedata-sync/enchant-contract.md) §2). Both commands implement `OwnerVerified` and are owner-scoped ([`spec.md`](spec.md) R28, R30): the player is
@@ -130,13 +130,13 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 - R4. The rows travel in the reply so the platform shows the item after the attempt at once, without waiting
   for the next CDC cycle; they are the same `ItemDbDto` rows db-sync publishes for those items, and the CDC rows that
   follow carry the same state. `observedAt` orders the two sources: the platform keeps the newer one.
-- R5. `ListEnchantTargetsCommand` payload: `characterId` (`long`), `scrollItemId`, `scrollItemTemplateId`
+- R5. `CheckEnchantItemCommand` payload: `characterId` (`long`), `scrollItemId`, `scrollItemTemplateId`
   (`long`), `supportItemId`, `supportItemTemplateId` (`Long`, both or none), `itemId`, `itemTemplateId` (`Long`, both or
   none: the item the player picked), `ownerVerified` (`boolean`, R15), `deadline` (`Instant`). The same constructor rules
   as R2. With `itemId` the result holds at most that one item (a headless host takes its chance with one put-target on
   it, as the real client does); without it, every target. It is read-only: no `idempotencyKey`, nothing stored, no
   receipt; a retry simply asks again.
-- R6. `ListEnchantTargetsResult`:
+- R6. `CheckEnchantItemResult`:
 
   | Field            | Type                     | Notes                                                                                               |
   | ---------------- | ------------------------ | --------------------------------------------------------------------------------------------------- |
@@ -169,7 +169,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   path. Its side effects (achievements and listeners, announcements, enchant skills of the item, the enchant log) run
   inside that service; what needs a client (a packet to send) is a no-op without one. The command handler adds only
   the lock, the receipt and the mapping of the engine's outcome; it never calls the scroll's spend or the item's
-  destruction itself. `ListEnchantTargetsCommand` calls the same service's pre-attempt check and chance calculation,
+  destruction itself. `CheckEnchantItemCommand` calls the same service's pre-attempt check and chance calculation,
   without a roll, for every item of the character.
 - [host rule] R10. Every refusal comes before anything is spent. Every data check of the command (the item and the
   materials present and owned, their templates, `expectedEnchantLevel`, the item lock, the engine's pre-attempt check)
@@ -219,7 +219,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   only after its fresh owner verification, which it runs only when its replica shows a device-bound item lock on the
   character (`nx-gameservers/docs/specs/089-owner-verification.md`). A headless host ignores the field: the game server
   judges the lock against the session's own client, and the platform sends `false` to it without a verification.
-  `ListEnchantTargetsCommand` spends and unlocks nothing; the platform sends `false`, and the field is on the wire only
+  `CheckEnchantItemCommand` spends and unlocks nothing; the platform sends `false`, and the field is on the wire only
   because every owner-scoped command implements `OwnerVerified`.
 
 ### Reason codes
@@ -365,7 +365,7 @@ are renamed in the same delivery.
 - **The engine order stays; the receipt claims a pre-state before the attempt and records the result after** (R11).
   Rejected: moving the roll before the scroll spend so the receipt could journal the outcome first (it changes the
   client path too).
-- **Applicability from the engine: `ListEnchantTargetsCommand`** (R5, R6): the platform never repeats the engine's
+- **Applicability from the engine: `CheckEnchantItemCommand`** (R5, R6): the platform never repeats the engine's
   check, and builds without a published enchant catalog work the same. Rejected: platform filters of the targets from a
   catalog (a copy of the engine rule that drifts). Was: no enchant catalog in the gamedata sync at all; since
   2026-12-11 the registry is published for the scroll picker and the wiki
@@ -402,7 +402,7 @@ are renamed in the same delivery.
   service pattern. The app-phantom session, its spot pools, `OFFLINE_PHANTOM` and its logout reasons went with the old
   design and are not planned.
 - Multi-enchant (several items in one request).
-- Platform-side target filters from the gd-sync enchant registry: target applicability is `ListEnchantTargetsCommand`.
+- Platform-side target filters from the gd-sync enchant registry: target applicability is `CheckEnchantItemCommand`.
 - Owner verification for user portals other than the one the platform supports today (a limit that existed before
   this feature): an item under a device-bound lock stays `ITEM_LOCKED` there.
 

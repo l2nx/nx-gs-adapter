@@ -201,8 +201,8 @@ the recorded result; when the outcome cannot be determined the reply is `OUTCOME
 sent again. The command carries `ownerVerified` (`OwnerVerified`); an item with a device-bound lock is refused with
 `ITEM_LOCKED` without it.
 
-`ListEnchantTargetsCommand` answers which items the chosen scroll (and support item) can enchant now:
-`ListEnchantTargetsResult` holds the `scrollType` (`EnchantScrollType`: `REGULAR`, `BLESSED`, `SAFE`, `CURSED`), the
+`CheckEnchantItemCommand` answers which items the chosen scroll (and support item) can enchant now:
+`CheckEnchantItemResult` holds the `scrollType` (`EnchantScrollType`: `REGULAR`, `BLESSED`, `SAFE`, `CURSED`), the
 `failureOutcome` and the `targets` (`EnchantTarget`: `itemId`, `itemTemplateId`, `enchantLevel` and the
 `successChancePercent` the engine would use). `scrollType`, `failureOutcome` and `successChancePercent` are `null` when
 the host does not disclose them before an attempt.

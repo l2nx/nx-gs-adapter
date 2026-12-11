@@ -25,6 +25,8 @@ publishes the new entities, and an older gd-sync ignores the providers.
 - **`EnchantScrollType` and `EnchantFailureOutcome` move to `domain.item`** from
   `kafka.commands.item.enchant.model`. Fix the imports. `EnchantScrollType` gains `CURSED` (a success lowers the
   enchant level by one); a host without such scrolls never sends it.
+- **`ListEnchantTargetsCommand` / `ListEnchantTargetsResult` are renamed `CheckEnchantItemCommand` /
+  `CheckEnchantItemResult`**, fields unchanged; the wire type is the class name, so rename your handler registration.
 - **New game data providers `EnchantScrollProvider` and `EnchantSupportItemProvider`** (entities `enchantscroll` and
   `enchantsupportitem`, records `EnchantScroll` and `EnchantSupportItem` in the package
   `app.l2nx.gs.adapter.api.kafka.sync.gd.enchant`): the enchant scrolls and enchant support items your engine accepts
@@ -47,7 +49,7 @@ publishes the new entities, and an older gd-sync ignores the providers.
   `NONE` for an enchant chance increase token. A host without the registry providers sends no `ENCHANT_*` value and
   demotes the same way.
 - Fill the scroll's failure outcome with the same mapping your enchant command uses for
-  `ListEnchantTargetsResult.failureOutcome`. `targetGrade` is a required `ItemGrade`: the main grade your engine checks (`S` also
+  `CheckEnchantItemResult.failureOutcome`. `targetGrade` is a required `ItemGrade`: the main grade your engine checks (`S` also
   covers `S80` and `S84`), `NONE` for ungraded items only. `minEnchantLevel` and `maxEnchantLevel` are inclusive: if your
   engine requires the target to be strictly below its maximum, send that maximum minus one, and `null` for no cap.
   `EnchantSupportItem.baseChanceBonusPercent` is a percent of the scroll's base chance, not percentage points. See

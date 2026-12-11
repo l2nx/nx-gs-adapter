@@ -109,7 +109,7 @@ Derived, not a wire field: `EtcItemType etcItemType()` — `WEAPON` → `ENCHANT
 
 Not in the record, because the scroll alone does not decide them: the base success chance (it depends on the item and
 its level) and the scroll's own chance bonus, and the level a `RESET` failure leaves (it depends on the server's
-configuration and the item). `ListEnchantTargetsCommand` reports the chance per target and `EnchantItemResult` the
+configuration and the item). `CheckEnchantItemCommand` reports the chance per target and `EnchantItemResult` the
 level after a failure ([`../009-commands/enchant-item.md`](../009-commands/enchant-item.md)).
 
 ### 3.2 `EnchantSupportItem`
@@ -190,7 +190,7 @@ is not on the wire. `type` / `etcItemType` on `ItemTemplate` are the `item-type`
   providers and the item-template provider read the same instance. A datapack reload rebuilds it before the host calls
   `NxGameData.publishSnapshot()`, so an in-game reload of the enchant registry republishes the gd catalog.
 - **Failure outcome.** Fill `failureOutcome` and `decreaseSteps` with the same mapping the host's
-  enchant command uses for `ListEnchantTargetsResult.failureOutcome`, so the catalog and the command never disagree.
+  enchant command uses for `CheckEnchantItemResult.failureOutcome`, so the catalog and the command never disagree.
 - **Levels and no cap.** Send the inclusive bounds of §3.4; an engine sentinel for "no maximum" (a very large maximum
   level, or `0`) is sent as `maxEnchantLevel = null`.
 - **Grades.** `targetGrade` is the main-grade token the host sends in `ItemTemplate.grade` for the grade family the
@@ -245,7 +245,7 @@ is not on the wire. `type` / `etcItemType` on `ItemTemplate` are the `item-type`
   separate enchant target enum (a second vocabulary for the same split); a jewelry value (the client and the engines do
   not split it from armor).
 - **No base success chance in the registry** (§3.1; owner, 2026-12-11): it depends on the item and its level and comes
-  from `ListEnchantTargetsCommand`; the scroll's own chance bonus goes with it. Rejected: a chance table per scroll (a
+  from `CheckEnchantItemCommand`; the scroll's own chance bonus goes with it. Rejected: a chance table per scroll (a
   copy of the engine rule that drifts).
 - **No reset level in the registry** (§3.1; owner, 2026-12-11, after the code check): the level a `RESET` failure leaves
   depends on the server's configuration and the item, not the scroll; `EnchantItemResult` reports it. Was: a
@@ -272,7 +272,7 @@ is not on the wire. `type` / `etcItemType` on `ItemTemplate` are the `item-type`
   `nx-gamedata/docs/TODO.md`.
 - Canonizing the other `EtcItemType` constants: [#87](https://github.com/l2nx/nx-gs-adapter/issues/87); they are canonized when a change touches them.
 - Attribute scrolls (`SCROLL_ENCHANT_ATTR`) and the base success chance (§3.1).
-- Target applicability per item instance: it stays `ListEnchantTargetsCommand`; the registry tells which items are
+- Target applicability per item instance: it stays `CheckEnchantItemCommand`; the registry tells which items are
   scrolls and support items and what they enchant in general, not whether a given item can be enchanted now.
 
 ## Open questions

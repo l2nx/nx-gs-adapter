@@ -53,7 +53,7 @@ assuming):
   `mail`, `npc`, `olympiad`, `premiumpurchase`, `privatestore`, `privatetrade`, `schedule`,
   `server.online` (family key `serveronline`), `sync`; `push` — facts published by platform services (not the host) to
   `<tenant>.push.events` for nx-social pushes
-- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.teleport` (`TeleportCharacterCommand`, `CancelTeleportCommand`), `character.autohunt` (`StartAutoHuntCommand`, `StopAutoHuntCommand`, `UpdateAutoHuntSettingsCommand`), `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `clan.division`, `gd`, `item`, `item.enchant` (`EnchantItemCommand`, `ListEnchantTargetsCommand`),
+- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.teleport` (`TeleportCharacterCommand`, `CancelTeleportCommand`), `character.autohunt` (`StartAutoHuntCommand`, `StopAutoHuntCommand`, `UpdateAutoHuntSettingsCommand`), `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `clan.division`, `gd`, `item`, `item.enchant` (`EnchantItemCommand`, `CheckEnchantItemCommand`),
   `mail`, `offline.fishing`, `privatestore`, `session` (shared app-session refusal vocabulary, `AppSessionCheckResult`, and the session commands
   `StartSession` / `StopSession` / `SyncAccountCharacters` with `SessionCredential`, spec 009 `session.md`),
   `sync`, `telegram`

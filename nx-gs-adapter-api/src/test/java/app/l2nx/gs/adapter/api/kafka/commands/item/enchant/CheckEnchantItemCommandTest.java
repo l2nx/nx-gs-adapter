@@ -23,7 +23,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-class ListEnchantTargetsCommandTest {
+class CheckEnchantItemCommandTest {
 
     private static final Instant DEADLINE = Instant.parse("2026-12-10T12:00:30Z");
     private static final Gson GSON = new GsonBuilder()
@@ -33,8 +33,8 @@ class ListEnchantTargetsCommandTest {
                     Instant.class, (JsonDeserializer<Instant>) (json, type, ctx) -> Instant.parse(json.getAsString()))
             .create();
 
-    private static ListEnchantTargetsCommand.Builder command() {
-        return ListEnchantTargetsCommand.builder()
+    private static CheckEnchantItemCommand.Builder command() {
+        return CheckEnchantItemCommand.builder()
                 .characterId(268_481_234L)
                 .scrollItemId(268_512_090L)
                 .scrollItemTemplateId(959L)
@@ -54,8 +54,8 @@ class ListEnchantTargetsCommandTest {
                 .successChancePercent(66.67);
     }
 
-    private static ListEnchantTargetsResult.Builder result() {
-        return ListEnchantTargetsResult.builder()
+    private static CheckEnchantItemResult.Builder result() {
+        return CheckEnchantItemResult.builder()
                 .scrollType(EnchantScrollType.BLESSED)
                 .failureOutcome(EnchantFailureOutcome.RESET)
                 .targets(Collections.singletonList(target().build()));
@@ -174,7 +174,7 @@ class ListEnchantTargetsCommandTest {
 
         @Test
         void build_shouldAccept_whenOnlyTheScrollIsNamed() {
-            ListEnchantTargetsCommand actual = command()
+            CheckEnchantItemCommand actual = command()
                     .supportItemId(null)
                     .supportItemTemplateId(null)
                     .itemId(null)
@@ -188,7 +188,7 @@ class ListEnchantTargetsCommandTest {
 
         @Test
         void gson_shouldRoundtripAllFields() {
-            ListEnchantTargetsCommand expected = command().build();
+            CheckEnchantItemCommand expected = command().build();
 
             assertEquals(268_481_234L, expected.getCharacterId());
             assertEquals(268_512_090L, expected.getScrollItemId());
@@ -200,12 +200,12 @@ class ListEnchantTargetsCommandTest {
             assertEquals(DEADLINE, expected.getDeadline());
             assertEquals(TestInitiators.USER, expected.getInitiator());
             assertEquals(expected, expected.toBuilder().build());
-            assertEquals(expected, GSON.fromJson(GSON.toJson(expected), ListEnchantTargetsCommand.class));
+            assertEquals(expected, GSON.fromJson(GSON.toJson(expected), CheckEnchantItemCommand.class));
         }
 
         @Test
         void equals_shouldFollowTheContract() {
-            EqualsVerifier.forClass(ListEnchantTargetsCommand.class).verify();
+            EqualsVerifier.forClass(CheckEnchantItemCommand.class).verify();
         }
     }
 
@@ -214,18 +214,18 @@ class ListEnchantTargetsCommandTest {
 
         @Test
         void gson_shouldRoundtripAllFields() {
-            ListEnchantTargetsResult expected = result().build();
+            CheckEnchantItemResult expected = result().build();
 
             assertEquals(EnchantScrollType.BLESSED, expected.getScrollType());
             assertEquals(EnchantFailureOutcome.RESET, expected.getFailureOutcome());
             assertEquals(Collections.singletonList(target().build()), expected.getTargets());
             assertEquals(expected, expected.toBuilder().build());
-            assertEquals(expected, GSON.fromJson(GSON.toJson(expected), ListEnchantTargetsResult.class));
+            assertEquals(expected, GSON.fromJson(GSON.toJson(expected), CheckEnchantItemResult.class));
         }
 
         @Test
         void build_shouldAccept_whenTheHostDisclosesNothingBeforeAnAttempt() {
-            ListEnchantTargetsResult actual = result().scrollType(null)
+            CheckEnchantItemResult actual = result().scrollType(null)
                     .failureOutcome(null)
                     .targets(Collections.singletonList(
                             target().successChancePercent(null).build()))
@@ -237,7 +237,7 @@ class ListEnchantTargetsCommandTest {
 
         @Test
         void equals_shouldFollowTheContract() {
-            EqualsVerifier.forClass(ListEnchantTargetsResult.class).verify();
+            EqualsVerifier.forClass(CheckEnchantItemResult.class).verify();
             EqualsVerifier.forClass(EnchantTarget.class).verify();
         }
     }

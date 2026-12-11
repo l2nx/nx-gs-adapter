@@ -12,13 +12,13 @@ import org.jspecify.annotations.Nullable;
  * them before an attempt (a headless protocol). The platform filters nothing itself: an item is a target exactly when
  * the engine's pre-attempt check passes for it.
  */
-public final class ListEnchantTargetsResult {
+public final class CheckEnchantItemResult {
 
     private final @Nullable EnchantScrollType scrollType;
     private final @Nullable EnchantFailureOutcome failureOutcome;
     private final List<EnchantTarget> targets;
 
-    public ListEnchantTargetsResult(
+    public CheckEnchantItemResult(
             @Nullable EnchantScrollType scrollType,
             @Nullable EnchantFailureOutcome failureOutcome,
             List<EnchantTarget> targets) {
@@ -59,8 +59,8 @@ public final class ListEnchantTargetsResult {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof ListEnchantTargetsResult)) return false;
-        ListEnchantTargetsResult that = (ListEnchantTargetsResult) o;
+        if (!(o instanceof CheckEnchantItemResult)) return false;
+        CheckEnchantItemResult that = (CheckEnchantItemResult) o;
         return scrollType == that.scrollType
                 && failureOutcome == that.failureOutcome
                 && Objects.equals(targets, that.targets);
@@ -73,7 +73,7 @@ public final class ListEnchantTargetsResult {
 
     @Override
     public String toString() {
-        return "ListEnchantTargetsResult[scrollType=" + scrollType
+        return "CheckEnchantItemResult[scrollType=" + scrollType
                 + ", failureOutcome=" + failureOutcome
                 + ", targets=" + targets + "]";
     }
@@ -98,8 +98,8 @@ public final class ListEnchantTargetsResult {
             return this;
         }
 
-        public ListEnchantTargetsResult build() {
-            return new ListEnchantTargetsResult(scrollType, failureOutcome, targets);
+        public CheckEnchantItemResult build() {
+            return new CheckEnchantItemResult(scrollType, failureOutcome, targets);
         }
     }
 }

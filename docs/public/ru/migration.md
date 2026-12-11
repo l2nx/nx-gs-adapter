@@ -25,6 +25,8 @@ description: Шаги обновления адаптера через breaking 
 - **`EnchantScrollType` и `EnchantFailureOutcome` переехали в `domain.item`** из
   `kafka.commands.item.enchant.model`. Исправьте импорты. В `EnchantScrollType` добавлен `CURSED` (успех снижает
   уровень заточки на один); хост без таких свитков его не шлёт.
+- **`ListEnchantTargetsCommand` / `ListEnchantTargetsResult` переименованы в `CheckEnchantItemCommand` /
+  `CheckEnchantItemResult`**, поля те же; тип на проводе — имя класса, переименуйте регистрацию обработчика.
 - **Новые провайдеры игровых данных `EnchantScrollProvider` и `EnchantSupportItemProvider`** (сущности `enchantscroll`
   и `enchantsupportitem`, записи `EnchantScroll` и `EnchantSupportItem` в пакете
   `app.l2nx.gs.adapter.api.kafka.sync.gd.enchant`): свитки заточки и предметы поддержки заточки, которые ваш движок
@@ -47,7 +49,7 @@ description: Шаги обновления адаптера через breaking 
   в реестре, на вашем сервере им не является: для токена свитка заточки отправляйте `SCROLL`, для токена повышения
   шанса заточки — `NONE`. Хост без провайдеров реестра не отправляет ни одного значения `ENCHANT_*` и понижает так же.
 - Исход неудачи свитка заполняйте тем же отображением, которым ваша команда заточки заполняет
-  `ListEnchantTargetsResult.failureOutcome`. `targetGrade` — обязательный `ItemGrade`: основной грейд, который проверяет движок (`S`
+  `CheckEnchantItemResult.failureOutcome`. `targetGrade` — обязательный `ItemGrade`: основной грейд, который проверяет движок (`S`
   покрывает и `S80`, и `S84`), `NONE` — только предметы без грейда. `minEnchantLevel` и `maxEnchantLevel` включительные:
   если движок требует, чтобы цель была строго ниже максимума, отправляйте максимум минус один, а без ограничения —
   `null`. `EnchantSupportItem.baseChanceBonusPercent` — процент от базового шанса свитка, а не процентные пункты.

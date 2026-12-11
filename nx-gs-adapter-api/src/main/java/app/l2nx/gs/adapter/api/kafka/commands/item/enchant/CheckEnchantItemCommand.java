@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * asks again. Gson bypasses the constructor, so the host re-validates and refuses a malformed payload with
  * {@code VALIDATION_FAILED}.
  */
-public final class ListEnchantTargetsCommand implements OwnerVerified, NxCommand<ListEnchantTargetsResult> {
+public final class CheckEnchantItemCommand implements OwnerVerified, NxCommand<CheckEnchantItemResult> {
 
     private final long characterId;
     private final long scrollItemId;
@@ -25,7 +25,7 @@ public final class ListEnchantTargetsCommand implements OwnerVerified, NxCommand
     private final Instant deadline;
     private final CommandInitiator initiator;
 
-    public ListEnchantTargetsCommand(
+    public CheckEnchantItemCommand(
             long characterId,
             long scrollItemId,
             long scrollItemTemplateId,
@@ -121,8 +121,8 @@ public final class ListEnchantTargetsCommand implements OwnerVerified, NxCommand
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof ListEnchantTargetsCommand)) return false;
-        ListEnchantTargetsCommand that = (ListEnchantTargetsCommand) o;
+        if (!(o instanceof CheckEnchantItemCommand)) return false;
+        CheckEnchantItemCommand that = (CheckEnchantItemCommand) o;
         return characterId == that.characterId
                 && scrollItemId == that.scrollItemId
                 && scrollItemTemplateId == that.scrollItemTemplateId
@@ -152,7 +152,7 @@ public final class ListEnchantTargetsCommand implements OwnerVerified, NxCommand
 
     @Override
     public String toString() {
-        return "ListEnchantTargetsCommand[characterId=" + characterId
+        return "CheckEnchantItemCommand[characterId=" + characterId
                 + ", scrollItemId=" + scrollItemId
                 + ", scrollItemTemplateId=" + scrollItemTemplateId
                 + ", supportItemId=" + supportItemId
@@ -226,8 +226,8 @@ public final class ListEnchantTargetsCommand implements OwnerVerified, NxCommand
             return this;
         }
 
-        public ListEnchantTargetsCommand build() {
-            return new ListEnchantTargetsCommand(
+        public CheckEnchantItemCommand build() {
+            return new CheckEnchantItemCommand(
                     characterId,
                     scrollItemId,
                     scrollItemTemplateId,

@@ -199,8 +199,8 @@ Stop отвечает `StopAutoHuntResult`, с `stopped = false`, если ни�
 результатом; если исход определить нельзя, ответ `OUTCOME_UNKNOWN`, и команду больше не отправляют. Команда несёт
 `ownerVerified` (`OwnerVerified`); предмет с привязкой к устройству без него получает отказ `ITEM_LOCKED`.
 
-`ListEnchantTargetsCommand` отвечает, какие предметы выбранный свиток (и улучшающий камень) может заточить сейчас:
-`ListEnchantTargetsResult` содержит `scrollType` (`EnchantScrollType`: `REGULAR`, `BLESSED`, `SAFE`, `CURSED`), `failureOutcome` и
+`CheckEnchantItemCommand` отвечает, какие предметы выбранный свиток (и улучшающий камень) может заточить сейчас:
+`CheckEnchantItemResult` содержит `scrollType` (`EnchantScrollType`: `REGULAR`, `BLESSED`, `SAFE`, `CURSED`), `failureOutcome` и
 `targets` (`EnchantTarget`: `itemId`, `itemTemplateId`, `enchantLevel` и `successChancePercent`, который применил бы
 движок). `scrollType`, `failureOutcome` и `successChancePercent` равны `null`, если хост не раскрывает их до попытки.
 

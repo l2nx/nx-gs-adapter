@@ -210,4 +210,4 @@ None.
 
 - [`038-app-offline-sessions`](038-app-offline-sessions.md): contents of `AppSettings`.
 - [`009-commands/enchant-item.md`](009-commands/enchant-item.md): the item enchant switch `character.itemEnchant`
-  (R10). Enchant applicability and chances come from `ListEnchantTargetsCommand`, not from `gamesettings.enchant`.
+  (R10). Enchant applicability and chances come from `CheckEnchantItemCommand`, not from `gamesettings.enchant`.

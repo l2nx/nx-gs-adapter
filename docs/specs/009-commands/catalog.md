@@ -765,7 +765,7 @@ headless client profile without the enchant stage, answers `UNSUPPORTED_COMMAND`
 
 ---
 
-### `ListEnchantTargetsCommand`
+### `CheckEnchantItemCommand`
 
 Package `item.enchant`. Contract: [`enchant-item.md`](./enchant-item.md) R5, R6.
 
@@ -777,11 +777,11 @@ character; the platform filters nothing itself. Read-only: no idempotency key, n
 `supportItemTemplateId` (`Long?`, both or none), `itemId`, `itemTemplateId` (`Long?`, both or none: the picked item; the
 result then holds at most that item), `ownerVerified` (the platform sends `false`), `deadline`.
 
-**Result** (`ListEnchantTargetsResult`)
+**Result** (`CheckEnchantItemResult`)
 
 | Field            | Type                    | Notes                                                                                                                        |
 | ---------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `scrollType`     | `EnchantScrollType?`    | `REGULAR`, `BLESSED`, `SAFE`; `null` when the host does not disclose it before an attempt                                    |
+| `scrollType`     | `EnchantScrollType?`    | `REGULAR`, `BLESSED`, `SAFE`, `CURSED`; `null` when the host does not disclose it before an attempt                                    |
 | `failureOutcome` | `EnchantFailureOutcome?`| What a failure with this scroll (and support item) does to the item; `null` as `scrollType`                                  |
 | `targets`        | `List<EnchantTarget>`   | `{itemId, itemTemplateId, enchantLevel, successChancePercent?}`; chance `0..100`, `null` when not disclosed; empty when none |
 
@@ -1618,7 +1618,7 @@ Commands the platform sends on behalf of a player acting with their own characte
 `StopPrivateStoreCommand`, `BuyFromPrivateStoreCommand`, `SellToPrivateStoreCommand`, `SendPlayerMailCommand`, `AcceptMailCommand`, `StartOfflineFishingCommand`,
 `StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`,
 `TeleportCharacterCommand`, `CancelTeleportCommand`, `EnchantItemCommand` and
-`ListEnchantTargetsCommand`.
+`CheckEnchantItemCommand`.
 
 - `true` means the platform verified, against fresh user-portal data, that the acting user owns
   the character. Everything else sends `false`: staff actions, socially linked characters, the
@@ -1822,4 +1822,7 @@ to players yet, so the contract is changed directly, with no deprecated fields a
 - **Breaking (source and binary, wire unchanged):** `EnchantFailureOutcome` and `EnchantScrollType` move from
   `item.enchant.model` to `domain.item`, shared with the gd-sync enchant registry
   ([`../030-gamedata-sync/enchant-contract.md`](../030-gamedata-sync/enchant-contract.md) §2). `EnchantScrollType` gains `CURSED` (a success lowers the enchant level by one; Essence).
-- Rollout: consumers fix imports when they bump the api; nothing on the wire changes.
+- **Breaking (wire type and source):** `ListEnchantTargetsCommand` / `ListEnchantTargetsResult` renamed
+  `CheckEnchantItemCommand` / `CheckEnchantItemResult` (a check of `EnchantItemCommand`, as `CheckOfflineFishingCommand`;
+  owner, 2026-12-11). No host handled the old type in production, so no straddle.
+- Rollout: consumers fix imports when they bump the api; the wire changes only by the command rename.
