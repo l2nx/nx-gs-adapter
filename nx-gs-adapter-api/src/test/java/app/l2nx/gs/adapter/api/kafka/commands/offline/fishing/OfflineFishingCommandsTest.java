@@ -3,7 +3,7 @@ package app.l2nx.gs.adapter.api.kafka.commands.offline.fishing;
 import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
-import app.l2nx.gs.adapter.api.kafka.commands.mail.model.WellKnownAcceptMailReasons;
+import app.l2nx.gs.adapter.api.kafka.commands.mail.AcceptMailRefusal;
 import app.l2nx.gs.adapter.api.kafka.commands.session.AppSessionRefusal;
 import app.l2nx.gs.adapter.api.kafka.commands.session.model.AlreadyActiveScope;
 import app.l2nx.gs.adapter.api.kafka.commands.session.model.AppSessionRefusalReason;
@@ -303,10 +303,10 @@ class OfflineFishingCommandsTest {
             assertEquals("retryAt", AppSessionRefusal.RETRY_AT);
             assertEquals("scope", AppSessionRefusal.SCOPE);
             assertEquals("blockedByCharacterId", AppSessionRefusal.BLOCKED_BY_CHARACTER_ID);
-            assertEquals(WellKnownAcceptMailReasons.EXT_REQUIRED_SLOTS, AppSessionRefusal.REQUIRED_SLOTS);
-            assertEquals(WellKnownAcceptMailReasons.EXT_FREE_SLOTS, AppSessionRefusal.FREE_SLOTS);
-            assertEquals(WellKnownAcceptMailReasons.EXT_REQUIRED_WEIGHT, AppSessionRefusal.REQUIRED_WEIGHT);
-            assertEquals(WellKnownAcceptMailReasons.EXT_FREE_WEIGHT, AppSessionRefusal.FREE_WEIGHT);
+            assertEquals(AcceptMailRefusal.REQUIRED_SLOTS, AppSessionRefusal.REQUIRED_SLOTS);
+            assertEquals(AcceptMailRefusal.FREE_SLOTS, AppSessionRefusal.FREE_SLOTS);
+            assertEquals(AcceptMailRefusal.REQUIRED_WEIGHT, AppSessionRefusal.REQUIRED_WEIGHT);
+            assertEquals(AcceptMailRefusal.FREE_WEIGHT, AppSessionRefusal.FREE_WEIGHT);
         }
 
         @Test

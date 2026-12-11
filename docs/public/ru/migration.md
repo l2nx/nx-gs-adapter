@@ -14,10 +14,13 @@ description: Шаги обновления адаптера через breaking 
   что изменилось и что делать.
 - Документация всегда описывает текущую версию.
 
-## nx-gs-adapter-api 0.160.0, nx-gs-gd-sync-core 0.21.0: реестр заточки, `ItemType`, подтипы заточки
+## nx-gs-adapter-api 0.160.0, nx-gs-gd-sync-core 0.21.0, core 0.67.0: реестр заточки, `ItemType`, подтипы заточки, комиссия за команды из приложения
 
 Ломает исходники и бинарную совместимость кода, который импортирует `ItemClass`, `EnchantScrollType` или
-`EnchantFailureOutcome`, и провод для подтипов заточки предметов. Новые провайдеры — дополнение. Берите api и gd-sync
+`EnchantFailureOutcome`, и провод для подтипов заточки предметов, а также исходники кода, который использует
+`WellKnownSendPlayerMailReasons`, `WellKnownAcceptMailReasons` или `WellKnownReadMailReasons` (токены отказов почты на
+проводе не меняются) или импортирует `PlayerMailItem`. Новые
+провайдеры — дополнение. Берите api и gd-sync
 вместе: gd-sync 0.21.0 публикует новые сущности, а более старый gd-sync провайдеры игнорирует.
 
 - **`ItemClass` переименован в `ItemType`** (`domain.item`), константы те же — `WEAPON`, `ARMOR`, `ETC`, deprecated-копии
@@ -54,6 +57,29 @@ description: Шаги обновления адаптера через breaking 
   если движок требует, чтобы цель была строго ниже максимума, отправляйте максимум минус один, а без ограничения —
   `null`. `EnchantSupportItem.baseChanceBonusPercent` — процент от базового шанса свитка, а не процентные пункты.
   См. [nx-gs-adapter-api](/adapter/modules/nx-gs-adapter-api/).
+- **Комиссия за команды из приложения** (берите core 0.67.0 вместе с api: он читает новые ключи). Новые настройки
+  приложения, по умолчанию выключены: `app.character.item-enchant.attempt-fee.*`, `app.mail.send-fee.*`,
+  `app.mail.accept-fee.*`, у каждой `enabled`, `item-template-id` и `item-template-count`; см.
+  [конфигурацию](/ru/adapter/configuration/#файл-настроек-приложения). Добавьте их в свою копию
+  `l2nx-app.properties`. Хост, который берёт комиссию, читает `FeeRules` из `AppRules.character().itemEnchant().attemptFee()`
+  и `AppRules.mail()` и отказывает новой причиной `INSUFFICIENT_FEE` (`EnchantItemRefusalReason`,
+  `SendPlayerMailRefusalReason`, `AcceptMailRefusalReason`) с extensions `itemTemplateId` и `itemTemplateCount`.
+  Предмет комиссии хост проверяет сам: неизвестный ему предмет или предмет, который не складывается в стопку, отказывает в
+  команде, которая берёт комиссию, с `FEATURE_DISABLED` (новая причина в обоих перечислениях почты) и пишет ошибку в лог один раз на
+  версию правил; см.
+  [nx-gs-adapter-api](/ru/adapter/modules/nx-gs-adapter-api/#комиссия-за-команды-из-приложения). Хосту, который комиссию не
+  берёт, достаточно оставить ключи выключенными.
+- **Причины отказа почты — перечисления.** `WellKnownSendPlayerMailReasons` заменён на `SendPlayerMailRefusalReason`
+  (причины) и `SendPlayerMailRefusal` (ключи extensions), `WellKnownAcceptMailReasons` — на `AcceptMailRefusalReason` и
+  `AcceptMailRefusal` (ключи `EXT_*` теряют префикс: `EXT_REQUIRED_ADENA` — это `AcceptMailRefusal.REQUIRED_ADENA`),
+  `WellKnownReadMailReasons` — на `ReadMailRefusalReason` и `ReadMailRefusal`.
+  Токены на проводе те же: хост кладёт `reason.name()` в `extensions.reason`, читатель сравнивает с `name()` и
+  по-прежнему терпит незнакомый токен. Deprecated-копии нет.
+- **`PlayerMailItem` переехал в `kafka.commands.mail.model`** из `kafka.commands.mail`, поля те же, deprecated-копии
+  нет. Исправьте импорты.
+- **`ItemEnchantSettings` получает `attemptFee`, а `AppSettings` — `mail`** (`FeeSettings`, `AppMailSettings`; оба
+  nullable: `null` от хоста, чей адаптер старше комиссии, читается как «комиссии нет»). Код, вызывающий эти конструкторы,
+  добавляет аргумент или переходит на builder. Хост, сам публикующий снимок, заполняет их; читающий проверяет на `null`.
 
 ## db-migrations 0.10.1, db-migrator-liquibase5 0.2.3: `result_sequence`, добавленная руками, принимается
 

@@ -83,7 +83,18 @@ class AppRulesTest {
                 invalid(
                         "shutdown result budget 0",
                         b -> b.appSession(s -> s.shutdown(sh -> sh.resultMillisPerSession(0)))),
-                invalid("retention 6 days", b -> b.appSession(s -> s.history(h -> h.retentionDays(6)))));
+                invalid("retention 6 days", b -> b.appSession(s -> s.history(h -> h.retentionDays(6)))),
+                invalid(
+                        "attempt fee enabled without values",
+                        b -> b.character(c -> c.itemEnchant(ie -> ie.attemptFee(f -> f.enabled(true))))),
+                invalid(
+                        "send fee enabled without a count",
+                        b -> b.mail(m -> m.sendFee(f -> f.enabled(true).itemTemplateId(57L)))),
+                invalid(
+                        "accept fee enabled without an item",
+                        b -> b.mail(m -> m.acceptFee(f -> f.enabled(true).itemTemplateCount(10L)))),
+                invalid("fee item 0", b -> b.mail(m -> m.sendFee(f -> f.itemTemplateId(0L)))),
+                invalid("fee count -1", b -> b.mail(m -> m.acceptFee(f -> f.itemTemplateCount(-1L)))));
     }
 
     static Stream<Arguments> historyReadWindows() {
@@ -137,6 +148,7 @@ class AppRulesTest {
                     Collections.<String>emptyList(), actual.character().revive().townSpotPools());
             assertFalse(actual.character().classChange().enabled());
             assertFalse(actual.character().itemEnchant().enabled());
+            assertDisabledFee(actual.character().itemEnchant().attemptFee());
             assertFalse(actual.chat().enabled());
             assertEquals(
                     EnumSet.of(ChatChannel.CLAN, ChatChannel.ALLIANCE, ChatChannel.PARTY, ChatChannel.WHISPER),
@@ -144,6 +156,14 @@ class AppRulesTest {
             assertEquals(
                     EnumSet.of(ChatChannel.CLAN, ChatChannel.ALLIANCE, ChatChannel.WHISPER),
                     actual.chat().offlineSendChannels());
+            assertDisabledFee(actual.mail().sendFee());
+            assertDisabledFee(actual.mail().acceptFee());
+        }
+
+        private void assertDisabledFee(FeeRules fee) {
+            assertFalse(fee.enabled());
+            assertNull(fee.itemTemplateId());
+            assertNull(fee.itemTemplateCount());
         }
     }
 
@@ -185,6 +205,29 @@ class AppRulesTest {
                     .character(c -> c.revive(r -> r.townMode(mode).townSpotPools(pools)));
 
             assertEquals(accepts(builder), ReviveRules.townSpotPoolsSuffice(mode, pools));
+        }
+
+        @ParameterizedTest(name = "enabled {0}, item {1}, count {2}")
+        @CsvSource({"true, 57, 50000", "true, , 50000", "true, 57, ", "true, , ", "false, , ", "false, 57, 50000"})
+        void valuesSuffice_shouldMatchWhatBuildEnforces(boolean enabled, Long itemTemplateId, Long itemTemplateCount) {
+            AppRules.Builder builder = AppRules.builder()
+                    .mail(m -> m.sendFee(f ->
+                            f.enabled(enabled).itemTemplateId(itemTemplateId).itemTemplateCount(itemTemplateCount)));
+
+            assertEquals(accepts(builder), FeeRules.valuesSuffice(enabled, itemTemplateId, itemTemplateCount));
+        }
+
+        @Test
+        void build_shouldKeepTheValuesOfADisabledFee() {
+            AppRules actual = AppRules.builder()
+                    .character(c -> c.itemEnchant(
+                            ie -> ie.attemptFee(f -> f.itemTemplateId(57L).itemTemplateCount(50_000L))))
+                    .build();
+
+            FeeRules fee = actual.character().itemEnchant().attemptFee();
+            assertFalse(fee.enabled());
+            assertEquals(Long.valueOf(57L), fee.itemTemplateId());
+            assertEquals(Long.valueOf(50_000L), fee.itemTemplateCount());
         }
 
         @Test
@@ -300,10 +343,15 @@ class AppRulesTest {
                                     .townMode(ReviveTownMode.SPOT_POOL)
                                     .townSpotPools(Arrays.asList("harbor", "giran")))
                             .classChange(cc -> cc.enabled(true))
-                            .itemEnchant(ie -> ie.enabled(true)))
+                            .itemEnchant(ie -> ie.enabled(true)
+                                    .attemptFee(f ->
+                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(50_000L))))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.PARTY))
                             .offlineSendChannels(EnumSet.of(ChatChannel.WHISPER)))
+                    .mail(m -> m.sendFee(
+                                    f -> f.enabled(true).itemTemplateId(4037L).itemTemplateCount(1L))
+                            .acceptFee(f -> f.itemTemplateId(57L)))
                     .build();
 
             AppRules actual = expected.toBuilder().build();
@@ -341,6 +389,18 @@ class AppRulesTest {
             assertTrue(actual.chat().enabled());
             assertEquals(EnumSet.of(ChatChannel.PARTY), actual.chat().onlineSendChannels());
             assertEquals(EnumSet.of(ChatChannel.WHISPER), actual.chat().offlineSendChannels());
+            FeeRules attemptFee = actual.character().itemEnchant().attemptFee();
+            assertTrue(attemptFee.enabled());
+            assertEquals(Long.valueOf(57L), attemptFee.itemTemplateId());
+            assertEquals(Long.valueOf(50_000L), attemptFee.itemTemplateCount());
+            FeeRules sendFee = actual.mail().sendFee();
+            assertTrue(sendFee.enabled());
+            assertEquals(Long.valueOf(4037L), sendFee.itemTemplateId());
+            assertEquals(Long.valueOf(1L), sendFee.itemTemplateCount());
+            FeeRules acceptFee = actual.mail().acceptFee();
+            assertFalse(acceptFee.enabled());
+            assertEquals(Long.valueOf(57L), acceptFee.itemTemplateId());
+            assertNull(acceptFee.itemTemplateCount());
         }
 
         @Test
@@ -368,7 +428,9 @@ class AppRulesTest {
                 ReviveRules.class,
                 ClassChangeRules.class,
                 ItemEnchantRules.class,
-                ChatRules.class
+                FeeRules.class,
+                ChatRules.class,
+                MailRules.class
             })
     void equals_shouldFollowTheContract(Class<?> type) {
         EqualsVerifier.forClass(type).suppress(Warning.NULL_FIELDS).verify();

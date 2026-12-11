@@ -117,7 +117,9 @@ class SettingsModuleTest {
                         .trade(new TradeSessionSettings(false, 5))
                         .build())
                 .character(new CharacterSettings(
-                        new ReviveSettings(false), new ClassChangeSettings(false), new ItemEnchantSettings(false)))
+                        new ReviveSettings(false),
+                        new ClassChangeSettings(false),
+                        new ItemEnchantSettings(false, null)))
                 .chat(ChatSettings.builder().build())
                 .updatedAt(builtAt)
                 .build();

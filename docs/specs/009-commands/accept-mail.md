@@ -27,16 +27,16 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   (enum constant name for the platform-side audit: `ACCEPT_MAIL`).
 - [todo] R2. Payload fields:
 
-  | Field              | Type      | Required | Constraints / notes                                                                                                                                                                                             |
-  | ------------------ | --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `receiverCharacterId`   | `Long`    | yes      | Character that accepts the mail; items and adena move to and from it. A different recipient on the live mail is `MAIL_NOT_FOUND`                                                                                  |
-  | `mailId`           | `Long`    | yes      | Mail to accept                                                                                                                                                                                                  |
-  | `expectedSenderCharacterId` | `Long` | yes | Sender the player saw on the mail (from `MailSent`); a different sender on the live mail is `MAIL_NOT_FOUND` |
-  | `expectedCodAdena` | `Long`    | yes      | COD the player saw when deciding; `0` for a mail without COD. A mismatch with the live mail is `MAIL_NOT_FOUND` and nothing is charged                                                                            |
-  | `acceptedFeeAdena` | `Long?`   | no       | Consent to a receive fee (R6). `null` = no consent given yet. When present it is the largest fee the player agreed to pay                                                                                       |
-  | `ownerVerified`    | `boolean` | no       | See R28 in [`spec.md`](spec.md); absent reads as `false`                                                                                                                                                        |
-  | `idempotencyKey`   | `UUID`    | yes      | Business identity of this accept, stable across retries of the same request; non-null; the host dedups and replays by it (R8), `correlationId` identifies one delivery attempt only                             |
-  | `deadline`         | `Instant` | yes      | Execution deadline, see R7; non-null, same type and name as in `SendPlayerMailCommand`                                                                                                                          |
+  | Field                       | Type      | Required | Constraints / notes                                                                                                                                                                 |
+  | --------------------------- | --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `receiverCharacterId`       | `Long`    | yes      | Character that accepts the mail; items and adena move to and from it. A different recipient on the live mail is `MAIL_NOT_FOUND`                                                    |
+  | `mailId`                    | `Long`    | yes      | Mail to accept                                                                                                                                                                      |
+  | `expectedSenderCharacterId` | `Long`    | yes      | Sender the player saw on the mail (from `MailSent`); a different sender on the live mail is `MAIL_NOT_FOUND`                                                                        |
+  | `expectedCodAdena`          | `Long`    | yes      | COD the player saw when deciding; `0` for a mail without COD. A mismatch with the live mail is `MAIL_NOT_FOUND` and nothing is charged                                              |
+  | `acceptedFeeAdena`          | `Long?`   | no       | Consent to a receive fee (R6). `null` = no consent given yet. When present it is the largest fee the player agreed to pay                                                           |
+  | `ownerVerified`             | `boolean` | no       | See R28 in [`spec.md`](spec.md); absent reads as `false`                                                                                                                            |
+  | `idempotencyKey`            | `UUID`    | yes      | Business identity of this accept, stable across retries of the same request; non-null; the host dedups and replays by it (R8), `correlationId` identifies one delivery attempt only |
+  | `deadline`                  | `Instant` | yes      | Execution deadline, see R7; non-null, same type and name as in `SendPlayerMailCommand`                                                                                              |
 
   **Mail identity.** The mail is identified by what the platform saw in `MailSent`: `mailId` +
   `receiverCharacterId` + `expectedSenderCharacterId` + `expectedCodAdena`. The host compares them with its live
@@ -152,7 +152,8 @@ Audience: platform mail-flow authors composing the command; host operators wirin
 - [todo] R18. **Refusal numbers.** Refusals that depend on a quantity carry it in `CommandProblem.extensions`
   next to `reason`: `NOT_ENOUGH_ADENA` carries `requiredAdena` and `availableAdena`; `INVENTORY_FULL`
   carries `requiredSlots` and `freeSlots`; `OVERWEIGHT` carries `requiredWeight` and `freeWeight`;
-  `RECEIVE_FEE_REQUIRED` carries `feeAdena` (R6). The host fills them from the plan it computed.
+  `RECEIVE_FEE_REQUIRED` carries `feeAdena` (R6); `INSUFFICIENT_FEE` carries `itemTemplateId` and
+  `itemTemplateCount`, the accept fee the command asked for (R20). The host fills them from the plan it computed.
 - [todo] R19. **Atomicity against the host's own mail paths.** An accept is atomic against the host's native
   in-game receive, cancel and expiry of the same mail: whichever path takes the receiver (and sender) lock
   first wins, the others find the mail already settled and refuse without any debit or item movement. After
@@ -161,6 +162,19 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   sender's lock is taken even when no COD is due, because cancel and expiry mutate the same attachment rows.
   Every mutation of attachment rows verifies that it touched the expected rows, and a miss is
   `MAIL_NOT_FOUND`; so is a mail flagged with attachments that are empty in storage. This is an integrity requirement, not an implementation detail.
+- [todo] R20. **Accept fee** ([`../038-app-offline-sessions.md`](../038-app-offline-sessions.md) R31). With
+  `app.mail.accept-fee.enabled = true` the host takes `itemTemplateCount` of `itemTemplateId` from the receiver for every accept
+  through this command. It is a fee of the app path, separate from the host's receive fee with consent (R6), which
+  stays as it is; it needs no consent: the app knows it from the snapshot `mail.acceptFee`. The check counts what the
+  accept itself takes of the same template (COD and the receive fee when the fee item is adena) and runs under the
+  accept's character locks, right after the receiver's own adena check (`NOT_ENOUGH_ADENA` for `COD + fee`, R10): a
+  receiver who covers COD but not the accept fee on top gets `INSUFFICIENT_FEE` (`INVALID_STATE`, with
+  `itemTemplateId` / `itemTemplateCount`, R18) before the first mutation, nothing charged, and the receipt is closed
+  as failed. The fee is charged right after COD and the receive fee, before the attachments move, in the same
+  all-or-nothing unit (R4): the receipt records the fee stack before the charge, a failure midway refunds the fee
+  first and then COD, boot recovery proves the charge by the stack's delta. `AcceptMailResult` does not carry it. A fee item the host does not know or
+  that is not stackable (038 R31) refuses every accept of this command with `FEATURE_DISABLED` (`INVALID_STATE`) and
+  one ERROR per rules version; the attachments never move without the fee.
 
 **Non-goals:**
 
@@ -228,7 +242,10 @@ Example reply value (unknown outcome; the platform marks it `retrySafe = false`)
 ```json
 {
   "status": "INTERNAL_ERROR",
-  "problem": { "title": "Outcome unknown", "extensions": { "reason": "OUTCOME_UNKNOWN" } }
+  "problem": {
+    "title": "Outcome unknown",
+    "extensions": { "reason": "OUTCOME_UNKNOWN" }
+  }
 }
 ```
 
@@ -237,38 +254,45 @@ Example reply value (unknown outcome; the platform marks it `retrySafe = false`)
 Same convention as `SendPlayerMailCommand`: the status classifies the refusal, `extensions.reason`
 names it. The classification matches the send.
 
-| Status            | `extensions.reason`                                                                                                                                                                |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOT_FOUND`       | `MAIL_NOT_FOUND` (also a different recipient, sender or COD, receiver not found or pending deletion)                                                                                              |
-| `FORBIDDEN`       | `CHARACTER_BANNED`, `TRANSACTIONS_FORBIDDEN`, `ITEM_LOCKED`, `RECEIVE_FORBIDDEN`                                                                                              |
-| `INVALID_STATE`   | `NO_ATTACHMENTS`, `INVENTORY_FULL`, `OVERWEIGHT`, `NOT_ENOUGH_ADENA`, `ADENA_OVERFLOW`, `RECEIVE_FEE_REQUIRED`, `RECEIVER_DATA_UNAVAILABLE`, `CHARACTER_BUSY`, `STORE_OPEN`, `RESTORE_IN_PROGRESS` |
-| `COMMAND_EXPIRED` | its own status (rail R23), no reason needed: the deadline passed, nothing changed                                                                                                  |
-| `INTERNAL_ERROR`  | `OUTCOME_UNKNOWN` (problem only, no payload, R8; replay finds the first attempt in flight, or the commit outcome is unknown; `retrySafe = false`)                                                                |
+| Status            | `extensions.reason`                                                                                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NOT_FOUND`       | `MAIL_NOT_FOUND` (also a different recipient, sender or COD, receiver not found or pending deletion)                                                                                                                                       |
+| `FORBIDDEN`       | `CHARACTER_BANNED`, `TRANSACTIONS_FORBIDDEN`, `ITEM_LOCKED`, `RECEIVE_FORBIDDEN`                                                                                                                                                           |
+| `INVALID_STATE`   | `NO_ATTACHMENTS`, `INVENTORY_FULL`, `OVERWEIGHT`, `NOT_ENOUGH_ADENA`, `INSUFFICIENT_FEE`, `FEATURE_DISABLED`, `ADENA_OVERFLOW`, `RECEIVE_FEE_REQUIRED`, `RECEIVER_DATA_UNAVAILABLE`, `CHARACTER_BUSY`, `STORE_OPEN`, `RESTORE_IN_PROGRESS` |
+| `COMMAND_EXPIRED` | its own status (rail R23), no reason needed: the deadline passed, nothing changed                                                                                                                                                          |
+| `INTERNAL_ERROR`  | `OUTCOME_UNKNOWN` (problem only, no payload, R8; replay finds the first attempt in flight, or the commit outcome is unknown; `retrySafe = false`)                                                                                          |
 
 `VALIDATION_FAILED` with a `field` extension covers a malformed command (R9).
 
-### Well-known reasons
+### Refusal reasons
 
-`WellKnownAcceptMailReasons` (api constants; the set is open, consumers MUST tolerate unknown tokens):
+`AcceptMailRefusalReason` (api enum in `mail.model`, the wire value is the constant name; consumers MUST still tolerate
+a token they do not know, an older api against a newer host). The extension keys of R6 and R18 are the constants of
+`AcceptMailRefusal` (`reason`, `requiredAdena`, `availableAdena`, `requiredSlots`, `freeSlots`, `requiredWeight`,
+`freeWeight`, `feeAdena`, `itemTemplateId`, `itemTemplateCount`). Both replace `WellKnownAcceptMailReasons` in api
+0.160.0, the mail family being touched by the fee (the `WellKnown*` canon of the repo `CLAUDE.md`): the same tokens and
+keys, no wire change.
 
-| Reason                      | Meaning                                                                                                                |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Reason                      | Meaning                                                                                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `MAIL_NOT_FOUND`            | The mail the player saw no longer exists: no mail with this `mailId`, recipient, `expectedSenderCharacterId` and `expectedCodAdena`, or it was returned or deleted |
-| `NO_ATTACHMENTS`            | Nothing to accept: no item attachments and no COD to settle                                                            |
-| `INVENTORY_FULL`            | The receiver has no room for the attachments; `requiredSlots` / `freeSlots` (R18)                                      |
-| `OVERWEIGHT`                | The attachments would overload the receiver, as in game; `requiredWeight` / `freeWeight` (R18)                         |
-| `NOT_ENOUGH_ADENA`          | The receiver cannot cover COD plus receive fee; `requiredAdena` / `availableAdena` (R18)                               |
-| `ADENA_OVERFLOW`            | The receiver's adena plus the attached adena would exceed the host's adena limit                                       |
-| `STORE_OPEN`                | The receiver is at the keyboard with an open private store and must close it first                                     |
-| `RECEIVE_FEE_REQUIRED`      | Host charges a receive fee and consent is missing or too low; the fee amount is in the extension (R6)                  |
-| `RECEIVE_FORBIDDEN`         | Receiving is not allowed in the receiver's current state (host-defined, e.g. outside a town without the required item, or an active jail sanction) |
-| `RECEIVER_DATA_UNAVAILABLE` | Offline receiver's capacity facts are unknown and the mail cannot be proven to fit (R13)                               |
-| `ITEM_LOCKED`               | Receiver's items are locked and `ownerVerified` is not set (policy, R11)                                               |
-| `TRANSACTIONS_FORBIDDEN`    | Receiver's access level forbids transactions                                                                           |
-| `CHARACTER_BUSY`            | Receiver is in a trade or enchant in game, or the character lock timed out                                            |
-| `CHARACTER_BANNED`          | Receiver has an active game ban                                                                                        |
-| `COMMAND_EXPIRED`           | Mirrors the dedicated status for consumers that key on reasons                                                         |
-| `OUTCOME_UNKNOWN`           | Result not determinable; platform keeps its guard held (R8)                                                            |
+| `NO_ATTACHMENTS`            | Nothing to accept: no item attachments and no COD to settle                                                                                                        |
+| `INVENTORY_FULL`            | The receiver has no room for the attachments; `requiredSlots` / `freeSlots` (R18)                                                                                  |
+| `OVERWEIGHT`                | The attachments would overload the receiver, as in game; `requiredWeight` / `freeWeight` (R18)                                                                     |
+| `NOT_ENOUGH_ADENA`          | The receiver cannot cover COD plus receive fee; `requiredAdena` / `availableAdena` (R18)                                                                           |
+| `INSUFFICIENT_FEE`          | The receiver covers COD and the receive fee but not the app's accept fee on top (R20); `itemTemplateId` / `itemTemplateCount` (R18)                                |
+| `FEATURE_DISABLED`          | The host cannot charge the configured accept fee: its item is unknown to the host or not stackable (R20)                                                           |
+| `ADENA_OVERFLOW`            | The receiver's adena plus the attached adena would exceed the host's adena limit                                                                                   |
+| `STORE_OPEN`                | The receiver is at the keyboard with an open private store and must close it first                                                                                 |
+| `RECEIVE_FEE_REQUIRED`      | Host charges a receive fee and consent is missing or too low; the fee amount is in the extension (R6)                                                              |
+| `RECEIVE_FORBIDDEN`         | Receiving is not allowed in the receiver's current state (host-defined, e.g. outside a town without the required item, or an active jail sanction)                 |
+| `RECEIVER_DATA_UNAVAILABLE` | Offline receiver's capacity facts are unknown and the mail cannot be proven to fit (R13)                                                                           |
+| `ITEM_LOCKED`               | Receiver's items are locked and `ownerVerified` is not set (policy, R11)                                                                                           |
+| `TRANSACTIONS_FORBIDDEN`    | Receiver's access level forbids transactions                                                                                                                       |
+| `CHARACTER_BUSY`            | Receiver is in a trade or enchant in game, or the character lock timed out                                                                                         |
+| `CHARACTER_BANNED`          | Receiver has an active game ban                                                                                                                                    |
+| `COMMAND_EXPIRED`           | Mirrors the dedicated status for consumers that key on reasons                                                                                                     |
+| `OUTCOME_UNKNOWN`           | Result not determinable; platform keeps its guard held (R8)                                                                                                        |
 
 ### Host semantics (summary)
 
@@ -277,11 +301,11 @@ Follows the order of [`send-player-mail.md`](send-player-mail.md) › Host seman
 character mutation lock for the receiver (and the sender when COD is paid, taken in a fixed order so two
 locks cannot deadlock), presence decided inside the lock, gates re-checked under the lock, then mutate.
 
-- **Online receiver**: the receipt records the plan (fee, COD) before the first debit. Fee and COD are
-  debited, items move, the sender is credited, `MailAccepted` is published. A failure midway refunds fee
-  AND COD (R4).
-- **Offline receiver**: one database transaction under the same lock: items move to the receiver's
-  inventory with stack merge, fee and COD debited, COD credited to the sender (merged into the
+- **Online receiver**: the receipt records the plan (fee, COD) before the first debit. Fee and COD are debited, then
+  the accept fee of R20 (its stack recorded before the charge), items move, the sender is credited, `MailAccepted` is
+  published. A failure midway refunds the accept fee, the fee AND COD (R4).
+- **Offline receiver**: one database transaction under the same lock: fee and COD debited, then the accept fee
+  (R20), items move to the receiver's inventory with stack merge, COD credited to the sender (merged into the
   sender's existing adena stack), the attachments removed from the mail, the receipt written. The in-memory
   mail state is settled under the same lock right after the commit (R19); an online sender's balance and
   the event follow, as marked receipt steps. Until an unknown commit outcome is resolved, native receive of
@@ -314,32 +338,32 @@ charges exactly the fee it computed, never the larger consent; a retry after OK 
 attachments and moves nothing; the item-lock policy and `ownerVerified` gate match the send; lock order is
 ascending by character id, so two locks cannot deadlock.
 
-| Vector / edge flow                                                         | Expected behaviour                                                                 | Anchor        |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------- |
-| Offline trader with an open store accepts a delivery                       | Allowed under the character lock                                                   | R12           |
-| Player at the keyboard with an open store accepts                          | `STORE_OPEN`, nothing charged                                                      | R12           |
-| Player declined the fee, later accepts from a town                         | Nothing was charged; the later accept passes with the same key or a new one        | R6, R8        |
-| Consent given, receiver meanwhile entered a town (fee now 0)               | Accept succeeds with `receiveFeeAdena = 0`                                         | R6            |
-| `acceptedFeeAdena` far above the fee                                       | Exactly the computed fee is charged                                                | R6            |
-| Same key replayed after OK with a different `acceptedFeeAdena`            | The stored OK result is returned                                                   | R8            |
-| Native receive and app accept of one mail at once                          | One winner; the other refuses before any debit                                     | R19           |
-| Mail without COD expires during an offline accept                          | Either accept or return, never both, never loss                                    | R19           |
-| Sender cancels the mail during or after an offline accept                  | Zero net change; cancel finds the mail settled                                     | R19           |
-| Receiver opened the mail in game, logged out, app accept, then logs in     | Native receive refuses, nothing charged                                            | R19           |
-| Offline commit outcome unknown, receiver logs in and presses receive       | Refused until the outcome is resolved                                              | R8            |
-| Crash between the debit marker and the debit                               | Receipt held for an operator alert, no automatic refund                            | R8            |
-| Crash after commit, mail id reused before the event is re-published        | Event carries the original completion time; consumers keep the first accepted time | R14           |
-| System-sender mail with a receive fee and no COD                           | Fee charged, nothing credited, no sender lock needed for credit                    | R10, R19      |
-| Sender character deleted                                                   | COD credited as native, event names the real sender                                | R4            |
-| Receiver jailed while offline, last position in a town                     | `RECEIVE_FORBIDDEN`                                                                | R11           |
-| Receiver dead outside a town while offline                                 | `RECEIVE_FORBIDDEN`                                                                | R11           |
-| Receiver in an instance or on a ship while offline                         | Not a peace zone, so the fee or forbidden rule applies                             | R6            |
-| Adena attachment with the receiver at the adena limit                      | `ADENA_OVERFLOW`, not a clamp                                                      | R10           |
-| Equipped ammunition plus a mail with the same ammunition                   | Merges into the equipped stack, no new slot                                        | R10           |
-| Offline access-level change, then accept                                   | Base limit applies or `RECEIVER_DATA_UNAVAILABLE`                                  | R13           |
-| Staff transfer or delete of a summoned companion's control item            | `ITEM_IN_USE`                                                                      | catalog       |
-| Staff delete or transfer of an item listed in an open store                | `ITEM_IN_STORE`                                                                    | catalog       |
-| Receiver pending restore as an offline trader                              | `RESTORE_IN_PROGRESS` before any mutation                                          | Status mapping |
+| Vector / edge flow                                                     | Expected behaviour                                                                 | Anchor         |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------- |
+| Offline trader with an open store accepts a delivery                   | Allowed under the character lock                                                   | R12            |
+| Player at the keyboard with an open store accepts                      | `STORE_OPEN`, nothing charged                                                      | R12            |
+| Player declined the fee, later accepts from a town                     | Nothing was charged; the later accept passes with the same key or a new one        | R6, R8         |
+| Consent given, receiver meanwhile entered a town (fee now 0)           | Accept succeeds with `receiveFeeAdena = 0`                                         | R6             |
+| `acceptedFeeAdena` far above the fee                                   | Exactly the computed fee is charged                                                | R6             |
+| Same key replayed after OK with a different `acceptedFeeAdena`         | The stored OK result is returned                                                   | R8             |
+| Native receive and app accept of one mail at once                      | One winner; the other refuses before any debit                                     | R19            |
+| Mail without COD expires during an offline accept                      | Either accept or return, never both, never loss                                    | R19            |
+| Sender cancels the mail during or after an offline accept              | Zero net change; cancel finds the mail settled                                     | R19            |
+| Receiver opened the mail in game, logged out, app accept, then logs in | Native receive refuses, nothing charged                                            | R19            |
+| Offline commit outcome unknown, receiver logs in and presses receive   | Refused until the outcome is resolved                                              | R8             |
+| Crash between the debit marker and the debit                           | Receipt held for an operator alert, no automatic refund                            | R8             |
+| Crash after commit, mail id reused before the event is re-published    | Event carries the original completion time; consumers keep the first accepted time | R14            |
+| System-sender mail with a receive fee and no COD                       | Fee charged, nothing credited, no sender lock needed for credit                    | R10, R19       |
+| Sender character deleted                                               | COD credited as native, event names the real sender                                | R4             |
+| Receiver jailed while offline, last position in a town                 | `RECEIVE_FORBIDDEN`                                                                | R11            |
+| Receiver dead outside a town while offline                             | `RECEIVE_FORBIDDEN`                                                                | R11            |
+| Receiver in an instance or on a ship while offline                     | Not a peace zone, so the fee or forbidden rule applies                             | R6             |
+| Adena attachment with the receiver at the adena limit                  | `ADENA_OVERFLOW`, not a clamp                                                      | R10            |
+| Equipped ammunition plus a mail with the same ammunition               | Merges into the equipped stack, no new slot                                        | R10            |
+| Offline access-level change, then accept                               | Base limit applies or `RECEIVER_DATA_UNAVAILABLE`                                  | R13            |
+| Staff transfer or delete of a summoned companion's control item        | `ITEM_IN_USE`                                                                      | catalog        |
+| Staff delete or transfer of an item listed in an open store            | `ITEM_IN_STORE`                                                                    | catalog        |
+| Receiver pending restore as an offline trader                          | `RESTORE_IN_PROGRESS` before any mutation                                          | Status mapping |
 
 ## Open questions
 

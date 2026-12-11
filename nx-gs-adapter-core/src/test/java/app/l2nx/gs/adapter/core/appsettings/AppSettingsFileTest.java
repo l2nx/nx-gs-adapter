@@ -71,6 +71,15 @@ class AppSettingsFileTest {
                     + "app.character.revive.town.spot-pool=harbor_1, giran\n"
                     + "app.character.class-change.enabled=true\n"
                     + "app.character.item-enchant.enabled=true\n"
+                    + "app.character.item-enchant.attempt-fee.enabled=true\n"
+                    + "app.character.item-enchant.attempt-fee.item-template-id= 57 \n"
+                    + "app.character.item-enchant.attempt-fee.item-template-count=50000\n"
+                    + "app.mail.send-fee.enabled=true\n"
+                    + "app.mail.send-fee.item-template-id=4037\n"
+                    + "app.mail.send-fee.item-template-count=1\n"
+                    + "app.mail.accept-fee.enabled=false\n"
+                    + "app.mail.accept-fee.item-template-id=57\n"
+                    + "app.mail.accept-fee.item-template-count=3000000000\n"
                     + "app.chat.enabled=true\n"
                     + "app.chat.online-send-channels=WHISPER, PARTY\n"
                     + "app.chat.offline-send-channels=CLAN\n"
@@ -99,10 +108,15 @@ class AppSettingsFileTest {
                                     .townMode(ReviveTownMode.SPOT_POOL)
                                     .townSpotPools(Arrays.asList("harbor_1", "giran")))
                             .classChange(cc -> cc.enabled(true))
-                            .itemEnchant(ie -> ie.enabled(true)))
+                            .itemEnchant(ie -> ie.enabled(true)
+                                    .attemptFee(f ->
+                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(50_000L))))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.PARTY, ChatChannel.WHISPER))
                             .offlineSendChannels(EnumSet.of(ChatChannel.CLAN)))
+                    .mail(m -> m.sendFee(
+                                    f -> f.enabled(true).itemTemplateId(4037L).itemTemplateCount(1L))
+                            .acceptFee(f -> f.itemTemplateId(57L).itemTemplateCount(3_000_000_000L)))
                     .build();
             assertEquals(expected, actual);
         }
@@ -118,15 +132,32 @@ class AppSettingsFileTest {
         @CsvSource({
             "app.session.phantom.title.text, ''",
             "app.session.phantom.title.text, '   '",
-            "app.session.fishing.spot-pool, ''"
+            "app.session.fishing.spot-pool, ''",
+            "app.character.item-enchant.attempt-fee.item-template-id, ''",
+            "app.mail.send-fee.item-template-count, '  '",
+            "app.mail.accept-fee.item-template-id, ''"
         })
         void parse_shouldTreatBlankAsUnset_whenTheKeyIsOptional(String key, String value) throws IOException {
             AppRules actual = valid(key + "=" + value + "\n");
 
-            assertNull(
-                    key.equals("app.session.phantom.title.text")
-                            ? actual.appSession().phantom().titleText()
-                            : actual.appSession().fishing().spotPool());
+            assertNull(optional(actual, key));
+        }
+
+        private Object optional(AppRules rules, String key) {
+            switch (key) {
+                case "app.session.phantom.title.text":
+                    return rules.appSession().phantom().titleText();
+                case "app.session.fishing.spot-pool":
+                    return rules.appSession().fishing().spotPool();
+                case "app.character.item-enchant.attempt-fee.item-template-id":
+                    return rules.character().itemEnchant().attemptFee().itemTemplateId();
+                case "app.mail.send-fee.item-template-count":
+                    return rules.mail().sendFee().itemTemplateCount();
+                case "app.mail.accept-fee.item-template-id":
+                    return rules.mail().acceptFee().itemTemplateId();
+                default:
+                    throw new IllegalArgumentException(key);
+            }
         }
 
         @ParameterizedTest(name = "''{0}'' -> {1}")
@@ -237,7 +268,18 @@ class AppSettingsFileTest {
                             + " twice",
                     "app.session.restore.batch-size|0|app.session.restore.batch-size: less than 1: 0",
                     "app.session.restore.batch-pause-millis|-5|app.session.restore.batch-pause-millis: less than 0: -5",
-                    "app.session.history.retention-days|6|app.session.history.retention-days: less than 7: 6"
+                    "app.session.history.retention-days|6|app.session.history.retention-days: less than 7: 6",
+                    "app.character.item-enchant.attempt-fee.enabled|yes|app.character.item-enchant.attempt-fee.enabled:"
+                            + " expected true or false, got 'yes'",
+                    "app.character.item-enchant.attempt-fee.item-template-id|0|app.character.item-enchant.attempt-fee"
+                            + ".item-template-id: less than 1: 0",
+                    "app.mail.send-fee.item-template-count|-5|app.mail.send-fee.item-template-count: less than 1: -5",
+                    "app.mail.send-fee.item-template-id|2147483648|app.mail.send-fee.item-template-id: more than"
+                            + " 2147483647: 2147483648",
+                    "app.mail.accept-fee.item-template-id|57a|app.mail.accept-fee.item-template-id: not an integer:"
+                            + " '57a'",
+                    "app.mail.accept-fee.item-template-count|99999999999999999999|app.mail.accept-fee"
+                            + ".item-template-count: not an integer: '99999999999999999999'"
                 })
         void parse_shouldRejectTheFile_whenAValueIsInvalid(String key, String value, String expected)
                 throws IOException {
@@ -306,6 +348,35 @@ class AppSettingsFileTest {
                     Collections.singletonList(
                             "app.session.fishing.enabled: true requires app.session.fishing.spot-pool"),
                     actual.errors());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(
+                delimiter = '|',
+                value = {
+                    "app.character.item-enchant.attempt-fee|",
+                    "app.mail.send-fee|app.mail.send-fee.item-template-id=57",
+                    "app.mail.accept-fee|app.mail.accept-fee.item-template-count=1"
+                })
+        void parse_shouldRejectTheFile_whenAFeeIsEnabledWithoutItsValues(String prefix, String value)
+                throws IOException {
+            AppSettingsFile.Result actual = parse(prefix + ".enabled=true\n" + (value == null ? "" : value + "\n"));
+
+            assertNull(actual.rules());
+            assertEquals(
+                    Collections.singletonList(prefix + ".enabled: true requires " + prefix + ".item-template-id and "
+                            + prefix + ".item-template-count"),
+                    actual.errors());
+        }
+
+        @Test
+        void parse_shouldReportOnlyTheValueError_whenAnEnabledFeeHasAnInvalidValue() throws IOException {
+            AppSettingsFile.Result actual = parse("app.mail.send-fee.enabled=true\n"
+                    + "app.mail.send-fee.item-template-id=0\n"
+                    + "app.mail.send-fee.item-template-count=1\n");
+
+            assertEquals(
+                    Collections.singletonList("app.mail.send-fee.item-template-id: less than 1: 0"), actual.errors());
         }
 
         @Test
@@ -406,8 +477,11 @@ class AppSettingsFileTest {
                     .character(c -> c.revive(r -> r.townMode(ReviveTownMode.SPOT_POOL)
                                     .townSpotPools(Arrays.asList("harbor", "giran")))
                             .classChange(cc -> cc.enabled(true))
-                            .itemEnchant(ie -> ie.enabled(true)))
+                            .itemEnchant(ie -> ie.enabled(true)
+                                    .attemptFee(f ->
+                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(50_000L))))
                     .chat(c -> c.enabled(true).offlineSendChannels(EnumSet.noneOf(ChatChannel.class)))
+                    .mail(m -> m.acceptFee(f -> f.itemTemplateCount(2L)))
                     .build();
 
             List<String> actual = AppSettingsCatalog.diff(before, after);
@@ -422,8 +496,12 @@ class AppSettingsFileTest {
                             "app.character.revive.town.spot-pool: <unset> -> harbor,giran",
                             "app.character.class-change.enabled: false -> true",
                             "app.character.item-enchant.enabled: false -> true",
+                            "app.character.item-enchant.attempt-fee.enabled: false -> true",
+                            "app.character.item-enchant.attempt-fee.item-template-id: <unset> -> 57",
+                            "app.character.item-enchant.attempt-fee.item-template-count: <unset> -> 50000",
                             "app.chat.enabled: false -> true",
-                            "app.chat.offline-send-channels: WHISPER,CLAN,ALLIANCE -> <none>"),
+                            "app.chat.offline-send-channels: WHISPER,CLAN,ALLIANCE -> <none>",
+                            "app.mail.accept-fee.item-template-count: <unset> -> 2"),
                     actual);
         }
 

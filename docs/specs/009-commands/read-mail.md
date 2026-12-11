@@ -41,7 +41,7 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   | Status              | Reason                                                                                       |
   | ------------------- | -------------------------------------------------------------------------------------------- |
   | `OK`                | The mail is read now, or was already read                                                    |
-  | `NOT_FOUND`         | `MAIL_NOT_FOUND` (`WellKnownReadMailReasons`): no such mail, or `characterId` is not its receiver |
+  | `NOT_FOUND`         | `MAIL_NOT_FOUND` (`ReadMailRefusalReason`): no such mail, or `characterId` is not its receiver   |
   | `VALIDATION_FAILED` | Malformed command, carrying a `field` extension                                              |
   | `INTERNAL_ERROR`    | Host-side failure                                                                            |
 

@@ -89,7 +89,7 @@ rules come from the [app settings file](/adapter/configuration/#app-settings-fil
 `current()` returns an immutable `AppRules` snapshot; `ConnectContext.appRules()` and `CommandContext.appRules()` give
 the same instance. `AppRules` is grouped like the keys: `appSession()` (shared session rules and the groups
 `fishing()`, `trade()`, `phantom()`, `restore()`, `shutdown()`, `history()`), `character()` (`revive()`,
-`classChange()`) and `chat()`; a host checks the group of what it runs, for example
+`classChange()`, `itemEnchant()`), `chat()` and `mail()` (`sendFee()`, `acceptFee()`); a host checks the group of what it runs, for example
 `appSession().fishing().enabled()`. `NxAppSessions` gives the host three reads for its start rules: the open sessions of a user
 (`findOpenByUser`, in memory) for the one-session-per-account check, the latest started session of a
 user (`findLastStartedByUser`, a database read) for the fishing start cooldown, and the latest
@@ -212,6 +212,25 @@ session is refused with `CHARACTER_ONLINE` (a headless host answers `NO_HEADLESS
 headless session). The setting is `AppRules.character().itemEnchant().enabled()` (key
 `app.character.item-enchant.enabled`, off by default; `FEATURE_DISABLED`). A host without item enchant answers
 `UNSUPPORTED_COMMAND`.
+
+### Fees of app commands
+
+A server may charge an item for an action from the app: `AppRules.character().itemEnchant().attemptFee()` for every
+enchant attempt, `AppRules.mail().sendFee()` for every mail `SendPlayerMailCommand` sends and
+`AppRules.mail().acceptFee()` for every `AcceptMailCommand`. Each is a `FeeRules`: `enabled()`, `itemTemplateId()` and
+`itemTemplateCount()`, both set whenever the fee is enabled (keys `<prefix>-fee.*` in the
+[app settings file](/adapter/configuration/#app-settings-file), off by default). The host takes the fee inside the
+command, in the same unit of work as the action and its command receipt, so a retry or a crash never charges twice
+and a refused command takes nothing. Check the fee together with what the command itself takes of the same item (the
+enchant scroll, the attached adena, the cash on delivery) and refuse with `INSUFFICIENT_FEE` before anything is
+taken, with the extensions `itemTemplateId` and `itemTemplateCount` (the fee the command asked for; the keys are
+constants of `EnchantItemRefusal`, `SendPlayerMailRefusal` and `AcceptMailRefusal`); an enchant attempt pays its fee
+whatever its outcome. The adapter does not know item templates, so validating the fee item is the host's: an item it
+does not know or that is not stackable is a configuration error. Log it once per rules version and refuse the paid
+command with `FEATURE_DISABLED`; never run it without the fee. The fee is the app's own: the
+game client's actions and system mail (`SendMailCommand`) pay none, and the game's own mail fee in adena stays as it is.
+The settings snapshot carries the fees as `FeeSettings` (`character.itemEnchant.attemptFee`, `mail.sendFee`,
+`mail.acceptFee`), so the app shows the price before the player acts.
 
 ## Clan divisions
 

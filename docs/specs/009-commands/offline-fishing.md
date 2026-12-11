@@ -272,7 +272,7 @@ character's hwid snapshot as `hwid`, both marked as coming from the app. A check
 in check mode and maps the first refusal into `AppSessionCheckResult` instead of a `CommandProblem`.
 
 `AppSessionRefusal` has `REQUIRED_SLOTS`, `FREE_SLOTS`, `REQUIRED_WEIGHT` and `FREE_WEIGHT` with the values of
-`WellKnownAcceptMailReasons`, and `AppSessionCheckResult` has `requiredSlots`, `freeSlots` (`Integer?`), `requiredWeight`,
+`AcceptMailRefusal`, and `AppSessionCheckResult` has `requiredSlots`, `freeSlots` (`Integer?`), `requiredWeight`,
 `freeWeight` (`Long?`). Its constructor requires each pair exactly with its reason, as it does `scope` with
 `ALREADY_ACTIVE`, so these two refusals need the builder, not `refused(reason)`. A `blockedByCharacterId` (`Integer?`)
 that breaks its rule (see the scope table) is read as `null`: a diagnostic value never fails the check.

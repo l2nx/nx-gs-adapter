@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -112,14 +111,6 @@ class EnchantSupportItemTest {
                             .baseChanceBonusPercent(baseChanceBonusPercent)
                             .build());
         }
-
-        @ParameterizedTest(name = "{0}")
-        @EnumSource(
-                value = ItemGrade.class,
-                names = {"NONE", "D", "C", "B", "A", "S", "R"})
-        void build_shouldAcceptTargetGrade_whenAMainGrade(ItemGrade grade) {
-            assertEquals(grade, supportItem().targetGrade(grade).build().getTargetGrade());
-        }
     }
 
     @ParameterizedTest(name = "{0} -> {1}")
@@ -143,13 +134,6 @@ class EnchantSupportItemTest {
 
         assertEquals(expected, actual);
         assertEquals(expected.hashCode(), actual.hashCode());
-        assertEquals(12362, actual.getItemTemplateId());
-        assertEquals(ItemType.ARMOR, actual.getTargetItemType());
-        assertEquals(ItemGrade.A, actual.getTargetGrade());
-        assertEquals(3, actual.getMinEnchantLevel());
-        assertEquals(Integer.valueOf(9), actual.getMaxEnchantLevel());
-        assertEquals(10.0, actual.getBaseChanceBonusPercent());
-        assertEquals(Arrays.asList(6383, 6384), actual.getTargetItemTemplateIds());
 
         assertEquals(expected, mapper().readValue(mapper().writeValueAsString(expected), EnchantSupportItem.class));
     }

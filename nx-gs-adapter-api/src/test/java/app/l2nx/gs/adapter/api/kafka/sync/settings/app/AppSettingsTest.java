@@ -49,13 +49,24 @@ class AppSettingsTest {
                 .trade(new TradeSessionSettings(true, 5));
     }
 
+    private static FeeSettings.Builder fee() {
+        return FeeSettings.builder().enabled(true).itemTemplateId(57L).itemTemplateCount(50_000L);
+    }
+
+    private static FeeSettings noFee() {
+        return FeeSettings.builder().enabled(false).build();
+    }
+
     private static AppSettings.Builder valid() {
         return AppSettings.builder()
                 .appSession(appSession().build())
                 .character(new CharacterSettings(
-                        new ReviveSettings(true), new ClassChangeSettings(false), new ItemEnchantSettings(true)))
+                        new ReviveSettings(true),
+                        new ClassChangeSettings(false),
+                        new ItemEnchantSettings(true, fee().build())))
                 .chat(new ChatSettings(
                         true, Arrays.asList("WHISPER", "PARTY", "CLAN", "ALLIANCE"), Arrays.asList("WHISPER", "CLAN")))
+                .mail(new AppMailSettings(fee().build(), noFee()))
                 .updatedAt(NOW);
     }
 
@@ -118,7 +129,25 @@ class AppSettingsTest {
                 invalid(
                         "null updatedAt",
                         NullPointerException.class,
-                        () -> valid().updatedAt(null).build()));
+                        () -> valid().updatedAt(null).build()),
+                invalid(
+                        "fee enabled without an item",
+                        IllegalArgumentException.class,
+                        () -> fee().itemTemplateId(null).build()),
+                invalid(
+                        "fee enabled without a count",
+                        IllegalArgumentException.class,
+                        () -> fee().itemTemplateCount(null).build()),
+                invalid(
+                        "fee item 0",
+                        IllegalArgumentException.class,
+                        () -> fee().enabled(false).itemTemplateId(0L).build()),
+                invalid(
+                        "fee count 0",
+                        IllegalArgumentException.class,
+                        () -> fee().enabled(false).itemTemplateCount(0L).build()),
+                invalid("null mail.sendFee", NullPointerException.class, () -> new AppMailSettings(null, noFee())),
+                invalid("null mail.acceptFee", NullPointerException.class, () -> new AppMailSettings(noFee(), null)));
     }
 
     private static Arguments invalid(String name, Class<? extends Exception> expected, Executable build) {
@@ -135,9 +164,12 @@ class AppSettingsTest {
                         + "\"minDurationMs\":1800000,\"maxDurationMs\":86400000},"
                         + "\"trade\":{\"enabled\":true,\"startCooldownMinutes\":5}},"
                         + "\"character\":{\"revive\":{\"enabled\":true},\"classChange\":{\"enabled\":false},"
-                        + "\"itemEnchant\":{\"enabled\":true}},"
+                        + "\"itemEnchant\":{\"enabled\":true,\"attemptFee\":{\"enabled\":true,\"itemTemplateId\":57,"
+                        + "\"itemTemplateCount\":50000}}},"
                         + "\"chat\":{\"enabled\":true,\"onlineSendChannels\":[\"WHISPER\",\"PARTY\",\"CLAN\","
                         + "\"ALLIANCE\"],\"offlineSendChannels\":[\"WHISPER\",\"CLAN\"]},"
+                        + "\"mail\":{\"sendFee\":{\"enabled\":true,\"itemTemplateId\":57,\"itemTemplateCount\":50000},"
+                        + "\"acceptFee\":{\"enabled\":false}},"
                         + "\"updatedAt\":\"2026-11-15T12:29:53.609Z\"}",
                 actual);
     }
@@ -154,6 +186,31 @@ class AppSettingsTest {
         assertNull(actual.getCharacter().getClassChange());
         assertNull(actual.getCharacter().getItemEnchant());
         assertEquals(new ReviveSettings(true), actual.getCharacter().getRevive());
+    }
+
+    @Test
+    void gson_shouldReadNoFees_whenTheHostPredatesThem() {
+        String json = GSON.toJson(valid().character(
+                        new CharacterSettings(new ReviveSettings(true), null, new ItemEnchantSettings(true, null)))
+                .mail(null)
+                .build());
+
+        AppSettings actual = GSON.fromJson(json, AppSettings.class);
+
+        assertFalse(json.contains("attemptFee"), json);
+        assertFalse(json.contains("mail"), json);
+        assertNull(actual.getMail());
+        assertNull(actual.getCharacter().getItemEnchant().getAttemptFee());
+        assertTrue(actual.getCharacter().getItemEnchant().isEnabled());
+    }
+
+    @Test
+    void feeSettings_shouldKeepTheValuesOfADisabledFee() {
+        FeeSettings actual = fee().enabled(false).build();
+
+        assertFalse(actual.isEnabled());
+        assertEquals(Long.valueOf(57L), actual.getItemTemplateId());
+        assertEquals(Long.valueOf(50_000L), actual.getItemTemplateCount());
     }
 
     @Test
@@ -247,7 +304,9 @@ class AppSettingsTest {
                 ReviveSettings.class,
                 ClassChangeSettings.class,
                 ItemEnchantSettings.class,
-                ChatSettings.class
+                FeeSettings.class,
+                ChatSettings.class,
+                AppMailSettings.class
             })
     void equals_shouldFollowTheContract(Class<?> type) {
         EqualsVerifier.forClass(type).suppress(Warning.NULL_FIELDS).verify();

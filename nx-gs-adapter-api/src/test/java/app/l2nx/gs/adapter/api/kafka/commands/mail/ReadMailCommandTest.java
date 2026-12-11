@@ -5,10 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
+import app.l2nx.gs.adapter.api.kafka.commands.mail.model.ReadMailRefusalReason;
 import com.google.gson.Gson;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import nl.jqno.equalsverifier.EqualsVerifier;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -59,5 +63,27 @@ class ReadMailCommandTest {
         assertEquals(1L, original.getCharacterId());
         assertEquals(10L, original.getMailId());
         assertEquals(TestInitiators.USER, original.getInitiator());
+    }
+
+    @Nested
+    class Refusal {
+
+        @Test
+        void reasons_shouldMatchTheContractedSet() {
+            assertEquals(Arrays.asList("MAIL_NOT_FOUND"), names(ReadMailRefusalReason.values()));
+        }
+
+        @Test
+        void extensionKeys_shouldBeTheWireNames() {
+            assertEquals("reason", ReadMailRefusal.REASON);
+        }
+
+        private List<String> names(Enum<?>[] values) {
+            String[] names = new String[values.length];
+            for (int i = 0; i < values.length; i++) {
+                names[i] = values[i].name();
+            }
+            return Arrays.asList(names);
+        }
     }
 }

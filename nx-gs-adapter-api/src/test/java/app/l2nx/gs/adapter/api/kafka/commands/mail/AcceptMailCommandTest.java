@@ -6,7 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
+import app.l2nx.gs.adapter.api.kafka.commands.mail.model.AcceptMailRefusalReason;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -94,5 +98,57 @@ class AcceptMailCommandTest {
         assertEquals(KEY, original.getIdempotencyKey());
         assertEquals(DEADLINE, original.getDeadline());
         assertEquals(TestInitiators.USER, original.getInitiator());
+    }
+
+    @Nested
+    class Refusal {
+
+        @Test
+        void reasons_shouldMatchTheContractedSet() {
+            Set<String> expected = new HashSet<String>(Arrays.asList(
+                    "MAIL_NOT_FOUND",
+                    "CHARACTER_BANNED",
+                    "TRANSACTIONS_FORBIDDEN",
+                    "ITEM_LOCKED",
+                    "RECEIVE_FORBIDDEN",
+                    "NO_ATTACHMENTS",
+                    "INVENTORY_FULL",
+                    "OVERWEIGHT",
+                    "NOT_ENOUGH_ADENA",
+                    "INSUFFICIENT_FEE",
+                    "FEATURE_DISABLED",
+                    "ADENA_OVERFLOW",
+                    "RECEIVE_FEE_REQUIRED",
+                    "RECEIVER_DATA_UNAVAILABLE",
+                    "CHARACTER_BUSY",
+                    "STORE_OPEN",
+                    "RESTORE_IN_PROGRESS",
+                    "COMMAND_EXPIRED",
+                    "OUTCOME_UNKNOWN"));
+
+            assertEquals(expected, names(AcceptMailRefusalReason.values()));
+        }
+
+        @Test
+        void extensionKeys_shouldBeTheWireNames() {
+            assertEquals("reason", AcceptMailRefusal.REASON);
+            assertEquals("requiredAdena", AcceptMailRefusal.REQUIRED_ADENA);
+            assertEquals("availableAdena", AcceptMailRefusal.AVAILABLE_ADENA);
+            assertEquals("requiredSlots", AcceptMailRefusal.REQUIRED_SLOTS);
+            assertEquals("freeSlots", AcceptMailRefusal.FREE_SLOTS);
+            assertEquals("requiredWeight", AcceptMailRefusal.REQUIRED_WEIGHT);
+            assertEquals("freeWeight", AcceptMailRefusal.FREE_WEIGHT);
+            assertEquals("feeAdena", AcceptMailRefusal.FEE_ADENA);
+            assertEquals("itemTemplateId", AcceptMailRefusal.ITEM_TEMPLATE_ID);
+            assertEquals("itemTemplateCount", AcceptMailRefusal.ITEM_TEMPLATE_COUNT);
+        }
+
+        private Set<String> names(Enum<?>[] values) {
+            Set<String> names = new HashSet<String>();
+            for (Enum<?> value : values) {
+                names.add(value.name());
+            }
+            return names;
+        }
     }
 }

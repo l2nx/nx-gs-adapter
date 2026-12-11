@@ -262,9 +262,9 @@ is not on the wire. `type` / `etcItemType` on `ItemTemplate` are the `item-type`
   (§6; owner, 2026-12-11, after the code check): root `CLAUDE.md` › «Breaking wire changes». Was: keeping them
   `@Deprecated` in the api until every host switched (first draft). Rejected: that copy, because a deprecated member
   invites new code to keep using it.
-- **`EnchantScrollType` and `EnchantFailureOutcome` move to `domain.item`** (§2; reconstructed from the package rule of
-  034, unconfirmed by the owner): a vocabulary shared by a command and a gd DTO is a domain vocabulary. Rejected: a gd
-  DTO importing from a command package.
+- **`EnchantScrollType` and `EnchantFailureOutcome` move to `domain.item`** (§2; the package rule of [spec 034](../034-api-package-layout.md), canon):
+  a vocabulary shared by a command and a gd DTO is a domain vocabulary. Rejected: a gd DTO importing from a command
+  package.
 
 ## Out of scope
 

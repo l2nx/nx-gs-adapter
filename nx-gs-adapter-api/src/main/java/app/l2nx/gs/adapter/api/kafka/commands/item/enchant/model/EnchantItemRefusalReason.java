@@ -42,7 +42,16 @@ public enum EnchantItemRefusalReason {
     /** A device-bound item lock, and the command is not owner-verified. */
     ITEM_LOCKED,
 
-    /** Embedded host only. */
+    /**
+     * Embedded host: the character lacks the attempt fee on top of what the attempt itself spends of that item; the fee
+     * is under {@link EnchantItemRefusal#ITEM_TEMPLATE_ID} and {@link EnchantItemRefusal#ITEM_TEMPLATE_COUNT}.
+     */
+    INSUFFICIENT_FEE,
+
+    /**
+     * Embedded host only: item enchant is off, or {@code EnchantItemCommand} meets an attempt fee whose item the host
+     * does not know or that is not stackable.
+     */
     FEATURE_DISABLED,
 
     CHARACTER_BANNED,

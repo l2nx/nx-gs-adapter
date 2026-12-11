@@ -1,10 +1,12 @@
 package app.l2nx.gs.adapter.core.appsettings;
 
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.AppMailSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.AppSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.AppSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.CharacterSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ChatSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ClassChangeSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FeeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FishingSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemEnchantSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ReviveSettings;
@@ -12,6 +14,7 @@ import app.l2nx.gs.adapter.api.kafka.sync.settings.app.TradeSessionSettings;
 import app.l2nx.gs.adapter.api.spi.capability.NxAppRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppSessionRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.FeeRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.FishingSessionRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.TradeSessionRules;
 import app.l2nx.gs.log.NxLog;
@@ -162,13 +165,22 @@ public final class AppSettingsRuntime implements NxAppRules {
                 .character(new CharacterSettings(
                         new ReviveSettings(rules.character().revive().enabled()),
                         new ClassChangeSettings(rules.character().classChange().enabled()),
-                        new ItemEnchantSettings(rules.character().itemEnchant().enabled())))
+                        new ItemEnchantSettings(
+                                rules.character().itemEnchant().enabled(),
+                                toSettings(rules.character().itemEnchant().attemptFee()))))
                 .chat(new ChatSettings(
                         rules.chat().enabled(),
                         AppSettingsCatalog.channelNames(rules.chat().onlineSendChannels()),
                         AppSettingsCatalog.channelNames(rules.chat().offlineSendChannels())))
+                .mail(new AppMailSettings(
+                        toSettings(rules.mail().sendFee()),
+                        toSettings(rules.mail().acceptFee())))
                 .updatedAt(updatedAt)
                 .build();
+    }
+
+    private static FeeSettings toSettings(FeeRules fee) {
+        return new FeeSettings(fee.enabled(), fee.itemTemplateId(), fee.itemTemplateCount());
     }
 
     public static void shutdown() {

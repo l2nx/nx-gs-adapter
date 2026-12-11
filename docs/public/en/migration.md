@@ -14,10 +14,12 @@ here are drop-in: bump the version and restart.
   what changed, and what to do.
 - The documentation always describes the current version.
 
-## nx-gs-adapter-api 0.160.0, nx-gs-gd-sync-core 0.21.0: enchant registry, `ItemType`, enchant subtypes
+## nx-gs-adapter-api 0.160.0, nx-gs-gd-sync-core 0.21.0, core 0.67.0: enchant registry, `ItemType`, enchant subtypes, fees of app commands
 
 Breaking at source and binary level for code that imports `ItemClass`, `EnchantScrollType` or `EnchantFailureOutcome`,
-and on the wire for the enchant item subtypes. The new providers are additive. Take the api and gd-sync together: gd-sync 0.21.0
+and on the wire for the enchant item subtypes, and at source level for code that uses `WellKnownSendPlayerMailReasons`,
+`WellKnownAcceptMailReasons` or `WellKnownReadMailReasons` (the mail refusal tokens on the wire stay) or imports
+`PlayerMailItem`. The new providers are additive. Take the api and gd-sync together: gd-sync 0.21.0
 publishes the new entities, and an older gd-sync ignores the providers.
 
 - **`ItemClass` is renamed `ItemType`** (`domain.item`), with the same constants `WEAPON`, `ARMOR`, `ETC` and no
@@ -54,6 +56,29 @@ publishes the new entities, and an older gd-sync ignores the providers.
   engine requires the target to be strictly below its maximum, send that maximum minus one, and `null` for no cap.
   `EnchantSupportItem.baseChanceBonusPercent` is a percent of the scroll's base chance, not percentage points. See
   [nx-gs-adapter-api](/adapter/modules/nx-gs-adapter-api/).
+- **Fees of app commands** (take core 0.67.0 with the api: it reads the new keys). New app settings, off by default:
+  `app.character.item-enchant.attempt-fee.*`, `app.mail.send-fee.*`, `app.mail.accept-fee.*`, each
+  `enabled`, `item-template-id` and `item-template-count`; see [configuration](/adapter/configuration/#app-settings-file). Add them
+  to a copy of `l2nx-app.properties` you maintain. A host that charges them reads `FeeRules` from
+  `AppRules.character().itemEnchant().attemptFee()` and `AppRules.mail()` and refuses with the new reason
+  `INSUFFICIENT_FEE` (`EnchantItemRefusalReason`, `SendPlayerMailRefusalReason`, `AcceptMailRefusalReason`) with the
+  extensions `itemTemplateId` and `itemTemplateCount`. It validates the fee item itself: an item it does not know or
+  that is not stackable refuses the paid command with `FEATURE_DISABLED` (new in both mail reasons) and logs an error
+  once per rules version; see
+  [nx-gs-adapter-api](/adapter/modules/nx-gs-adapter-api/#fees-of-app-commands). A host that does not charge them
+  needs nothing but the keys staying off.
+- **The mail refusal reasons are enums.** `WellKnownSendPlayerMailReasons` is replaced by `SendPlayerMailRefusalReason`
+  (reasons) and `SendPlayerMailRefusal` (extension keys), `WellKnownAcceptMailReasons` by `AcceptMailRefusalReason` and
+  `AcceptMailRefusal` (the `EXT_*` keys lose their prefix: `EXT_REQUIRED_ADENA` is `AcceptMailRefusal.REQUIRED_ADENA`),
+  `WellKnownReadMailReasons` by `ReadMailRefusalReason` and `ReadMailRefusal`.
+  The tokens on the wire are the same: a host puts `reason.name()` in `extensions.reason`, a reader compares with
+  `name()` and still tolerates a token it does not know. No deprecated copy.
+- **`PlayerMailItem` moves to `kafka.commands.mail.model`** from `kafka.commands.mail`, fields unchanged, no deprecated
+  copy. Fix the imports.
+- **`ItemEnchantSettings` takes `attemptFee` and `AppSettings` takes `mail`** (`FeeSettings`, `AppMailSettings`; both
+  nullable: `null` from a host whose adapter predates the fees, read as no fee). Code that calls these constructors adds
+  the argument or switches to the builders. A host that publishes the snapshot itself fills them; one that reads it
+  checks for `null`.
 
 ## db-migrations 0.10.1, db-migrator-liquibase5 0.2.3: `result_sequence` added by hand is accepted
 

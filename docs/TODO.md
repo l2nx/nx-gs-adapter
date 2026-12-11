@@ -22,7 +22,6 @@ removes its line.
 - [#44](https://github.com/l2nx/nx-gs-adapter/issues/44) Liquibase 4.x wrapper for a Java 8/11 host
 - [#45](https://github.com/l2nx/nx-gs-adapter/issues/45) Configurable online snapshot cadence
 - [#46](https://github.com/l2nx/nx-gs-adapter/issues/46) Remove `PrivateStoreOfferHasher` / `OfferRow` from `nx-gs-commons`
-- [#47](https://github.com/l2nx/nx-gs-adapter/issues/47) `PlayerMailItem` into `commands/mail/model/`
 - [#48](https://github.com/l2nx/nx-gs-adapter/issues/48) Check command for the app private store
 - [#49](https://github.com/l2nx/nx-gs-adapter/issues/49) Drop the numeric `classId` from olympiad events
 - [#71](https://github.com/l2nx/nx-gs-adapter/issues/71) `WeaponSpecialAbilityProvider`: weapon special abilities from the engine (`ENGINE` rows)

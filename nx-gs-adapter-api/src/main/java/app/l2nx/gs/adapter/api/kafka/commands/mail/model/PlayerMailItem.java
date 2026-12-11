@@ -1,5 +1,6 @@
-package app.l2nx.gs.adapter.api.kafka.commands.mail;
+package app.l2nx.gs.adapter.api.kafka.commands.mail.model;
 
+import app.l2nx.gs.adapter.api.kafka.commands.mail.SendPlayerMailCommand;
 import java.util.Objects;
 
 /**

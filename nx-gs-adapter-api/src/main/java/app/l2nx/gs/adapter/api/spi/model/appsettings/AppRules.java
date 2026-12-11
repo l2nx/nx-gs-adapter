@@ -13,17 +13,23 @@ public final class AppRules {
     private static final Pattern SPOT_POOL_NAME = Pattern.compile("[a-z0-9_]{1,32}");
 
     // after the pattern: building it validates against it
-    private static final AppRules DEFAULTS =
-            new Builder(new AppSessionRules.Builder(), new CharacterRules.Builder(), new ChatRules.Builder()).build();
+    private static final AppRules DEFAULTS = new Builder(
+                    new AppSessionRules.Builder(),
+                    new CharacterRules.Builder(),
+                    new ChatRules.Builder(),
+                    new MailRules.Builder())
+            .build();
 
     private final AppSessionRules appSession;
     private final CharacterRules character;
     private final ChatRules chat;
+    private final MailRules mail;
 
-    private AppRules(AppSessionRules appSession, CharacterRules character, ChatRules chat) {
+    private AppRules(AppSessionRules appSession, CharacterRules character, ChatRules chat, MailRules mail) {
         this.appSession = appSession;
         this.character = character;
         this.chat = chat;
+        this.mail = mail;
     }
 
     public static boolean isSpotPoolName(String name) {
@@ -47,8 +53,12 @@ public final class AppRules {
         return chat;
     }
 
+    public MailRules mail() {
+        return mail;
+    }
+
     public Builder toBuilder() {
-        return new Builder(appSession.toBuilder(), character.toBuilder(), chat.toBuilder());
+        return new Builder(appSession.toBuilder(), character.toBuilder(), chat.toBuilder(), mail.toBuilder());
     }
 
     public static Builder builder() {
@@ -60,28 +70,38 @@ public final class AppRules {
         if (this == o) return true;
         if (!(o instanceof AppRules)) return false;
         AppRules that = (AppRules) o;
-        return appSession.equals(that.appSession) && character.equals(that.character) && chat.equals(that.chat);
+        return appSession.equals(that.appSession)
+                && character.equals(that.character)
+                && chat.equals(that.chat)
+                && mail.equals(that.mail);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(appSession, character, chat);
+        return Objects.hash(appSession, character, chat, mail);
     }
 
     @Override
     public String toString() {
-        return "AppRules[appSession=" + appSession + ", character=" + character + ", chat=" + chat + "]";
+        return "AppRules[appSession=" + appSession + ", character=" + character + ", chat=" + chat + ", mail=" + mail
+                + "]";
     }
 
     public static final class Builder {
         private final AppSessionRules.Builder appSession;
         private final CharacterRules.Builder character;
         private final ChatRules.Builder chat;
+        private final MailRules.Builder mail;
 
-        private Builder(AppSessionRules.Builder appSession, CharacterRules.Builder character, ChatRules.Builder chat) {
+        private Builder(
+                AppSessionRules.Builder appSession,
+                CharacterRules.Builder character,
+                ChatRules.Builder chat,
+                MailRules.Builder mail) {
             this.appSession = appSession;
             this.character = character;
             this.chat = chat;
+            this.mail = mail;
         }
 
         public Builder appSession(Consumer<AppSessionRules.Builder> change) {
@@ -99,9 +119,14 @@ public final class AppRules {
             return this;
         }
 
+        public Builder mail(Consumer<MailRules.Builder> change) {
+            change.accept(mail);
+            return this;
+        }
+
         /** @throws IllegalArgumentException a value outside its range or a broken cross-key rule */
         public AppRules build() {
-            return new AppRules(appSession.build(), character.build(), chat.build());
+            return new AppRules(appSession.build(), character.build(), chat.build(), mail.build());
         }
     }
 

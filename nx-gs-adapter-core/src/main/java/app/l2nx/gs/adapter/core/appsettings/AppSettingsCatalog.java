@@ -4,6 +4,7 @@ import app.l2nx.gs.adapter.api.Vocabularies;
 import app.l2nx.gs.adapter.api.kafka.events.chat.model.ChatChannel;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppSessionRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.FeeRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.FishingSessionRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.HistoryRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.PhantomRules;
@@ -13,6 +14,7 @@ import app.l2nx.gs.adapter.api.spi.model.appsettings.ShutdownRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.SpotOrder;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.TradeSessionRules;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -20,6 +22,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
@@ -52,6 +57,15 @@ final class AppSettingsCatalog {
     static final String CHAT_ONLINE_SEND_CHANNELS = "app.chat.online-send-channels";
     static final String CHAT_OFFLINE_SEND_CHANNELS = "app.chat.offline-send-channels";
 
+    static final Fee ITEM_ENCHANT_ATTEMPT_FEE = new Fee(
+            "app.character.item-enchant.attempt-fee",
+            r -> r.character().itemEnchant().attemptFee(),
+            (b, change) -> b.character(c -> c.itemEnchant(ie -> ie.attemptFee(change))));
+    static final Fee MAIL_SEND_FEE =
+            new Fee("app.mail.send-fee", r -> r.mail().sendFee(), (b, change) -> b.mail(m -> m.sendFee(change)));
+    static final Fee MAIL_ACCEPT_FEE =
+            new Fee("app.mail.accept-fee", r -> r.mail().acceptFee(), (b, change) -> b.mail(m -> m.acceptFee(change)));
+
     static final String UNSET = "<unset>";
     /** An empty list that is a value of its own, not a fallback to a default. */
     static final String NONE = "<none>";
@@ -70,6 +84,10 @@ final class AppSettingsCatalog {
 
     static Iterable<Key> all() {
         return KEYS.values();
+    }
+
+    static List<Fee> fees() {
+        return Arrays.asList(ITEM_ENCHANT_ATTEMPT_FEE, MAIL_SEND_FEE, MAIL_ACCEPT_FEE);
     }
 
     static List<String> diff(AppRules before, AppRules after) {
@@ -110,6 +128,43 @@ final class AppSettingsCatalog {
 
         void apply(String trimmed, AppRules.Builder builder) {
             applier.apply(trimmed, builder);
+        }
+    }
+
+    static final class Fee {
+        final String enabledKey;
+        final String itemTemplateIdKey;
+        final String itemTemplateCountKey;
+        private final Function<AppRules, FeeRules> rules;
+        private final BiConsumer<AppRules.Builder, Consumer<FeeRules.Builder>> change;
+
+        private Fee(
+                String prefix,
+                Function<AppRules, FeeRules> rules,
+                BiConsumer<AppRules.Builder, Consumer<FeeRules.Builder>> change) {
+            this.enabledKey = prefix + ".enabled";
+            this.itemTemplateIdKey = prefix + ".item-template-id";
+            this.itemTemplateCountKey = prefix + ".item-template-count";
+            this.rules = rules;
+            this.change = change;
+        }
+
+        private void putKeys(Map<String, Key> keys) {
+            put(
+                    keys,
+                    enabledKey,
+                    r -> String.valueOf(rules.apply(r).enabled()),
+                    (raw, b) -> change.accept(b, f -> f.enabled(bool(raw))));
+            put(
+                    keys,
+                    itemTemplateIdKey,
+                    r -> orUnset(rules.apply(r).itemTemplateId()),
+                    (raw, b) -> change.accept(b, f -> f.itemTemplateId(itemTemplateId(raw))));
+            put(
+                    keys,
+                    itemTemplateCountKey,
+                    r -> orUnset(rules.apply(r).itemTemplateCount()),
+                    (raw, b) -> change.accept(b, f -> f.itemTemplateCount(positiveLong(raw))));
         }
     }
 
@@ -252,6 +307,7 @@ final class AppSettingsCatalog {
                 ITEM_ENCHANT_ENABLED,
                 r -> String.valueOf(r.character().itemEnchant().enabled()),
                 (raw, b) -> b.character(c -> c.itemEnchant(ie -> ie.enabled(bool(raw)))));
+        ITEM_ENCHANT_ATTEMPT_FEE.putKeys(keys);
         put(keys, CHAT_ENABLED, r -> String.valueOf(r.chat().enabled()), (raw, b) -> b.chat(c -> c.enabled(bool(raw))));
         put(
                 keys,
@@ -263,6 +319,8 @@ final class AppSettingsCatalog {
                 CHAT_OFFLINE_SEND_CHANNELS,
                 r -> channels(r.chat().offlineSendChannels()),
                 (raw, b) -> b.chat(c -> c.offlineSendChannels(chatChannels(raw, true))));
+        MAIL_SEND_FEE.putKeys(keys);
+        MAIL_ACCEPT_FEE.putKeys(keys);
         return Collections.unmodifiableMap(keys);
     }
 
@@ -270,8 +328,8 @@ final class AppSettingsCatalog {
         keys.put(name, new Key(name, renderer, applier));
     }
 
-    private static String orUnset(@Nullable String value) {
-        return value == null ? UNSET : value;
+    private static String orUnset(@Nullable Object value) {
+        return value == null ? UNSET : value.toString();
     }
 
     /** Blank is unset: the character keeps its own title. */
@@ -363,6 +421,31 @@ final class AppSettingsCatalog {
                     range.bounded()
                             ? "out of range " + range.min() + ".." + range.max() + ": " + value
                             : "less than " + range.min() + ": " + value);
+        }
+        return value;
+    }
+
+    /** An item template id is an int in the game and on the platform. */
+    private static @Nullable Long itemTemplateId(String raw) {
+        Long value = positiveLong(raw);
+        if (value != null && value > Integer.MAX_VALUE) {
+            throw new InvalidValueException("more than " + Integer.MAX_VALUE + ": " + value);
+        }
+        return value;
+    }
+
+    private static @Nullable Long positiveLong(String raw) {
+        if (raw.isEmpty()) {
+            return null;
+        }
+        long value;
+        try {
+            value = Long.parseLong(raw);
+        } catch (NumberFormatException e) {
+            throw new InvalidValueException("not an integer: '" + raw + "'");
+        }
+        if (value < 1) {
+            throw new InvalidValueException("less than 1: " + value);
         }
         return value;
     }

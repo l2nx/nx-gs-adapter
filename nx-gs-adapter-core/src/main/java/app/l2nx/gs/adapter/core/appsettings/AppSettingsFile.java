@@ -1,9 +1,11 @@
 package app.l2nx.gs.adapter.core.appsettings;
 
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.FeeRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.FishingSessionRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.ReviveRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.ReviveTownMode;
+import app.l2nx.gs.adapter.core.appsettings.AppSettingsCatalog.Fee;
 import app.l2nx.gs.adapter.core.appsettings.AppSettingsCatalog.InvalidValueException;
 import app.l2nx.gs.adapter.core.appsettings.AppSettingsCatalog.Key;
 import java.io.IOException;
@@ -101,6 +103,18 @@ final class AppSettingsFile {
                         + AppSettingsCatalog.REVIVE_TOWN_SPOT_POOL);
             }
         }
+        for (Fee fee : AppSettingsCatalog.fees()) {
+            if (!failed.contains(fee.enabledKey)
+                    && !failed.contains(fee.itemTemplateIdKey)
+                    && !failed.contains(fee.itemTemplateCountKey)
+                    && !FeeRules.valuesSuffice(
+                            "true".equals(trimmed(properties, fee.enabledKey)),
+                            longOrNull(properties, fee.itemTemplateIdKey),
+                            longOrNull(properties, fee.itemTemplateCountKey))) {
+                errors.add(fee.enabledKey + ": true requires " + fee.itemTemplateIdKey + " and "
+                        + fee.itemTemplateCountKey);
+            }
+        }
         return errors.isEmpty() ? Result.valid(builder.build()) : Result.invalid(errors);
     }
 
@@ -126,6 +140,11 @@ final class AppSettingsFile {
     private static int intOr(Properties properties, String key, int fallback) {
         String value = trimmed(properties, key);
         return value == null ? fallback : Integer.parseInt(value);
+    }
+
+    private static @Nullable Long longOrNull(Properties properties, String key) {
+        String value = trimmed(properties, key);
+        return blank(value) ? null : Long.valueOf(value);
     }
 
     /** Exactly one of {@link #rules()} and a non-empty {@link #errors()}. */

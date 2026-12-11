@@ -307,6 +307,7 @@ class EnchantItemCommandTest {
                     "STORE_OR_TRADE_OPEN",
                     "ACTIONS_DISABLED",
                     "ITEM_LOCKED",
+                    "INSUFFICIENT_FEE",
                     "FEATURE_DISABLED",
                     "CHARACTER_BANNED",
                     "CHARACTER_JAILED",
@@ -328,8 +329,10 @@ class EnchantItemCommandTest {
         }
 
         @Test
-        void reasonKey_shouldBeTheWireName() {
+        void extensionKeys_shouldBeTheWireNames() {
             assertEquals("reason", EnchantItemRefusal.REASON);
+            assertEquals("itemTemplateId", EnchantItemRefusal.ITEM_TEMPLATE_ID);
+            assertEquals("itemTemplateCount", EnchantItemRefusal.ITEM_TEMPLATE_COUNT);
         }
 
         private List<String> names(Enum<?>[] values) {

@@ -25,21 +25,21 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   (enum constant name for the platform-side audit: `SEND_PLAYER_MAIL`).
 - [done] R2. Payload fields:
 
-  | Field             | Type                   | Required | Constraints / notes                                                                                                                                                                                                                                       |
-  | ----------------- | ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Field                  | Type                   | Required | Constraints / notes                                                                                                                                                                                                                                       |
+  | ---------------------- | ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
   | `senderCharacterId`    | `Long`                 | yes      | Character the mail is sent from; items and adena are taken from it                                                                                                                                                                                        |
-  | `recipientCharacterId` | `Long`                 | yes      | Single recipient; MUST differ from `senderCharacterId`; a recipient on the same account as the sender is allowed                                                                                                                                               |
-  | `title`           | `String`               | yes      | Non-blank; at most 128 chars and at most 255 UTF-8 bytes; text allowlist (R10)                                                                                                                                                                            |
-  | `body`            | `String?`              | no       | `null` = empty body; at most 512 chars and within the byte limit of the body column; `\n` allowed, text allowlist (R10)                                                                                                                                   |
-  | `items`           | `List<PlayerMailItem>` | no       | Lines `PlayerMailItem{Long itemId, Long count}`; `itemId` is an inventory instance id of the sender, `count` positive; no duplicate `itemId`; `null`/empty = no item attachments. An adena stack MUST NOT be listed here, adena goes only through `adena` |
-  | `adena`           | `Long?`                | no       | Adena placed in the mail; positive when present; counts as one attachment line for the host attachment limit and for the fee                                                                                                                              |
-  | `codPrice`        | `Long?`                | no       | Cash on delivery, positive when present; requires at least one `items` line (`COD_REQUIRES_ITEMS`), adena alone does not satisfy it; payment goes to the sender                                                                                           |
-  | `ownerVerified`   | `boolean`              | no       | See R28 in [`spec.md`](spec.md); absent reads as `false`                                                                                                                                                                                                  |
-  | `idempotencyKey`  | `UUID`                 | yes      | Business identity of this send, stable across retries of the same request; non-null (`requireNonNull`); the host dedups and replays by it (R6), `correlationId` identifies one delivery attempt only                                                      |
-  | `deadline`        | `Instant`              | yes      | Execution deadline, see R5; non-null (`requireNonNull`), same type and name as in `BuyFromPrivateStoreCommand`                                                                                                                                            |
+  | `recipientCharacterId` | `Long`                 | yes      | Single recipient; MUST differ from `senderCharacterId`; a recipient on the same account as the sender is allowed                                                                                                                                          |
+  | `title`                | `String`               | yes      | Non-blank; at most 128 chars and at most 255 UTF-8 bytes; text allowlist (R10)                                                                                                                                                                            |
+  | `body`                 | `String?`              | no       | `null` = empty body; at most 512 chars and within the byte limit of the body column; `\n` allowed, text allowlist (R10)                                                                                                                                   |
+  | `items`                | `List<PlayerMailItem>` | no       | Lines `PlayerMailItem{Long itemId, Long count}`; `itemId` is an inventory instance id of the sender, `count` positive; no duplicate `itemId`; `null`/empty = no item attachments. An adena stack MUST NOT be listed here, adena goes only through `adena` |
+  | `adena`                | `Long?`                | no       | Adena placed in the mail; positive when present; counts as one attachment line for the host attachment limit and for the fee                                                                                                                              |
+  | `codPrice`             | `Long?`                | no       | Cash on delivery, positive when present; requires at least one `items` line (`COD_REQUIRES_ITEMS`), adena alone does not satisfy it; payment goes to the sender                                                                                           |
+  | `ownerVerified`        | `boolean`              | no       | See R28 in [`spec.md`](spec.md); absent reads as `false`                                                                                                                                                                                                  |
+  | `idempotencyKey`       | `UUID`                 | yes      | Business identity of this send, stable across retries of the same request; non-null (`requireNonNull`); the host dedups and replays by it (R6), `correlationId` identifies one delivery attempt only                                                      |
+  | `deadline`             | `Instant`              | yes      | Execution deadline, see R5; non-null (`requireNonNull`), same type and name as in `BuyFromPrivateStoreCommand`                                                                                                                                            |
 
   Naming follows the existing wire classes (`senderCharacterId` / `recipientCharacterId`, boxed `Long` ids). The line type
-  `PlayerMailItem` lives next to the command in `kafka.commands.mail`; `MailItem` cannot be reused because it
+  `PlayerMailItem` lives in `kafka.commands.mail.model`; `MailItem` cannot be reused because it
   carries `itemTemplateId`.
 
   The command is produced only for the owner of the sender character: the platform issues it for a player
@@ -88,6 +88,22 @@ Audience: platform mail-flow authors composing the command; host operators wirin
 - [done] R12. `SEND_PLAYER_MAIL` has no `offlineAllowed` field: an offline sender is always served (R9). The
   daily mail quota is blocking and enforced on the platform; the host does not gate mail by quota.
 
+- [todo] R13. **Send fee** ([`../038-app-offline-sessions.md`](../038-app-offline-sessions.md) R31). With
+  `app.mail.send-fee.enabled = true` the host takes `itemTemplateCount` of `itemTemplateId` from the sender for every mail this
+  command sends, with or without attachments. It is a fee of the app path, separate from the game's own mail fee in adena
+  (`feeAdena`, `gamesettings.mail`), which stays as it is. The check counts what the command itself takes of the same
+  template (`adena` + `feeAdena` when the fee item is adena, an `items` line of that template); it runs after the
+  sender's own adena check (`NOT_ENOUGH_ADENA` for `adena + feeAdena`), so a sender who covers the mail but not the fee on
+  top gets `INSUFFICIENT_FEE` (`INVALID_STATE`) before anything is taken (the receipt closes `FAILED`). The refusal carries the fee it asked
+  for in the extensions `itemTemplateId` and `itemTemplateCount` (the price from the rules the command read, which may
+  be newer than the app's snapshot). The fee is charged with the mail in the
+  same all-or-nothing unit (R4), as a debit of its own right after the mail's rows move: the receipt records the fee
+  stack before the charge, a rollback refunds the fee first, boot
+  recovery proves it by the stack's delta and never charges twice. `SendMailCommand` (system mail) pays no fee.
+  `SendPlayerMailResult` does not carry it: the app knows it from the snapshot `mail.sendFee`. A fee item the host does
+  not know or that is not stackable (038 R31) refuses every send of this command with `FEATURE_DISABLED`
+  (`INVALID_STATE`) and one ERROR per rules version; the mail never goes out without the fee.
+
 **Should:**
 
 - [done] R9. Sender may be online or offline; the host serves both. Observable differences are limited
@@ -121,6 +137,9 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   **Recipient with an active game ban**: `RECIPIENT_BANNED`.
 - **Fee**: charged on top of attached adena; a sender who covers the attachment but not the fee gets
   `NOT_ENOUGH_ADENA`.
+- **Send fee of the app on** (R13): a sender who covers `adena + feeAdena` but not the send fee on top gets
+  `INSUFFICIENT_FEE` with `itemTemplateId` / `itemTemplateCount`; a text-only mail pays it too.
+- **Send fee item unknown to the host or not stackable** (R13): `FEATURE_DISABLED`, nothing taken.
 
 ## Technical design
 
@@ -158,12 +177,21 @@ Same convention as the private-store buy reasons: the status classifies the refu
 | `NOT_FOUND`         | `RECIPIENT_NOT_FOUND` (also a recipient pending deletion)                                                                                                                                                                                                                                                                                          |
 | `FORBIDDEN`         | `CHARACTER_BANNED`, `RECIPIENT_BANNED` (recipient has an active game ban), `CHARACTER_JAILED`, `TRANSACTIONS_FORBIDDEN` (access level), `ITEM_LOCKED`, `RECIPIENT_BLOCKED_SENDER`, `RECIPIENT_GM_ONLY`                                                                                                                                             |
 | `VALIDATION_FAILED` | `SELF_SEND`, `TOO_MANY_ATTACHMENTS`, `TOO_MANY_LINES`, `ADENA_OVERFLOW`, `COD_REQUIRES_ITEMS`, `ITEM_NOT_TRANSFERABLE` (+ `itemId`); malformed command (null required field, id out of `int` range, bad count, duplicate `itemId`, adena stack in `items`, text outside the allowlist, title or body too long) carries a `field` extension instead |
-| `INVALID_STATE`     | every other business refusal: `NOT_ENOUGH_ADENA`, `RECIPIENT_INBOX_FULL`, `OUTBOX_FULL`, `CHARACTER_BUSY`, `NOT_IN_PEACE_ZONE`, `MAIL_DISABLED`, `ATTACHMENTS_DISABLED`, `LEVEL_TOO_LOW`, `RESTORE_IN_PROGRESS`                                                                                                                                    |
+| `INVALID_STATE`     | every other business refusal: `NOT_ENOUGH_ADENA`, `INSUFFICIENT_FEE` (R13, + `itemTemplateId`, `itemTemplateCount`), `FEATURE_DISABLED` (R13), `RECIPIENT_INBOX_FULL`, `OUTBOX_FULL`, `CHARACTER_BUSY`, `NOT_IN_PEACE_ZONE`, `MAIL_DISABLED`, `ATTACHMENTS_DISABLED`, `LEVEL_TOO_LOW`, `RESTORE_IN_PROGRESS`                                       |
 | `COMMAND_EXPIRED`   | its own status (rail R23), no reason needed: the deadline passed, nothing changed                                                                                                                                                                                                                                                                  |
 | `INTERNAL_ERROR`    | `MAIL_DELIVERY_FAILED` (dirty rollback or persist failure, never a business refusal); `OUTCOME_UNKNOWN` for a replay that finds the first attempt still in flight (receipt `IN_FLIGHT`, `retrySafe = false`)                                                                                                                                       |
 
 The adapter replies `UNSUPPORTED_COMMAND` when no handler is registered; how the platform surfaces it to its
 clients is platform-side.
+
+### Refusal reasons
+
+`SendPlayerMailRefusalReason` (api enum in `mail.model`, the wire value is the constant name) holds every reason of the
+table above; the extension keys are the constants of `SendPlayerMailRefusal`: `reason`, `itemId`
+(`ITEM_NOT_TRANSFERABLE`), `itemTemplateId` and `itemTemplateCount` (`INSUFFICIENT_FEE`). Both replace
+`WellKnownSendPlayerMailReasons` in api 0.160.0, the mail family being touched by the fee (the `WellKnown*` canon of
+the repo `CLAUDE.md`): the same tokens, no wire change. A consumer still tolerates a reason it does not know (an older
+api against a newer host).
 
 ### Host semantics (summary)
 
@@ -202,7 +230,9 @@ receipt is a clean restart: the claim reopens it by compare-and-set, so exactly 
   insert the mail row and the receipt together. Memory registration and recipient notification happen
   after commit.
 - Fee is host-defined (not wire configuration; adena counts as one attachment line), so `feeAdena` is never `0`
-  for an accepted mail. COD expiry return is native.
+  for an accepted mail. The app's send fee (R13) is on top of it, from the app settings file, checked with the other
+  host's checks before anything is taken and charged as its own debit in the same unit on both branches. COD expiry
+  return is native.
 - Deliberate deviations from native mail: a jailed sender is always refused (native refuses only with
   attachments), and an inbox or outbox at the cap is refused (native tries to free a slot first).
 - Epilogue: audit logs, `requestNow("character", ...)` for the sender and for the recipient, mail ingest

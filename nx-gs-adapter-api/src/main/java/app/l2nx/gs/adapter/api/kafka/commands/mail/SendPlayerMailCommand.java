@@ -3,7 +3,7 @@ package app.l2nx.gs.adapter.api.kafka.commands.mail;
 import app.l2nx.gs.adapter.api.kafka.commands.CommandInitiator;
 import app.l2nx.gs.adapter.api.kafka.commands.NxCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.OwnerVerified;
-import app.l2nx.gs.adapter.api.kafka.commands.mail.model.WellKnownSendPlayerMailReasons;
+import app.l2nx.gs.adapter.api.kafka.commands.mail.model.PlayerMailItem;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -11,13 +11,9 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Mail from a character (online or offline) to another, optionally cash on delivery; items and adena are taken from
- * the sender. All-or-nothing, idempotent per {@code idempotencyKey}, routed by {@code senderCharacterId}. Host-configured
- * limits (attachment count, maximum adena) are enforced by the host, not the wire type.
- *
- * <p>Refusals carry a {@code reason} from {@link WellKnownSendPlayerMailReasons} in
- * {@link app.l2nx.gs.adapter.api.kafka.commands.CommandProblem#getExtensions() CommandProblem.extensions}, or a
- * {@code field} extension when malformed. Gson bypasses the constructor, so the handler re-validates.</p>
+ * Mail from a character to another, optionally cash on delivery; all-or-nothing, idempotent per
+ * {@code idempotencyKey}, routed by {@code senderCharacterId}. Host-configured limits (attachment count, maximum adena)
+ * are enforced by the host, not the wire type. Gson bypasses the constructor, so the handler re-validates.
  */
 public final class SendPlayerMailCommand implements OwnerVerified, NxCommand<SendPlayerMailResult> {
 
@@ -93,7 +89,7 @@ public final class SendPlayerMailCommand implements OwnerVerified, NxCommand<Sen
         return body;
     }
 
-    /** Non-null; {@code null} is normalized to empty (no item attachments). */
+    /** Non-null; {@code null} is normalized to empty. */
     public List<PlayerMailItem> getItems() {
         return items;
     }

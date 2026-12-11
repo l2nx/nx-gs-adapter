@@ -107,6 +107,14 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
   `enabled`), built from `app.character.item-enchant.enabled` ([`enchant-item`](009-commands/enchant-item.md) R13).
   The group is nullable: it is added after the app settings canon, so `null` comes from a host whose adapter predates
   it and reads as "no item enchant on this server", like `classChange`. The adapter's own publisher always fills it.
+- R11. Fees of app commands travel as `FeeSettings` (`enabled`, `itemTemplateId`, `itemTemplateCount`; the two values
+  `null` when unset, both set whenever `enabled`), built from the `<prefix>-fee.*` key triples of
+  [`038`](038-app-offline-sessions.md#app-settings-file) R31: `ItemEnchantSettings.attemptFee` (the fee of one enchant
+  attempt) and the new domain `mail` (`AppMailSettings`: `sendFee`, `acceptFee`) of `AppSettings`. `attemptFee` and
+  `mail` are nullable: they are added after the canon, so `null` comes from a host whose adapter predates the fee and
+  reads as "no fee on this server". Inside `mail` both groups are always present. The adapter's own publisher always
+  fills them. The snapshot carries the file as applied: a fee item the host refuses at use (unknown or not stackable,
+  038 R31) still travels as configured, and the command answers `FEATURE_DISABLED`.
 
 **Non-goals:**
 
@@ -152,6 +160,11 @@ Volume: two records per server every 5 minutes.
   of `AppSettings` (R9; the other domains are in [`038`](038-app-offline-sessions.md#settings-snapshot)).
 - `kafka.sync.settings.app.ItemEnchantSettings` (`enabled`) as the nullable `character.itemEnchant` group (R10), with
   `ItemEnchantRules itemEnchant()` on `CharacterRules` for the host.
+- `kafka.sync.settings.app.FeeSettings` (`enabled`, `itemTemplateId`, `itemTemplateCount`) as `ItemEnchantSettings.attemptFee` and
+  the two groups of `AppMailSettings` (`sendFee`, `acceptFee`), the nullable `mail` domain of `AppSettings` (R11); for
+  the host `FeeRules` on `ItemEnchantRules.attemptFee()` and on `MailRules` (`AppRules.mail()`). `AppMailSettings` is
+  not named `MailSettings`: that name is the game's own mail fee of `gamesettings` (`kafka.sync.settings.game`), a
+  different thing.
 
 ### Edge cases
 
@@ -194,7 +207,7 @@ Reconstructed from the requirements, unconfirmed by the owner unless marked:
   snapshot without a request protocol. Rejected: change detection only (an admin reload stays invisible).
 - **Values as the engine applies them** (R4): the host resolves fallbacks and derived values, so the platform never
   re-implements a configuration rule.
-- **A group added after the app settings canon is nullable** (R9, R10, [`038`](038-app-offline-sessions.md)): `null`
+- **A group added after the app settings canon is nullable** (R9, R10, R11, [`038`](038-app-offline-sessions.md)): `null`
   says "this host does not know the feature", never "off".
 
 ## Out of scope
@@ -211,3 +224,6 @@ None.
 - [`038-app-offline-sessions`](038-app-offline-sessions.md): contents of `AppSettings`.
 - [`009-commands/enchant-item.md`](009-commands/enchant-item.md): the item enchant switch `character.itemEnchant`
   (R10). Enchant applicability and chances come from `CheckEnchantItemCommand`, not from `gamesettings.enchant`.
+- [`009-commands/send-player-mail.md`](009-commands/send-player-mail.md),
+  [`009-commands/accept-mail.md`](009-commands/accept-mail.md): the mail fees `mail.sendFee`, `mail.acceptFee` (R11).
+  The game's own mail fee in adena stays `gamesettings.mail`.

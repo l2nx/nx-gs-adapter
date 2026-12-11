@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
+import app.l2nx.gs.adapter.api.kafka.commands.mail.model.PlayerMailItem;
+import app.l2nx.gs.adapter.api.kafka.commands.mail.model.SendPlayerMailRefusalReason;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonDeserializer;
@@ -14,10 +16,13 @@ import com.google.gson.JsonSerializer;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import nl.jqno.equalsverifier.EqualsVerifier;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -163,5 +168,59 @@ class SendPlayerMailCommandTest {
         assertEquals("{\"mailId\":10243,\"feeAdena\":1100}", GSON.toJson(result));
         assertEquals(10243L, result.getMailId());
         assertEquals(1100L, result.getFeeAdena());
+    }
+
+    @Nested
+    class Refusal {
+
+        @Test
+        void reasons_shouldMatchTheContractedSet() {
+            Set<String> expected = new HashSet<String>(Arrays.asList(
+                    "RECIPIENT_NOT_FOUND",
+                    "CHARACTER_BANNED",
+                    "RECIPIENT_BANNED",
+                    "CHARACTER_JAILED",
+                    "TRANSACTIONS_FORBIDDEN",
+                    "ITEM_LOCKED",
+                    "RECIPIENT_BLOCKED_SENDER",
+                    "RECIPIENT_GM_ONLY",
+                    "SELF_SEND",
+                    "TOO_MANY_ATTACHMENTS",
+                    "TOO_MANY_LINES",
+                    "ADENA_OVERFLOW",
+                    "COD_REQUIRES_ITEMS",
+                    "ITEM_NOT_TRANSFERABLE",
+                    "NOT_ENOUGH_ADENA",
+                    "INSUFFICIENT_FEE",
+                    "FEATURE_DISABLED",
+                    "RECIPIENT_INBOX_FULL",
+                    "OUTBOX_FULL",
+                    "CHARACTER_BUSY",
+                    "NOT_IN_PEACE_ZONE",
+                    "MAIL_DISABLED",
+                    "ATTACHMENTS_DISABLED",
+                    "LEVEL_TOO_LOW",
+                    "RESTORE_IN_PROGRESS",
+                    "MAIL_DELIVERY_FAILED",
+                    "OUTCOME_UNKNOWN"));
+
+            assertEquals(expected, names(SendPlayerMailRefusalReason.values()));
+        }
+
+        @Test
+        void extensionKeys_shouldBeTheWireNames() {
+            assertEquals("reason", SendPlayerMailRefusal.REASON);
+            assertEquals("itemId", SendPlayerMailRefusal.ITEM_ID);
+            assertEquals("itemTemplateId", SendPlayerMailRefusal.ITEM_TEMPLATE_ID);
+            assertEquals("itemTemplateCount", SendPlayerMailRefusal.ITEM_TEMPLATE_COUNT);
+        }
+
+        private Set<String> names(Enum<?>[] values) {
+            Set<String> names = new HashSet<String>();
+            for (Enum<?> value : values) {
+                names.add(value.name());
+            }
+            return names;
+        }
     }
 }

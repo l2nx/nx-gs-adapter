@@ -5,10 +5,7 @@ import java.time.Instant;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Payload of {@link SettingsSyncEvent} with entity name {@value #ENTITY_NAME}. The host decides every rule; this
- * snapshot only lets the platform show them.
- */
+/** Payload of {@link SettingsSyncEvent} with entity name {@value #ENTITY_NAME}. */
 public final class AppSettings {
 
     public static final String ENTITY_NAME = "appsettings";
@@ -16,13 +13,19 @@ public final class AppSettings {
     private final @Nullable AppSessionSettings appSession;
     private final CharacterSettings character;
     private final ChatSettings chat;
+    private final @Nullable AppMailSettings mail;
     private final Instant updatedAt;
 
     public AppSettings(
-            @Nullable AppSessionSettings appSession, CharacterSettings character, ChatSettings chat, Instant updatedAt) {
+            @Nullable AppSessionSettings appSession,
+            CharacterSettings character,
+            ChatSettings chat,
+            @Nullable AppMailSettings mail,
+            Instant updatedAt) {
         this.appSession = appSession;
         this.character = Objects.requireNonNull(character, "AppSettings.character is required");
         this.chat = Objects.requireNonNull(chat, "AppSettings.chat is required");
+        this.mail = mail;
         this.updatedAt = Objects.requireNonNull(updatedAt, "AppSettings.updatedAt is required");
     }
 
@@ -42,6 +45,14 @@ public final class AppSettings {
         return chat;
     }
 
+    /**
+     * {@code null}: the host adapter predates the mail fees; read as no fee on this server. The adapter's own publisher
+     * always fills it.
+     */
+    public @Nullable AppMailSettings getMail() {
+        return mail;
+    }
+
     public Instant getUpdatedAt() {
         return updatedAt;
     }
@@ -51,6 +62,7 @@ public final class AppSettings {
                 .appSession(appSession)
                 .character(character)
                 .chat(chat)
+                .mail(mail)
                 .updatedAt(updatedAt);
     }
 
@@ -66,12 +78,13 @@ public final class AppSettings {
         return Objects.equals(appSession, that.appSession)
                 && Objects.equals(character, that.character)
                 && Objects.equals(chat, that.chat)
+                && Objects.equals(mail, that.mail)
                 && Objects.equals(updatedAt, that.updatedAt);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(appSession, character, chat, updatedAt);
+        return Objects.hash(appSession, character, chat, mail, updatedAt);
     }
 
     @Override
@@ -79,6 +92,7 @@ public final class AppSettings {
         return "AppSettings[appSession=" + appSession
                 + ", character=" + character
                 + ", chat=" + chat
+                + ", mail=" + mail
                 + ", updatedAt=" + updatedAt + "]";
     }
 
@@ -86,6 +100,7 @@ public final class AppSettings {
         private @Nullable AppSessionSettings appSession;
         private @Nullable CharacterSettings character;
         private @Nullable ChatSettings chat;
+        private @Nullable AppMailSettings mail;
         private @Nullable Instant updatedAt;
 
         public Builder appSession(@Nullable AppSessionSettings appSession) {
@@ -103,13 +118,18 @@ public final class AppSettings {
             return this;
         }
 
+        public Builder mail(@Nullable AppMailSettings mail) {
+            this.mail = mail;
+            return this;
+        }
+
         public Builder updatedAt(Instant updatedAt) {
             this.updatedAt = updatedAt;
             return this;
         }
 
         public AppSettings build() {
-            return new AppSettings(appSession, character, chat, updatedAt);
+            return new AppSettings(appSession, character, chat, mail, updatedAt);
         }
     }
 }

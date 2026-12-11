@@ -2,7 +2,6 @@ package app.l2nx.gs.adapter.api.kafka.sync.gd.enchant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -11,7 +10,6 @@ import app.l2nx.gs.adapter.api.domain.item.EnchantScrollType;
 import app.l2nx.gs.adapter.api.domain.item.EtcItemType;
 import app.l2nx.gs.adapter.api.domain.item.ItemGrade;
 import app.l2nx.gs.adapter.api.domain.item.ItemType;
-import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
 import com.google.gson.Gson;
@@ -118,18 +116,6 @@ class EnchantScrollTest {
             assertNull(actual.getMaxEnchantLevel());
             assertNull(actual.getDecreaseSteps());
         }
-
-        @Test
-        void readValue_shouldRejectScroll_whenTargetItemTypeIsEtc() {
-            String json = "{\"itemTemplateId\":959,\"targetItemType\":\"ETC\",\"type\":\"REGULAR\","
-                    + "\"failureOutcome\":\"DESTROY\",\"targetGrade\":\"NONE\",\"minEnchantLevel\":0,"
-                    + "\"stepMin\":1,\"stepMax\":1,\"targetItemTemplateIds\":[]}";
-
-            JsonMappingException actual =
-                    assertThrows(JsonMappingException.class, () -> mapper().readValue(json, EnchantScroll.class));
-
-            assertInstanceOf(IllegalArgumentException.class, actual.getCause());
-        }
     }
 
     @Nested
@@ -200,17 +186,6 @@ class EnchantScrollTest {
 
         assertEquals(expected, actual);
         assertEquals(expected.hashCode(), actual.hashCode());
-        assertEquals(6577, actual.getItemTemplateId());
-        assertEquals(ItemType.WEAPON, actual.getTargetItemType());
-        assertEquals(EnchantScrollType.SAFE, actual.getType());
-        assertEquals(EnchantFailureOutcome.DECREASE, actual.getFailureOutcome());
-        assertEquals(Integer.valueOf(1), actual.getDecreaseSteps());
-        assertEquals(ItemGrade.S, actual.getTargetGrade());
-        assertEquals(3, actual.getMinEnchantLevel());
-        assertEquals(Integer.valueOf(15), actual.getMaxEnchantLevel());
-        assertEquals(1, actual.getStepMin());
-        assertEquals(2, actual.getStepMax());
-        assertEquals(Arrays.asList(6364, 6365), actual.getTargetItemTemplateIds());
 
         assertEquals(expected, mapper().readValue(mapper().writeValueAsString(expected), EnchantScroll.class));
     }

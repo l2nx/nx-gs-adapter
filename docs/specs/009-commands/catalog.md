@@ -755,7 +755,9 @@ The three instance ids are pairwise distinct; a payload breaking it, or a suppor
 **Errors.** A missing character is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
 (`EnchantItemRefusal.REASON`) from the closed enum `EnchantItemRefusalReason`: `ITEM_NOT_FOUND`,
 `MATERIAL_NOT_FOUND` are `NOT_FOUND`; `ITEM_CHANGED`, `SCROLL_NOT_APPLICABLE`, `CHARACTER_ONLINE`,
-`NO_HEADLESS_SESSION`, `STORE_OR_TRADE_OPEN`, `ACTIONS_DISABLED`, `FEATURE_DISABLED`, `CHARACTER_BUSY` are `INVALID_STATE`;
+`NO_HEADLESS_SESSION`, `STORE_OR_TRADE_OPEN`, `ACTIONS_DISABLED`, `INSUFFICIENT_FEE` (the attempt fee, embedded host;
+extensions `itemTemplateId`, `itemTemplateCount`), `FEATURE_DISABLED` (also an attempt fee whose item the host does not
+know or that is not stackable), `CHARACTER_BUSY` are `INVALID_STATE`;
 `ITEM_LOCKED`, `CHARACTER_BANNED`, `CHARACTER_JAILED` are `FORBIDDEN`; `OUTCOME_UNKNOWN` is `INTERNAL_ERROR` (a
 problem only, final, not retry-safe). A passed deadline is the rail's `COMMAND_EXPIRED`; a host without a handler, or a
 headless client profile without the enchant stage, answers `UNSUPPORTED_COMMAND`.
@@ -779,11 +781,11 @@ result then holds at most that item), `ownerVerified` (the platform sends `false
 
 **Result** (`CheckEnchantItemResult`)
 
-| Field            | Type                    | Notes                                                                                                                        |
-| ---------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `scrollType`     | `EnchantScrollType?`    | `REGULAR`, `BLESSED`, `SAFE`, `CURSED`; `null` when the host does not disclose it before an attempt                                    |
-| `failureOutcome` | `EnchantFailureOutcome?`| What a failure with this scroll (and support item) does to the item; `null` as `scrollType`                                  |
-| `targets`        | `List<EnchantTarget>`   | `{itemId, itemTemplateId, enchantLevel, successChancePercent?}`; chance `0..100`, `null` when not disclosed; empty when none |
+| Field            | Type                     | Notes                                                                                                                        |
+| ---------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `scrollType`     | `EnchantScrollType?`     | `REGULAR`, `BLESSED`, `SAFE`, `CURSED`; `null` when the host does not disclose it before an attempt                          |
+| `failureOutcome` | `EnchantFailureOutcome?` | What a failure with this scroll (and support item) does to the item; `null` as `scrollType`                                  |
+| `targets`        | `List<EnchantTarget>`    | `{itemId, itemTemplateId, enchantLevel, successChancePercent?}`; chance `0..100`, `null` when not disclosed; empty when none |
 
 **Errors.** As `EnchantItemCommand`, limited to `MATERIAL_NOT_FOUND`, `CHARACTER_ONLINE`, `NO_HEADLESS_SESSION`,
 `FEATURE_DISABLED`, `CHARACTER_BANNED`, `CHARACTER_JAILED`, `CHARACTER_BUSY` and the rail's `COMMAND_EXPIRED`,
@@ -870,16 +872,17 @@ enforced on the platform, the host does not gate mail by quota. Full contract:
 | `mailId`   | `long` | Created mail                                       |
 | `feeAdena` | `long` | Adena the host charged (host-defined fee; never 0) |
 
-**Errors** — `extensions.reason` per status (full table in the command spec):
+**Errors** — `extensions.reason` per status (`SendPlayerMailRefusalReason`, extension keys `SendPlayerMailRefusal`;
+full table in the command spec):
 
-| Status              | Reasons                                                                                                                                                                                                                                                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NOT_FOUND`         | `RECIPIENT_NOT_FOUND` (also a recipient pending deletion)                                                                                                                                                                                                                                                                                        |
-| `FORBIDDEN`         | `CHARACTER_BANNED`, `RECIPIENT_BANNED`, `CHARACTER_JAILED`, `TRANSACTIONS_FORBIDDEN`, `ITEM_LOCKED`, `RECIPIENT_BLOCKED_SENDER`, `RECIPIENT_GM_ONLY`                                                                                                                                                                                             |
-| `VALIDATION_FAILED` | `SELF_SEND`, `TOO_MANY_ATTACHMENTS`, `TOO_MANY_LINES`, `ADENA_OVERFLOW`, `COD_REQUIRES_ITEMS`, `ITEM_NOT_TRANSFERABLE`; malformed command, carrying a `field` extension instead of a reason (null required field, id out of `int` range, bad count, duplicate `itemId`, adena stack in `items`, text outside the allowlist, title/body too long) |
-| `INVALID_STATE`     | `NOT_ENOUGH_ADENA`, `RECIPIENT_INBOX_FULL`, `OUTBOX_FULL`, `CHARACTER_BUSY`, `NOT_IN_PEACE_ZONE` (attachments while the sender, online or by its last known position, is outside a peace zone), `MAIL_DISABLED`, `ATTACHMENTS_DISABLED`, `LEVEL_TOO_LOW`, `RESTORE_IN_PROGRESS`                                                                  |
-| `COMMAND_EXPIRED`   | its own status; `deadline` passed, nothing changed                                                                                                                                                                                                                                                                                               |
-| `INTERNAL_ERROR`    | `MAIL_DELIVERY_FAILED` (dirty rollback / persist failure); `OUTCOME_UNKNOWN` for a replay that finds the first attempt in flight (platform holds its guard, not retry-safe)                                                                                                                                                                      |
+| Status              | Reasons                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NOT_FOUND`         | `RECIPIENT_NOT_FOUND` (also a recipient pending deletion)                                                                                                                                                                                                                                                                                                                                                                                        |
+| `FORBIDDEN`         | `CHARACTER_BANNED`, `RECIPIENT_BANNED`, `CHARACTER_JAILED`, `TRANSACTIONS_FORBIDDEN`, `ITEM_LOCKED`, `RECIPIENT_BLOCKED_SENDER`, `RECIPIENT_GM_ONLY`                                                                                                                                                                                                                                                                                             |
+| `VALIDATION_FAILED` | `SELF_SEND`, `TOO_MANY_ATTACHMENTS`, `TOO_MANY_LINES`, `ADENA_OVERFLOW`, `COD_REQUIRES_ITEMS`, `ITEM_NOT_TRANSFERABLE`; malformed command, carrying a `field` extension instead of a reason (null required field, id out of `int` range, bad count, duplicate `itemId`, adena stack in `items`, text outside the allowlist, title/body too long)                                                                                                 |
+| `INVALID_STATE`     | `NOT_ENOUGH_ADENA`, `INSUFFICIENT_FEE` (the app's send fee; + `itemTemplateId`, `itemTemplateCount`), `FEATURE_DISABLED` (the send fee's item unknown to the host or not stackable), `RECIPIENT_INBOX_FULL`, `OUTBOX_FULL`, `CHARACTER_BUSY`, `NOT_IN_PEACE_ZONE` (attachments while the sender, online or by its last known position, is outside a peace zone), `MAIL_DISABLED`, `ATTACHMENTS_DISABLED`, `LEVEL_TOO_LOW`, `RESTORE_IN_PROGRESS` |
+| `COMMAND_EXPIRED`   | its own status; `deadline` passed, nothing changed                                                                                                                                                                                                                                                                                                                                                                                               |
+| `INTERNAL_ERROR`    | `MAIL_DELIVERY_FAILED` (dirty rollback / persist failure); `OUTCOME_UNKNOWN` for a replay that finds the first attempt in flight (platform holds its guard, not retry-safe)                                                                                                                                                                                                                                                                      |
 
 ---
 
@@ -915,16 +918,17 @@ released. Full contract: [`accept-mail.md`](accept-mail.md).
 | `codPaidAdena`    | `long`                   | COD paid to the sender; `0` without COD                                   |
 | `receiveFeeAdena` | `long`                   | Receive fee the host charged; `0` when none                               |
 
-**Errors** — `extensions.reason` per status (`WellKnownAcceptMailReasons`; full table in the command spec):
+**Errors** — `extensions.reason` per status (`AcceptMailRefusalReason`, extension keys `AcceptMailRefusal`; full table
+in the command spec):
 
-| Status              | Reasons                                                                                                                                                                                                                                                                                                                     |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOT_FOUND`         | `MAIL_NOT_FOUND` (also a different recipient, sender or COD)                                                                                                                                                                                                                                                                |
-| `FORBIDDEN`         | `CHARACTER_BANNED`, `TRANSACTIONS_FORBIDDEN`, `ITEM_LOCKED`, `RECEIVE_FORBIDDEN`                                                                                                                                                                                                                                            |
-| `INVALID_STATE`     | `NO_ATTACHMENTS`, `INVENTORY_FULL` (+ `requiredSlots`, `freeSlots`), `OVERWEIGHT` (+ `requiredWeight`, `freeWeight`), `NOT_ENOUGH_ADENA` (+ `requiredAdena`, `availableAdena`), `ADENA_OVERFLOW`, `RECEIVE_FEE_REQUIRED` (+ `feeAdena`), `RECEIVER_DATA_UNAVAILABLE`, `CHARACTER_BUSY`, `STORE_OPEN`, `RESTORE_IN_PROGRESS` |
-| `VALIDATION_FAILED` | malformed command, carrying a `field` extension                                                                                                                                                                                                                                                                             |
-| `COMMAND_EXPIRED`   | its own status; `deadline` passed, nothing changed                                                                                                                                                                                                                                                                          |
-| `INTERNAL_ERROR`    | `OUTCOME_UNKNOWN` (replay finds the first attempt in flight, or the commit outcome is unknown; platform holds its guard, not retry-safe). A problem only, no payload: the caller treats an accept as done only on status `OK`                                                                                               |
+| Status              | Reasons                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NOT_FOUND`         | `MAIL_NOT_FOUND` (also a different recipient, sender or COD)                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `FORBIDDEN`         | `CHARACTER_BANNED`, `TRANSACTIONS_FORBIDDEN`, `ITEM_LOCKED`, `RECEIVE_FORBIDDEN`                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `INVALID_STATE`     | `NO_ATTACHMENTS`, `INVENTORY_FULL` (+ `requiredSlots`, `freeSlots`), `OVERWEIGHT` (+ `requiredWeight`, `freeWeight`), `NOT_ENOUGH_ADENA` (+ `requiredAdena`, `availableAdena`), `INSUFFICIENT_FEE` (the app's accept fee; + `itemTemplateId`, `itemTemplateCount`), `FEATURE_DISABLED` (the accept fee's item unknown to the host or not stackable), `ADENA_OVERFLOW`, `RECEIVE_FEE_REQUIRED` (+ `feeAdena`), `RECEIVER_DATA_UNAVAILABLE`, `CHARACTER_BUSY`, `STORE_OPEN`, `RESTORE_IN_PROGRESS` |
+| `VALIDATION_FAILED` | malformed command, carrying a `field` extension                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `COMMAND_EXPIRED`   | its own status; `deadline` passed, nothing changed                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `INTERNAL_ERROR`    | `OUTCOME_UNKNOWN` (replay finds the first attempt in flight, or the commit outcome is unknown; platform holds its guard, not retry-safe). A problem only, no payload: the caller treats an accept as done only on status `OK`                                                                                                                                                                                                                                                                    |
 
 An active jail sanction is `RECEIVE_FORBIDDEN` regardless of the receiver's location. A receiver with an open
 store at the keyboard is `STORE_OPEN` (close the store first); an offline trader with an open store MAY accept.
@@ -957,7 +961,7 @@ charges nothing: no `idempotencyKey`, no `deadline`, not `OwnerVerified`. Idempo
 typed payload. There is no `ReadMailResult` class; that name is only the routing name the reply travels under
 (`{X}Command` → `{X}Result`).
 
-**Errors** — `extensions.reason` per status (`WellKnownReadMailReasons`):
+**Errors** — `extensions.reason` (`ReadMailRefusal.REASON`) per status (`ReadMailRefusalReason`):
 
 | Status              | Reasons                                                            |
 | ------------------- | ------------------------------------------------------------------ |
@@ -1817,7 +1821,7 @@ to players yet, so the contract is changed directly, with no deprecated fields a
 - Rollout: release the api, then the platform, then the hosts; a host that has not restarted answers
   `UNSUPPORTED_COMMAND` for the new commands.
 
-### Changes of api `0.160.0` (enchant registry)
+### Changes of api `0.160.0` (enchant registry, fees of app commands)
 
 - **Breaking (source and binary, wire unchanged):** `EnchantFailureOutcome` and `EnchantScrollType` move from
   `item.enchant.model` to `domain.item`, shared with the gd-sync enchant registry
@@ -1825,4 +1829,30 @@ to players yet, so the contract is changed directly, with no deprecated fields a
 - **Breaking (wire type and source):** `ListEnchantTargetsCommand` / `ListEnchantTargetsResult` renamed
   `CheckEnchantItemCommand` / `CheckEnchantItemResult` (a check of `EnchantItemCommand`, as `CheckOfflineFishingCommand`;
   owner, 2026-12-11). No host handled the old type in production, so no straddle.
-- Rollout: consumers fix imports when they bump the api; the wire changes only by the command rename.
+- Added (additive on the wire, closed vocabulary): `EnchantItemRefusalReason.INSUFFICIENT_FEE` (`INVALID_STATE`), the
+  enchant attempt fee ([`enchant-item.md`](enchant-item.md) R16), with the extension keys
+  `EnchantItemRefusal.ITEM_TEMPLATE_ID` / `ITEM_TEMPLATE_COUNT` (the fee asked for). A closed value: the platform enum
+  knows it before a host sends it (api, platform, host). `FEATURE_DISABLED` also covers an attempt fee whose item the
+  host does not know or that is not stackable.
+- **Breaking (source, wire unchanged):** the mail refusal vocabularies become enums, the family being touched by the
+  fees (the `WellKnown*` canon): `WellKnownSendPlayerMailReasons` is replaced by `SendPlayerMailRefusalReason` (reasons)
+  and `SendPlayerMailRefusal` (extension keys `REASON`, `ITEM_ID`, `ITEM_TEMPLATE_ID`, `ITEM_TEMPLATE_COUNT`);
+  `WellKnownAcceptMailReasons` by `AcceptMailRefusalReason` and `AcceptMailRefusal` (the former `EXT_*` keys without the
+  prefix, plus `ITEM_TEMPLATE_ID`, `ITEM_TEMPLATE_COUNT`); `WellKnownReadMailReasons` by `ReadMailRefusalReason` and
+  `ReadMailRefusal` (`REASON`). The tokens stay; consumers switch from string constants to
+  `Enum.name()` and still tolerate a token they do not know. No `@Deprecated` copy.
+- **Breaking (source and binary, wire unchanged):** `PlayerMailItem` moves from `kafka.commands.mail` to
+  `kafka.commands.mail.model`, next to `MailItem`.
+- Added (additive on the wire): `INSUFFICIENT_FEE` (`INVALID_STATE`, extensions `itemTemplateId`, `itemTemplateCount`)
+  and `FEATURE_DISABLED` (`INVALID_STATE`, a fee item the host cannot charge) in both mail enums, the app's send and
+  accept fees ([`send-player-mail.md`](send-player-mail.md) R13, [`accept-mail.md`](accept-mail.md) R20). Results
+  unchanged.
+- **Breaking (source):** fees in the app settings ([`../038-app-offline-sessions.md`](../038-app-offline-sessions.md)
+  R31): `ItemEnchantSettings` takes `attemptFee` (`FeeSettings`: `enabled`, `itemTemplateId`, `itemTemplateCount`;
+  nullable), `AppSettings` takes the nullable domain
+  `mail` (`AppMailSettings`: `sendFee`, `acceptFee`); code calling these constructors adds the argument or uses the
+  builders. `AppRules` gains `mail()` (`MailRules`) and `ItemEnchantRules.attemptFee()` (`FeeRules`). Keys
+  `app.character.item-enchant.attempt-fee.*`, `app.mail.send-fee.*`, `app.mail.accept-fee.*` (each `enabled`,
+  `item-template-id`, `item-template-count`), off by default.
+- Rollout: consumers fix imports when they bump the api; the wire changes only by the command rename and the added
+  fields and tokens. The platform takes the api and reads `attemptFee` / `mail` as nullable before the hosts restart.

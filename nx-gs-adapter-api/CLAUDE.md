@@ -121,7 +121,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   spec 005 R12; runtime-sync-core 0.7.0+, spec 006 R5 SC1): consumers order the sync streams against command replies
   stamped with the host time of a change (`BanResult.observedAt`) by it, on one host clock.
 - **Closed vocabularies are enums, constant name on the wire.** `ActivityType`, `CharacterLockType` (`domain.character`),
-  `SessionSource`, `LogoutReason`, `KillerType`, `NpcRespawnStatus`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`, `TeleportRefusalReason`, `AutoHuntRefusalReason`, `EnchantItemRefusalReason`, `AutoHuntTargetMode`, `AutoHuntRangePreset`, `AutoHuntAoeMode`,
+  `SessionSource`, `LogoutReason`, `KillerType`, `NpcRespawnStatus`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`, `TeleportRefusalReason`, `AutoHuntRefusalReason`, `EnchantItemRefusalReason`, `SendPlayerMailRefusalReason`, `AcceptMailRefusalReason`, `ReadMailRefusalReason`, `AutoHuntTargetMode`, `AutoHuntRangePreset`, `AutoHuntAoeMode`,
   `SendChatMessageRefusalReason`, `ItemSource`, `ExperienceSource`, `ClanSubunitType`, `Chronicle` (identity only, no behaviour: the names
   are the platform's stored `game_servers.chronicle` values, chronicle-dependent player wording is platform data), `ItemSkillType` (item-template and item-option
   skills: the pairing of `chancePercent` / `minEnchantLevel` with the type is checked by the builders only, spec 030
@@ -209,10 +209,10 @@ They all live here so a host provider depends on the contracts artifact alone.
   nullable `usage` (`ActivityUsage`) on an allowed and on a refused check once the host found the character. The `CommandStatus`
   per reason is on the enum.
 - **App settings follow one canon** (spec 038, App settings file): the `AppSettings` root holds only domains
-  (`appSession`, `character`, `chat`) and `updatedAt`; a domain holds shared fields and feature groups; a feature group
+  (`appSession`, `character`, `chat`, `mail`) and `updatedAt`; a domain holds shared fields and feature groups; a feature group
   holds every field of the feature, `enabled` included; the key, the snapshot field and the `AppRules` getter share one
   path. Never a root field, a flag list or a feature prefix in a field name; only a group added after the canon is
-  nullable (`character.classChange`, `character.itemEnchant`), plus the `appSession` domain: `null` from a host that runs no app sessions, read
+  nullable (`character.classChange`, `character.itemEnchant`, `character.itemEnchant.attemptFee`, the `mail` domain), plus the `appSession` domain: `null` from a host that runs no app sessions, read
   as "no app sessions on this server" (038 R29), so consumers null-check it.
 - **Revive refusals** carry `reason` (`ReviveRefusal.REASON`, a `ReviveRefusalReason` name), a separate vocabulary from
   the app-session one; `ReviveCharacterCommand.restartPoint` stays a `String` (open `RestartPoint`), so an older host
@@ -234,6 +234,15 @@ They all live here so a host provider depends on the contracts artifact alone.
   (teleport, auto hunt, enchant), no deprecated copy. `OUTCOME_UNKNOWN` is final: the command is never resent. The
   list reply's `scrollType`, `failureOutcome` and `successChancePercent` are `null` when the host cannot disclose them
   before an attempt (spec `009-commands/enchant-item.md`).
+- **Mail refusals** carry `reason` (`SendPlayerMailRefusal.REASON` / `AcceptMailRefusal.REASON`, a
+  `SendPlayerMailRefusalReason` / `AcceptMailRefusalReason` name) and the numbers under the constants of the same
+  classes; the enums replaced the `WellKnown*` string classes, the wire tokens are unchanged, a reader tolerates an
+  unknown one.
+- **App fees** (`FeeRules` / `FeeSettings`: `character.itemEnchant.attemptFee`, `mail.sendFee`, `mail.acceptFee`) are
+  taken by the host inside the command, in the same unit of work as the action and its receipt; a character that cannot
+  pay is refused with `INSUFFICIENT_FEE` (`itemTemplateId` / `itemTemplateCount` extensions) before anything is taken,
+  an unknown or non-stackable fee item refuses the paid command with `FEATURE_DISABLED`, never runs it free. The api
+  holds no item knowledge (specs `009-commands/enchant-item.md`, `send-player-mail.md`, `accept-mail.md`).
 - **Class-change refusals** carry `reason` (`ClassChangeRefusal.REASON`, a `ClassChangeRefusalReason` name), a vocabulary
   of their own; `ChangeCharacterClassCommand.clazz` is a `CharacterClassRef`, never a numeric id or a slot. Gson
   bypasses the ref's constructor, so a token this api lacks arrives as a ref whose `clazz` or `tier` is `null`: the host
