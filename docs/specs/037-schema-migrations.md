@@ -87,12 +87,15 @@ migration framework into the host.
   the lock is an operator action, the adapter does not force-release a lock it did not take.
 - **Existing `l2nx_command_receipts` without `steps_done_at`:** the column is added; with the column present the change
   is marked run.
+- **`l2nx_offline_sessions.result_sequence` added by hand** (an operator ahead of a host release that forgot the
+  db-migrations bump): `0023` (MariaDB/MySQL) and `0024` (PostgreSQL) are marked run. Their `sqlCheck` reads
+  `information_schema` of the current schema only, so another game server's database on the same instance does not
+  count; the migrator allows `sqlCheck` for this changelog, the only one it reads.
 - **Existing `l2nx_command_receipts` with `TIMESTAMP` columns (MariaDB/MySQL):** `0007` converts `created_at`,
   `completed_at` and `steps_done_at` to `DATETIME` under a `+00:00` session, so legacy values become UTC wall time, and
   restores the session zone afterwards (a failed `ALTER` leaves that one pooled connection on `+00:00`; the migration
   failure stops the start anyway). It runs once on every MariaDB/MySQL database: on a fresh `DATETIME` table the
-  `ALTER` changes nothing, which is why it carries no precondition (Liquibase 5 disables `sqlCheck` by default).
-  PostgreSQL skips it. See [`040`](040-command-receipts.md).
+  `ALTER` changes nothing, which is why it carries no precondition. PostgreSQL skips it. See [`040`](040-command-receipts.md).
 - **Host changelog also touches an adapter-owned `l2nx_*` table:** unsupported. The adapter owns the tables its
   changelog creates from this spec onward and does not look at the host's changelog. A host's own `l2nx_*` tables
   under its own changelog are allowed (R10).
@@ -112,7 +115,8 @@ from `NxAdapter.migrateSchema()` when the host calls it early, otherwise from `s
   latch) and its place in the startup sequence.
 - `nx-gs-db-migrations` - resource-only module: the XML root changelog and the formatted SQL files it includes. No
   code, no Liquibase dependency.
-- `nx-gs-db-migrator-liquibase5` - Java 17+ wrapper, `compileOnly` Liquibase 5.x (5.0.0 requires Java 17).
+- `nx-gs-db-migrator-liquibase5` - Java 17+ wrapper, `compileOnly` Liquibase 5.x (5.0.0 requires Java 17) and
+  `compileOnly` `nx-gs-adapter-api`: its POM must not pin an api newer than the host's core, which Gradle would pick.
 
 ### Key components
 

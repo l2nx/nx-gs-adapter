@@ -4,7 +4,7 @@ plugins {
     signing
 }
 
-version = findProperty("${project.name}.version") as String? ?: "0.2.2"
+version = findProperty("${project.name}.version") as String? ?: "0.2.3"
 
 java {
     withSourcesJar()
@@ -22,10 +22,11 @@ repositories {
 }
 
 dependencies {
-    api(project(":nx-gs-adapter-api"))
+    compileOnly(project(":nx-gs-adapter-api"))
     implementation(project(":nx-gs-db-migrations"))
     compileOnly(libs.liquibase.core)
 
+    testImplementation(project(":nx-gs-adapter-api"))
     testImplementation(libs.liquibase.core)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)

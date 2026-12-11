@@ -49,6 +49,12 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
         return false;
     }
 
+    private String resultSequenceChangeset() {
+        return mysqlFamily()
+                ? "0023-offline-sessions-result-sequence"
+                : "0024-offline-sessions-result-sequence-postgresql";
+    }
+
     private int changesetCount() {
         return mysqlFamily() ? 19 : 18;
     }
@@ -103,7 +109,7 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
                             ? "0022-offline-sessions-user-indexes-mariadb-mysql"
                             : "0021-offline-sessions-user-indexes-postgresql",
                     "EXECUTED");
-            expected.put("0023-offline-sessions-result-sequence", "EXECUTED");
+            expected.put(resultSequenceChangeset(), "EXECUTED");
             assertEquals(expected, actual);
             assertTrue(columnExists(RECEIPTS, "steps_done_at"));
         }
@@ -283,6 +289,36 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
     }
 
     @Nested
+    class ResultSequence {
+
+        @Test
+        void migrate_shouldMarkRun_whenColumnWasAddedByHand() throws Exception {
+            new Liquibase5SchemaMigrator().migrate(source());
+            execute("DELETE FROM " + CHANGELOG + " WHERE id = '" + resultSequenceChangeset() + "'");
+
+            new Liquibase5SchemaMigrator().migrate(source());
+
+            assertEquals("MARK_RAN", changelog().get(resultSequenceChangeset()));
+            assertTrue(columnExists(SESSIONS, "result_sequence"));
+        }
+
+        @Test
+        void migrate_shouldAddColumn_whenAnotherSchemaAlreadyHasIt() throws Exception {
+            assumeTrue(mysqlFamily(), "one database per schema on MariaDB/MySQL is where game servers share a server");
+            asRoot("CREATE DATABASE IF NOT EXISTS other_server");
+            asRoot("CREATE TABLE IF NOT EXISTS other_server." + SESSIONS + " (result_sequence INT NULL)");
+            try {
+                new Liquibase5SchemaMigrator().migrate(source());
+            } finally {
+                asRoot("DROP DATABASE other_server");
+            }
+
+            assertEquals("EXECUTED", changelog().get(resultSequenceChangeset()));
+            assertTrue(columnExists(SESSIONS, "result_sequence"));
+        }
+    }
+
+    @Nested
     class UtcDatetime {
 
         @Test
@@ -389,6 +425,15 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
     protected void execute(String sql) throws SQLException {
         try (Connection c = source().getConnection();
                 Statement st = c.createStatement()) {
+            st.execute(sql);
+        }
+    }
+
+    private void asRoot(String sql) throws SQLException {
+        JdbcDatabaseContainer<?> c = container();
+        try (Connection connection =
+                        new TestConnectionSource(c.getJdbcUrl(), "root", c.getPassword()).getConnection();
+                Statement st = connection.createStatement()) {
             st.execute(sql);
         }
     }

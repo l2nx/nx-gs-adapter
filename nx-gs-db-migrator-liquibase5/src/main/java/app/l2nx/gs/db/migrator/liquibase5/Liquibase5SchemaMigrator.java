@@ -163,7 +163,8 @@ public final class Liquibase5SchemaMigrator implements SchemaMigrator {
         pin(values, GlobalConfiguration.ALLOW_DUPLICATED_CHANGESETS_IDENTIFIERS, Boolean.FALSE);
         pin(values, GlobalConfiguration.ALLOW_CUSTOM_CHANGE, Boolean.FALSE);
         pin(values, GlobalConfiguration.ALLOW_EXECUTE_COMMAND, Boolean.FALSE);
-        pin(values, GlobalConfiguration.ALLOW_SQL_PRECONDITION, Boolean.FALSE);
+        // the only changelog is the adapter's own (external paths are off); 0023 skips a column added by hand
+        pin(values, GlobalConfiguration.ALLOW_SQL_PRECONDITION, Boolean.TRUE);
         pin(values, GlobalConfiguration.ALLOW_EXTERNAL_CHANGELOG_PATHS, Boolean.FALSE);
         pin(values, GlobalConfiguration.ALLOW_PARENT_DIRECTORY_REFERENCES, Boolean.FALSE);
         pin(values, GlobalConfiguration.ALLOW_INCLUDE_ALL_CLASSES, Boolean.FALSE);
