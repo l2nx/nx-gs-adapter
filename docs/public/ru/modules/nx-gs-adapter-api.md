@@ -41,7 +41,8 @@ Java 8. Тег релиза `api/vX.Y.Z`. Версии — на
 Провайдеры игровых данных: `ItemTemplateProvider`, `NpcTemplateProvider`, `SkillProvider`, `RecipeTemplateProvider`,
 `ArmorSetTemplateProvider`, `SoulCrystalProvider`, `ExperienceLevelProvider`, `ClassTemplateProvider`,
 `InstanceTemplateProvider`, `GearScoreRulesetProvider`, `ItemOptionProvider`, `AugmentationTargetGroupProvider`,
-`LifeStoneProvider`, `FishingBaitProvider`, `FishingRodProvider`, `FishingShotProvider`, `LocationProvider`.
+`LifeStoneProvider`, `FishingBaitProvider`, `FishingRodProvider`, `FishingShotProvider`, `LocationProvider`,
+`EnchantScrollProvider`, `EnchantSupportItemProvider`.
 
 Пока данные не загружены, провайдер возвращает `null` из `snapshot()`. Пустая коллекция (пустой `Optional` у
 `GearScoreRulesetProvider`) значит, что каталог пуст, и платформа удаляет все строки этой сущности для сервера.
@@ -58,6 +59,11 @@ Java 8. Тег релиза `api/vX.Y.Z`. Версии — на
 (у опций аугментации и заточки одно пространство id), группы шаблонов предметов с одинаковым роллом и каждый life
 stone с группами, которые он принимает, и вероятностью каждой опции по слотам. Эти вероятности сервер считает своим же
 кодом ролла; платформа хранит их как есть.
+
+Два провайдера заточки описывают реестр заточки сервера: каждый предмет, который движок принимает в окне заточки как
+свиток заточки или предмет поддержки заточки, с типом предмета и грейдом, которые он точит, и уровнями заточки, которые
+он принимает. Тот же реестр задаёт шаблону предмета подтип заточки: `ItemTemplate.etcItemType` предмета из реестра —
+это `etcItemType()` его записи, а материал заточки вне реестра отправляется как `SCROLL` или `NONE`.
 
 `GameSettingsProvider` отдаёт конфигурацию движка в том виде, в каком движок её применяет (пределы заточки, лимиты
 атрибутов, сборы почты, сбор офлайн-режима частного магазина, лимиты рыбалки), чтобы платформа знала правила сервера.

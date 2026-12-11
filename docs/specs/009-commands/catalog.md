@@ -1816,3 +1816,10 @@ to players yet, so the contract is changed directly, with no deprecated fields a
   ([`enchant-item.md`](enchant-item.md) › Rollout).
 - Rollout: release the api, then the platform, then the hosts; a host that has not restarted answers
   `UNSUPPORTED_COMMAND` for the new commands.
+
+### Changes of api `0.160.0` (enchant registry, planned)
+
+- **Breaking (source and binary, wire unchanged):** `EnchantFailureOutcome` and `EnchantScrollType` move from
+  `item.enchant.model` to `domain.item`, shared with the gd-sync enchant registry
+  ([`../030-gamedata-sync/enchant-contract.md`](../030-gamedata-sync/enchant-contract.md) §2). Constants unchanged.
+- Rollout: consumers fix imports when they bump the api; nothing on the wire changes.

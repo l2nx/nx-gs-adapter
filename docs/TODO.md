@@ -33,3 +33,4 @@ removes its line.
 - [#83](https://github.com/l2nx/nx-gs-adapter/issues/83) Character log events into the `character` event family
 - [nx-gameservers#278](https://github.com/l2nx/nx-gameservers/issues/278) Clan war sync
 - [nx-gameservers#279](https://github.com/l2nx/nx-gameservers/issues/279) Clan member rank and clan privileges
+- [#87](https://github.com/l2nx/nx-gs-adapter/issues/87) Canonize the remaining EtcItemType values

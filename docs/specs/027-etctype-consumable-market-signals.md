@@ -82,11 +82,29 @@ identical items/prices still changed the hash and the host book-snapshot publish
 publisher was removed with 039; the hasher and `nx-gs-commons` `OfferRow` (the pre-hash intermediate
 representation, same field) remain only until the cleanup tracked in `docs/TODO.md` §14.
 
+## 5. `EtcItemType` — canonical enchant subtypes (api 0.160.0, planned)
+
+Four glossary-named constants replace the engine's enchant tokens: `ENCHANT_SCROLL_WEAPON`, `ENCHANT_SCROLL_ARMOR`,
+`ENCHANT_SUPPORT_ITEM_WEAPON`, `ENCHANT_SUPPORT_ITEM_ARMOR`. An item template carries one of them exactly when the
+server's enchant registry holds the item, and the value comes from that registry record; enchant material outside the
+registry is demoted to `SCROLL` / `NONE`. The rule, the registry entities and the full value mapping are in
+[`030-gamedata-sync/enchant-contract.md`](030-gamedata-sync/enchant-contract.md) §4.
+
+**Breaking (wire):** the eight replaced constants are removed in the same release, with no `@Deprecated` copy:
+`SCROLL_ENCHANT_WEAPON`, `SCROLL_ENCHANT_ARMOR`, `BLESS_SCROLL_ENCHANT_WEAPON`, `BLESS_SCROLL_ENCHANT_ARMOR`,
+`ANCIENT_CRYSTAL_ENCHANT_WEAPON`, `ANCIENT_CRYSTAL_ENCHANT_ARMOR`, `SCROLL_INC_ENCHANT_PROP_WEAPON`,
+`SCROLL_INC_ENCHANT_PROP_ARMOR`. A host on the new release sends only the canonical values. Until every game server
+runs such a host, the platform reads the old tokens with its own legacy mapping in the gd consumer and its readers (the
+market category bar included) accept old and new values (enchant-contract §6).
+`SCROLL_ENCHANT_ATTR` and the other constants are unchanged. `ItemTemplate.type` is now typed `ItemType` (renamed from
+`ItemClass`, values and wire unchanged).
+
 ## Compatibility
 
-All four changes are additive — new enum constants, new nullable fields, new command/result/vocab
+The four changes of §1-§4 are additive — new enum constants, new nullable fields, new command/result/vocab
 types. No existing wire shape changes meaning; an older consumer ignores unknown fields, an older
-producer simply never sets them. Ships in the same `api/vX.Y.Z` release as the other three.
+producer simply never sets them. They ship in one `api/vX.Y.Z` release. §5 is a later, breaking release with its own
+rollout (enchant-contract §6).
 
 ## Links
 

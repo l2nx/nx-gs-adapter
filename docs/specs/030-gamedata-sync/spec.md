@@ -4,6 +4,7 @@
 
 Spec for the `:nx-gs-gd-sync-core` module. Covers what the module publishes and how, the
 host-readiness contract added in gd-sync `0.11.0` / api `0.83.0`, and the item-skill, soul-crystal and reduced-consumption stat contract (§8).
+The enchant registry and the item subtype rule are in [`enchant-contract.md`](enchant-contract.md).
 
 Cross-repo: the host integration (Tier-2 providers + readiness signal), `nx-gamedata` (platform consumer of
 the `gd` stream: `nx-gamedata/docs/specs/015-l2-gamedata-storage-v3-design.md` §29,
@@ -12,12 +13,13 @@ the `gd` stream: `nx-gamedata/docs/specs/015-l2-gamedata-storage-v3-design.md` �
 `entityName` → topic map).
 
 Issues: [l2nx/nx-gs-adapter#8](https://github.com/l2nx/nx-gs-adapter/issues/8) (readiness),
-[l2nx/nx-platform#81](https://github.com/l2nx/nx-platform/issues/81) (item-skill type, soul crystal, §8).
+[l2nx/nx-platform#81](https://github.com/l2nx/nx-platform/issues/81) (item-skill type, soul crystal, §8),
+[l2nx/nx-gamedata#87](https://github.com/l2nx/nx-gamedata/issues/87) (enchant registry, item type and subtype).
 
 ## Summary
 
 Each gd catalog the host loads (items, npcs, skills, recipes, armor sets, soul crystals, classes, instances, the
-augmentation and fishing catalogs, gear score, experience levels) has one Tier-2 provider SPI. The gd-sync module
+augmentation, fishing and enchant catalogs, gear score, experience levels) has one Tier-2 provider SPI. The gd-sync module
 pulls a full snapshot from every registered provider and publishes it as one burst per entity: an `UPSERT` record per
 aggregate, then a `SNAPSHOT_COMPLETE` marker with the count (§1). The platform consumer upserts the records and, on
 the marker, deletes the rows of that entity the burst did not carry (§7). Bursts run at connect, on a host
@@ -31,7 +33,10 @@ real, empty catalog and wipes the entity on the platform.
 The wire describes the game, not the engine: when an item or an option brings a skill, the type of that grant is the
 closed `ItemSkillType` vocabulary plus the engine token beside it, one vocabulary for both (§8.1). The soul-crystal
 leveling chain is the `soulcrystal` entity keyed by the crystal's item template (§8.3). A weapon's reduced soulshot
-and MP consumption travel as four `Stat` keys of its item stats (§8.4).
+and MP consumption travel as four `Stat` keys of its item stats (§8.4). An item template's `type` is the closed
+`ItemType` (`WEAPON` / `ARMOR` / `ETC`); its enchant subtype comes only from the enchant registry record of the item, so
+the `enchantscroll` / `enchantsupportitem` entities and the item template never disagree
+([`enchant-contract.md`](enchant-contract.md) §4).
 
 ```mermaid
 flowchart TB
@@ -87,6 +92,8 @@ its snapshot accessor and primary-key extractor, so adding an entity is one regi
 | `fishingrod`              | `FishingRodProvider`              | `rod.itemTemplateId`                   |
 | `fishingshot`             | `FishingShotProvider`             | `shot.itemTemplateId`                  |
 | `location`                | `LocationProvider`                | position in the burst (diagnostic)     |
+| `enchantscroll`           | `EnchantScrollProvider`           | `scroll.itemTemplateId`                |
+| `enchantsupportitem`      | `EnchantSupportItemProvider`      | `supportItem.itemTemplateId`           |
 
 The `location` entity (world places: tree, levels, marker, pieces as polygon rings with a Z slice, keyed by the
 writer's source keys) is specified in [`location-contract.md`](location-contract.md); the platform applies its snapshot
@@ -94,6 +101,11 @@ whole on `SNAPSHOT_COMPLETE`.
 
 [done] The fishing gear entities (`fishingbait`, `fishingrod`, `fishingshot`): implemented in the adapter, not yet
 released. Their DTOs are specified in [`fishing-gear-contract.md`](fishing-gear-contract.md).
+
+The enchant registry entities (`enchantscroll`, `enchantsupportitem`; planned for api 0.160.0 / gd-sync 0.21.0) are
+specified in [`enchant-contract.md`](enchant-contract.md), together with the rule that the `ENCHANT_*` item subtype of
+an `itemtemplate` record comes only from `etcItemType()` of its registry record, read from the same host registry
+object.
 
 `classtemplate` records are identified by `clazz` (a `CharacterClassRef`: token + tier) + race and point at their
 parent by `parentClazz`, the parent's `CharacterClassRef` ([`022`](../022-class-canonicalization.md) §4). The `pk`
@@ -668,6 +680,8 @@ None.
   [`augmentation-contract.md`](augmentation-contract.md)
 - Fishing gear contract (`fishingbait` / `fishingrod` / `fishingshot`):
   [`fishing-gear-contract.md`](fishing-gear-contract.md)
+- Enchant registry contract (`enchantscroll` / `enchantsupportitem`, item type and subtype rule):
+  [`enchant-contract.md`](enchant-contract.md)
 - Issue: [l2nx/nx-gs-adapter#8](https://github.com/l2nx/nx-gs-adapter/issues/8)
 - `docs/specs/023-platform-sync-fixes-2026-06.md` — Fix ③, the gear-score deploy gap that first
   shipped the `gearscore` entity (`gd-sync/v0.10.0`); a version-skew incident, not a design record.

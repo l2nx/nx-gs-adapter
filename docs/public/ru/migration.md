@@ -14,6 +14,44 @@ description: Шаги обновления адаптера через breaking 
   что изменилось и что делать.
 - Документация всегда описывает текущую версию.
 
+## nx-gs-adapter-api 0.160.0, nx-gs-gd-sync-core 0.21.0: реестр заточки, `ItemType`, подтипы заточки
+
+Ломает исходники и бинарную совместимость кода, который импортирует `ItemClass`, `EnchantScrollType` или
+`EnchantFailureOutcome`, и провод для подтипов заточки предметов. Новые провайдеры — дополнение. Берите api и gd-sync
+вместе: gd-sync 0.21.0 публикует новые сущности, а более старый gd-sync провайдеры игнорирует.
+
+- **`ItemClass` переименован в `ItemType`** (`domain.item`), константы те же — `WEAPON`, `ARMOR`, `ETC`, deprecated-копии
+  нет. `ItemTemplate.type` имеет тип `ItemType`. Исправьте импорты и имя типа.
+- **`EnchantScrollType` и `EnchantFailureOutcome` переехали в `domain.item`** из
+  `kafka.commands.item.enchant.model`, константы не изменились. Исправьте импорты.
+- **Новые провайдеры игровых данных `EnchantScrollProvider` и `EnchantSupportItemProvider`** (сущности `enchantscroll`
+  и `enchantsupportitem`, записи `EnchantScroll` и `EnchantSupportItem` в пакете
+  `app.l2nx.gs.adapter.api.kafka.sync.gd.enchant`): свитки заточки и предметы поддержки заточки, которые ваш движок
+  принимает в окне заточки, с типом предмета и грейдом, которые каждый точит, уровнями заточки, которые он принимает,
+  а у свитка — с его типом, исходом неудачи и шагом. Зарегистрируйте их в
+  `META-INF/services/app.l2nx.gs.adapter.api.spi.provider.EnchantScrollProvider` и
+  `META-INF/services/app.l2nx.gs.adapter.api.spi.provider.EnchantSupportItemProvider`; пока реестр не загружен,
+  возвращайте `null` из `snapshot()`. Собирайте каждую запись отдельно и пропускайте отклонённую конструктором
+  с записью в лог.
+- **Новые константы `EtcItemType`: `ENCHANT_SCROLL_WEAPON`, `ENCHANT_SCROLL_ARMOR`, `ENCHANT_SUPPORT_ITEM_WEAPON`,
+  `ENCHANT_SUPPORT_ITEM_ARMOR`.** Они заменяют токены заточки движка. Восемь старых констант
+  (`SCROLL_ENCHANT_WEAPON`, `SCROLL_ENCHANT_ARMOR`, `BLESS_SCROLL_ENCHANT_WEAPON`, `BLESS_SCROLL_ENCHANT_ARMOR`,
+  `ANCIENT_CRYSTAL_ENCHANT_WEAPON`, `ANCIENT_CRYSTAL_ENCHANT_ARMOR`, `SCROLL_INC_ENCHANT_PROP_WEAPON`,
+  `SCROLL_INC_ENCHANT_PROP_ARMOR`) удалены в этом релизе, без deprecated-копии: код, который их называет, не
+  компилируется, а ваш хост с этого релиза отправляет только новые значения. `SCROLL_ENCHANT_ATTR` не меняется.
+- **Подтип заточки у шаблона предмета берётся только из реестра.** Соберите один объект реестра из реестра заточки
+  движка, и пусть оба новых провайдера и ваш `ItemTemplateProvider` читают один и тот же экземпляр. Предмету из реестра
+  ставьте в `ItemTemplate.etcItemType` значение `etcItemType()` его записи `EnchantScroll` или `EnchantSupportItem`;
+  нигде больше значение `ENCHANT_*` не вычисляйте. Предмет, который движок считает материалом заточки, но которого нет
+  в реестре, на вашем сервере им не является: для токена свитка заточки отправляйте `SCROLL`, для токена повышения
+  шанса заточки — `NONE`. Хост без провайдеров реестра не отправляет ни одного значения `ENCHANT_*` и понижает так же.
+- Исход неудачи свитка заполняйте тем же отображением, которым ваша команда заточки заполняет
+  `ListEnchantTargetsResult.failureOutcome`. `targetGrade` — обязательный `ItemGrade`: основной грейд, который проверяет движок (`S`
+  покрывает и `S80`, и `S84`), `NONE` — только предметы без грейда. `minEnchantLevel` и `maxEnchantLevel` включительные:
+  если движок требует, чтобы цель была строго ниже максимума, отправляйте максимум минус один, а без ограничения —
+  `null`. `EnchantSupportItem.baseChanceBonusPercent` — процент от базового шанса свитка, а не процентные пункты.
+  См. [nx-gs-adapter-api](/adapter/modules/nx-gs-adapter-api/).
+
 ## db-migrations 0.10.1, db-migrator-liquibase5 0.2.3: `result_sequence`, добавленная руками, принимается
 
 Берите оба вместе. db-migrations 0.10.1 добавляет preconditions `sqlCheck`, которые разрешает только

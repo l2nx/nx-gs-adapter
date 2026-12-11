@@ -41,7 +41,8 @@ interfaces live in `app.l2nx.gs.adapter.api.spi.provider`.
 Game data providers: `ItemTemplateProvider`, `NpcTemplateProvider`, `SkillProvider`, `RecipeTemplateProvider`,
 `ArmorSetTemplateProvider`, `SoulCrystalProvider`, `ExperienceLevelProvider`, `ClassTemplateProvider`,
 `InstanceTemplateProvider`, `GearScoreRulesetProvider`, `ItemOptionProvider`, `AugmentationTargetGroupProvider`,
-`LifeStoneProvider`, `FishingBaitProvider`, `FishingRodProvider`, `FishingShotProvider`, `LocationProvider`.
+`LifeStoneProvider`, `FishingBaitProvider`, `FishingRodProvider`, `FishingShotProvider`, `LocationProvider`,
+`EnchantScrollProvider`, `EnchantSupportItemProvider`.
 
 Until its data is loaded a provider returns `null` from `snapshot()`. An empty collection (an empty `Optional` for
 `GearScoreRulesetProvider`) means the catalog is empty, and the platform deletes every row of that entity for the
@@ -59,6 +60,11 @@ The three augmentation providers describe the catalog the server rolls from: eve
 (augmentation and enchant options share one id space), the groups of item templates that roll the same way, and each
 life stone with the groups it accepts and the probability of every option per slot. The server computes those
 probabilities with its own roll code; the platform stores them as they are.
+
+The two enchant providers describe the enchant registry of the server: every item the engine accepts in the enchant
+window as an enchant scroll or an enchant support item, with the item type and grade it enchants and the enchant levels
+it accepts. The same registry gives an item template its enchant subtype: `ItemTemplate.etcItemType` of a registry
+item is `etcItemType()` of its record, and enchant material outside the registry is sent as `SCROLL` or `NONE`.
 
 `GameSettingsProvider` gives the engine configuration as the engine applies it (enchant caps, attribute limits, mail
 fees, the offline private store fee, the fishing limits), so the platform knows the server's rules. The adapter calls it

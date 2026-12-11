@@ -59,6 +59,11 @@ A player without access to the game client wants to enchant an item of their cha
 player opens the enchant window with a scroll, puts the item (and, if wanted, a support item), sees the chance and
 confirms. The app needs the same action: a list of what the scroll can enchant, then the attempt.
 
+Which items are enchant scrolls and enchant support items on a server, and what each enchants in general, is reference
+data the host publishes through gd-sync, not through these commands: the enchant registry
+([`../030-gamedata-sync/enchant-contract.md`](../030-gamedata-sync/enchant-contract.md)). The app picks the scroll and
+the support item from it; which of the character's items they can enchant now stays `ListEnchantTargetsCommand`.
+
 Enchant is destructive: a failure can destroy the item. The app must not invent a different enchant: every rule
 (applicability, level limits, chance, step, what a failure does, the rewards) is the engine's, and the outcome must be
 byte for byte the one the client path gives.
@@ -77,8 +82,9 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 - R1. `EnchantItemCommand` and `ListEnchantTargetsCommand` MUST ship as `NxCommand`s in package
   `api.kafka.commands.item.enchant`, routed by their simple names, with result types `EnchantItemResult` and
   `ListEnchantTargetsResult`. `EnchantItemRefusal` (the extension key `REASON`) sits in the same package;
-  `EnchantFailureOutcome`, `EnchantScrollType`, `ReceivedItem`, `EnchantTarget` and `EnchantItemRefusalReason` in its
-  `model/`. Both commands implement `OwnerVerified` and are owner-scoped ([`spec.md`](spec.md) R28, R30): the player is
+  `ReceivedItem`, `EnchantTarget` and `EnchantItemRefusalReason` in its `model/`. `EnchantFailureOutcome` and
+  `EnchantScrollType` are shared with the gd-sync enchant registry and live in `api.domain.item` (moved from `model/`
+  in api 0.160.0, [`../030-gamedata-sync/enchant-contract.md`](../030-gamedata-sync/enchant-contract.md) §2). Both commands implement `OwnerVerified` and are owner-scoped ([`spec.md`](spec.md) R28, R30): the player is
   `initiator.userId`.
 - R2. `EnchantItemCommand` payload. The protection, dedup and idempotency fields are the canonical ones of
   every command that changes the game world ([`offline-fishing.md`](offline-fishing.md) R2):
@@ -360,8 +366,11 @@ are renamed in the same delivery.
   Rejected: moving the roll before the scroll spend so the receipt could journal the outcome first (it changes the
   client path too).
 - **Applicability from the engine: `ListEnchantTargetsCommand`** (R5, R6): the platform never repeats the engine's
-  check, and builds without a published enchant catalog work the same. Rejected: an enchant catalog in the gamedata
-  sync plus platform filters (a copy of the engine rule that drifts).
+  check, and builds without a published enchant catalog work the same. Rejected: platform filters of the targets from a
+  catalog (a copy of the engine rule that drifts). Was: no enchant catalog in the gamedata sync at all; since
+  2026-12-11 the registry is published for the scroll picker and the wiki
+  ([`../030-gamedata-sync/enchant-contract.md`](../030-gamedata-sync/enchant-contract.md)), and target applicability
+  stays here.
 - **`success` + `EnchantFailureOutcome`, the client's wording** (R3): `DESTROY` (the client's "destroyed
   (crystallized)"; crystals are a by-product, in `received`), `RESET`, `DECREASE`, `RETAIN`. Rejected: an
   `EnchantOutcome` with `FAILED_*` values (a second vocabulary for one concept), `CRYSTALLIZE` (the game destroys with
@@ -393,7 +402,7 @@ are renamed in the same delivery.
   service pattern. The app-phantom session, its spot pools, `OFFLINE_PHANTOM` and its logout reasons went with the old
   design and are not planned.
 - Multi-enchant (several items in one request).
-- An enchant catalog in the gamedata sync and platform picker filters: replaced by `ListEnchantTargetsCommand`.
+- Platform-side target filters from the gd-sync enchant registry: target applicability is `ListEnchantTargetsCommand`.
 - Owner verification for user portals other than the one the platform supports today (a limit that existed before
   this feature): an item under a device-bound lock stays `ITEM_LOCKED` there.
 
@@ -406,6 +415,7 @@ None.
 - [`spec.md`](spec.md), [`catalog.md`](catalog.md), [`change-character-class.md`](change-character-class.md),
   [`teleport-character.md`](teleport-character.md), [`accept-mail.md`](accept-mail.md)
 - [`../038-app-offline-sessions.md`](../038-app-offline-sessions.md), [`../040-command-receipts.md`](../040-command-receipts.md),
-  [`../041-settings-sync.md`](../041-settings-sync.md)
+  [`../041-settings-sync.md`](../041-settings-sync.md),
+  [`../030-gamedata-sync/enchant-contract.md`](../030-gamedata-sync/enchant-contract.md)
 - `nx-gameservers/docs/specs/088-item-enchant.md`, `nx-gameservers/docs/specs/089-owner-verification.md`,
   `nx-pulse/docs/specs/001-headless-sessions/`

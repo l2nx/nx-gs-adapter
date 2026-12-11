@@ -14,6 +14,44 @@ here are drop-in: bump the version and restart.
   what changed, and what to do.
 - The documentation always describes the current version.
 
+## nx-gs-adapter-api 0.160.0, nx-gs-gd-sync-core 0.21.0: enchant registry, `ItemType`, enchant subtypes
+
+Breaking at source and binary level for code that imports `ItemClass`, `EnchantScrollType` or `EnchantFailureOutcome`,
+and on the wire for the enchant item subtypes. The new providers are additive. Take the api and gd-sync together: gd-sync 0.21.0
+publishes the new entities, and an older gd-sync ignores the providers.
+
+- **`ItemClass` is renamed `ItemType`** (`domain.item`), with the same constants `WEAPON`, `ARMOR`, `ETC` and no
+  deprecated copy. `ItemTemplate.type` is an `ItemType`. Fix the imports and the type name.
+- **`EnchantScrollType` and `EnchantFailureOutcome` move to `domain.item`** from
+  `kafka.commands.item.enchant.model`, constants unchanged. Fix the imports.
+- **New game data providers `EnchantScrollProvider` and `EnchantSupportItemProvider`** (entities `enchantscroll` and
+  `enchantsupportitem`, records `EnchantScroll` and `EnchantSupportItem` in the package
+  `app.l2nx.gs.adapter.api.kafka.sync.gd.enchant`): the enchant scrolls and enchant support items your engine accepts
+  in the enchant window, with the item type and grade each enchants, the enchant levels it accepts and, for a scroll,
+  its type, failure outcome and step. Register them in
+  `META-INF/services/app.l2nx.gs.adapter.api.spi.provider.EnchantScrollProvider` and
+  `META-INF/services/app.l2nx.gs.adapter.api.spi.provider.EnchantSupportItemProvider`; return `null` from `snapshot()`
+  until the registry is loaded. Build each record on its own and skip one the constructor rejects with a log line.
+- **New `EtcItemType` constants `ENCHANT_SCROLL_WEAPON`, `ENCHANT_SCROLL_ARMOR`, `ENCHANT_SUPPORT_ITEM_WEAPON`,
+  `ENCHANT_SUPPORT_ITEM_ARMOR`.** They replace the engine's enchant tokens. The eight old constants
+  (`SCROLL_ENCHANT_WEAPON`, `SCROLL_ENCHANT_ARMOR`, `BLESS_SCROLL_ENCHANT_WEAPON`, `BLESS_SCROLL_ENCHANT_ARMOR`,
+  `ANCIENT_CRYSTAL_ENCHANT_WEAPON`, `ANCIENT_CRYSTAL_ENCHANT_ARMOR`, `SCROLL_INC_ENCHANT_PROP_WEAPON`,
+  `SCROLL_INC_ENCHANT_PROP_ARMOR`) are removed in this release, with no deprecated copy: code that names them fails to
+  compile, and your host sends only the new values from this release on. `SCROLL_ENCHANT_ATTR` is unchanged.
+- **The enchant subtype of an item template comes only from the registry.** Build one registry object from your
+  engine's enchant registry and let the two new providers and your `ItemTemplateProvider` read the same instance. For
+  an item in the registry, set `ItemTemplate.etcItemType` to `etcItemType()` of its `EnchantScroll` or
+  `EnchantSupportItem` record; never compute an `ENCHANT_*` value elsewhere. An item your engine types as enchant
+  material but the registry does not hold is not one on your server: send `SCROLL` for an enchant scroll token and
+  `NONE` for an enchant chance increase token. A host without the registry providers sends no `ENCHANT_*` value and
+  demotes the same way.
+- Fill the scroll's failure outcome with the same mapping your enchant command uses for
+  `ListEnchantTargetsResult.failureOutcome`. `targetGrade` is a required `ItemGrade`: the main grade your engine checks (`S` also
+  covers `S80` and `S84`), `NONE` for ungraded items only. `minEnchantLevel` and `maxEnchantLevel` are inclusive: if your
+  engine requires the target to be strictly below its maximum, send that maximum minus one, and `null` for no cap.
+  `EnchantSupportItem.baseChanceBonusPercent` is a percent of the scroll's base chance, not percentage points. See
+  [nx-gs-adapter-api](/adapter/modules/nx-gs-adapter-api/).
+
 ## db-migrations 0.10.1, db-migrator-liquibase5 0.2.3: `result_sequence` added by hand is accepted
 
 Take both together. db-migrations 0.10.1 adds `sqlCheck` preconditions, which only db-migrator-liquibase5 0.2.3
