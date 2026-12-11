@@ -2,8 +2,8 @@ package app.l2nx.gs.adapter.api.kafka.sync.gd.itemtemplate;
 
 import app.l2nx.gs.adapter.api.domain.item.ArmorType;
 import app.l2nx.gs.adapter.api.domain.item.EtcItemType;
-import app.l2nx.gs.adapter.api.domain.item.ItemClass;
 import app.l2nx.gs.adapter.api.domain.item.ItemEquipSlot;
+import app.l2nx.gs.adapter.api.domain.item.ItemType;
 import app.l2nx.gs.adapter.api.domain.item.WeaponType;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.gearscore.model.WellKnownGearScoreEnchantProfiles;
 import app.l2nx.gs.adapter.api.localization.LocalizedText;
@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 public final class ItemTemplate {
 
     private final int id;
-    private final ItemClass type;
+    private final ItemType type;
     private final @Nullable String icon;
     private final @Nullable LocalizedText name;
     private final @Nullable Integer weight;
@@ -50,7 +50,7 @@ public final class ItemTemplate {
 
     public ItemTemplate(
             int id,
-            ItemClass type,
+            ItemType type,
             @Nullable String icon,
             @Nullable LocalizedText name,
             @Nullable Integer weight,
@@ -109,7 +109,7 @@ public final class ItemTemplate {
         return id;
     }
 
-    public ItemClass getType() {
+    public ItemType getType() {
         return type;
     }
 
@@ -335,7 +335,7 @@ public final class ItemTemplate {
 
     public static final class Builder {
         private int id;
-        private ItemClass type;
+        private ItemType type;
         private @Nullable String icon;
         private @Nullable LocalizedText name;
         private @Nullable Integer weight;
@@ -367,7 +367,7 @@ public final class ItemTemplate {
             return this;
         }
 
-        public Builder type(ItemClass type) {
+        public Builder type(ItemType type) {
             this.type = type;
             return this;
         }

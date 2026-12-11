@@ -2,9 +2,9 @@ package app.l2nx.gs.adapter.api.kafka.commands.item.enchant;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import app.l2nx.gs.adapter.api.domain.item.EnchantFailureOutcome;
+import app.l2nx.gs.adapter.api.domain.item.EnchantScrollType;
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
-import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model.EnchantFailureOutcome;
-import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model.EnchantScrollType;
 import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model.EnchantTarget;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;

@@ -1,15 +1,15 @@
 package app.l2nx.gs.adapter.api.domain.item;
 
 /**
- * Etc-item type of an {@link ItemClass#ETC} item. A source type with no counterpart here is
- * {@code null} on the wire. {@code _AM} / {@code _WP} suffixes mean armor / weapon enchant scrolls.
+ * Etc-item type of an {@link ItemType#ETC} item. A source type with no counterpart here is
+ * {@code null} on the wire.
+ *
+ * <p>An item carries an {@code ENCHANT_*} constant exactly when the server's enchant registry holds it, and the value
+ * is {@code etcItemType()} of its {@code EnchantScroll} or {@code EnchantSupportItem} record; enchant material outside
+ * the registry is {@link #SCROLL} (a scroll) or {@link #NONE} (a chance increase item).</p>
  */
 public enum EtcItemType {
-    ANCIENT_CRYSTAL_ENCHANT_ARMOR,
-    ANCIENT_CRYSTAL_ENCHANT_WEAPON,
     ARROW,
-    BLESS_SCROLL_ENCHANT_ARMOR,
-    BLESS_SCROLL_ENCHANT_WEAPON,
     BOLT,
     CASTLE_GUARD,
     CHANGE_ATTR,
@@ -17,6 +17,10 @@ public enum EtcItemType {
     CROP,
     DYE,
     ELIXIR,
+    ENCHANT_SCROLL_ARMOR,
+    ENCHANT_SCROLL_WEAPON,
+    ENCHANT_SUPPORT_ITEM_ARMOR,
+    ENCHANT_SUPPORT_ITEM_WEAPON,
     ENSOUL_STONE,
     HARVEST,
     HERB,
@@ -33,11 +37,7 @@ public enum EtcItemType {
     RUNE,
     RUNE_SELECT,
     SCROLL,
-    SCROLL_ENCHANT_ARMOR,
     SCROLL_ENCHANT_ATTR,
-    SCROLL_ENCHANT_WEAPON,
-    SCROLL_INC_ENCHANT_PROP_ARMOR,
-    SCROLL_INC_ENCHANT_PROP_WEAPON,
     SEED,
     SEED_2,
     SHOT,

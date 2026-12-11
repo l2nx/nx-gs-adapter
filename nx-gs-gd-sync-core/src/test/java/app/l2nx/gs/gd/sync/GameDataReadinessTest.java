@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.l2nx.gs.adapter.api.domain.item.ItemClass;
+import app.l2nx.gs.adapter.api.domain.item.ItemType;
 import app.l2nx.gs.adapter.api.kafka.commands.CommandInitiator;
 import app.l2nx.gs.adapter.api.kafka.commands.CommandResult;
 import app.l2nx.gs.adapter.api.kafka.commands.CommandStatus;
@@ -83,7 +83,7 @@ class GameDataReadinessTest {
     }
 
     private static ItemTemplate itemTemplate(int id) {
-        return ItemTemplate.builder().id(id).type(ItemClass.ETC).build();
+        return ItemTemplate.builder().id(id).type(ItemType.ETC).build();
     }
 
     private List<GameDataSyncEvent<?>> eventsFor(String entity) {

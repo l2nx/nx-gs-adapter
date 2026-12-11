@@ -1,6 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.commands.item.enchant;
 
-import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model.EnchantFailureOutcome;
+import app.l2nx.gs.adapter.api.domain.item.EnchantFailureOutcome;
 import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model.ReceivedItem;
 import app.l2nx.gs.adapter.api.kafka.sync.db.item.ItemDbDto;
 import java.time.Instant;

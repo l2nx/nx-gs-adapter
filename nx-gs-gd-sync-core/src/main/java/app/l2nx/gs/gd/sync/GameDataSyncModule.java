@@ -13,6 +13,8 @@ import app.l2nx.gs.adapter.api.kafka.sync.gd.armorsettemplate.ArmorSetTemplate;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.augmentation.lifestone.LifeStone;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.augmentation.targetgroup.AugmentationTargetGroup;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.classtemplate.ClassTemplate;
+import app.l2nx.gs.adapter.api.kafka.sync.gd.enchant.EnchantScroll;
+import app.l2nx.gs.adapter.api.kafka.sync.gd.enchant.EnchantSupportItem;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.experiencelevel.ExperienceLevel;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.fishing.FishingBait;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.fishing.FishingRod;
@@ -31,6 +33,8 @@ import app.l2nx.gs.adapter.api.spi.capability.NxGameData;
 import app.l2nx.gs.adapter.api.spi.provider.ArmorSetTemplateProvider;
 import app.l2nx.gs.adapter.api.spi.provider.AugmentationTargetGroupProvider;
 import app.l2nx.gs.adapter.api.spi.provider.ClassTemplateProvider;
+import app.l2nx.gs.adapter.api.spi.provider.EnchantScrollProvider;
+import app.l2nx.gs.adapter.api.spi.provider.EnchantSupportItemProvider;
 import app.l2nx.gs.adapter.api.spi.provider.ExperienceLevelProvider;
 import app.l2nx.gs.adapter.api.spi.provider.FishingBaitProvider;
 import app.l2nx.gs.adapter.api.spi.provider.FishingRodProvider;
@@ -188,6 +192,14 @@ public final class GameDataSyncModule implements AdapterModule {
         list.add(new EntityDescriptor<FishingShotProvider, FishingShot>(
                 FishingShotProvider.class, FishingShotProvider::entityName, FishingShotProvider::snapshot, t ->
                         (long) t.getItemTemplateId()));
+        list.add(new EntityDescriptor<EnchantScrollProvider, EnchantScroll>(
+                EnchantScrollProvider.class, EnchantScrollProvider::entityName, EnchantScrollProvider::snapshot, t ->
+                        (long) t.getItemTemplateId()));
+        list.add(new EntityDescriptor<EnchantSupportItemProvider, EnchantSupportItem>(
+                EnchantSupportItemProvider.class,
+                EnchantSupportItemProvider::entityName,
+                EnchantSupportItemProvider::snapshot,
+                t -> (long) t.getItemTemplateId()));
         // empty publishes count=0, on which the platform deletes the server's ruleset
         list.add(new EntityDescriptor<GearScoreRulesetProvider, GearScoreRuleset>(
                 GearScoreRulesetProvider.class,
@@ -249,7 +261,8 @@ public final class GameDataSyncModule implements AdapterModule {
             log.warn("No gd template provider SPI registered — gd-sync DISABLED. Register an "
                     + "ItemTemplateProvider, NpcTemplateProvider, SkillProvider and/or one of the "
                     + "recipe/armor-set/soul-crystal/class/instance/item-option/augmentation-target-group/"
-                    + "life-stone/fishing-bait/fishing-rod/fishing-shot providers via META-INF/services to "
+                    + "life-stone/fishing-bait/fishing-rod/fishing-shot/enchant-scroll/enchant-support-item/location "
+                    + "providers via META-INF/services to "
                     + "enable game-data sync.");
             state = STATE_DISABLED;
             return;

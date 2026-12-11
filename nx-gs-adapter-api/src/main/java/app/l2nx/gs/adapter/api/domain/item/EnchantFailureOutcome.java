@@ -1,4 +1,4 @@
-package app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model;
+package app.l2nx.gs.adapter.api.domain.item;
 
 /** What a failed enchant attempt does to the item, as the engine decides it. */
 public enum EnchantFailureOutcome {
