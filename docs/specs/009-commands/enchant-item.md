@@ -17,9 +17,9 @@
 ## Summary
 
 Two commands let a player enchant an item of their character from the app with an enchant scroll and, optionally, an
-enchant support item. `CheckEnchantItemCommand` asks the host which items of the character the chosen scroll (and
-support item) can enchant now and with what chance; the host answers with the engine's own applicability check, so the
-platform never repeats an engine rule (R5, R6). `EnchantItemCommand` performs one enchant attempt and answers its
+enchant support item. `CheckEnchantItemCommand` asks the host which items of the character the chosen scroll can
+enchant now, with the chance without a support item and with each support item stack of the character that fits; the
+host answers with the engine's own applicability check, so the platform never repeats an engine rule (R5, R6). `EnchantItemCommand` performs one enchant attempt and answers its
 outcome: success with the new enchant level, or a failure with what the failure did to the item (`DESTROY`, `RESET`,
 `DECREASE`, `RETAIN`), the items received (crystals) and the item rows after the attempt (R1-R4). The outcome is
 exactly what the game client would get: the host runs the same engine code the client's enchant request runs (R9).
@@ -38,8 +38,8 @@ the headless host deduplicates by `Correlation-Id` (R11). An embedded server off
 sequenceDiagram
     participant P as platform
     participant H as host
-    P->>H: CheckEnchantItemCommand (characterId, scroll, support?)
-    H-->>P: scrollType, failureOutcome, targets with chance
+    P->>H: CheckEnchantItemCommand (characterId, scroll, item?)
+    H-->>P: scrollType, failureOutcome, targets with chance and supportOptions
     P->>H: EnchantItemCommand (item, expected level, scroll, support?, idempotencyKey)
     H-->>P: success or failureOutcome, enchantLevel, received, item rows
 ```
@@ -84,7 +84,8 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 - R1. `EnchantItemCommand` and `CheckEnchantItemCommand` MUST ship as `NxCommand`s in package
   `api.kafka.commands.item.enchant`, routed by their simple names, with result types `EnchantItemResult` and
   `CheckEnchantItemResult`. `EnchantItemRefusal` (the extension key `REASON`) sits in the same package;
-  `ReceivedItem`, `EnchantTarget` and `EnchantItemRefusalReason` in its `model/`. `EnchantFailureOutcome` and
+  `EnchantTarget`, `EnchantSupportOption` and `EnchantItemRefusalReason` in its `model/` (`ReceivedItem` moved to
+  `api.domain.item` in api 0.161.1). `EnchantFailureOutcome` and
   `EnchantScrollType` are shared with the gd-sync enchant registry and live in `api.domain.item` (moved from `model/`
   in api 0.160.0, [`../030-gamedata-sync/enchant-contract.md`](../030-gamedata-sync/enchant-contract.md) §2). Both commands implement `OwnerVerified` and are owner-scoped ([`spec.md`](spec.md) R28, R30): the player is
   `initiator.userId`.
@@ -127,29 +128,42 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   `DESTROY` (the item is destroyed; crystals, if the item gives any, are in `received`), `RESET` (the level drops to the
   reset level: `0`, or a level the server's configuration saves), `DECREASE` (the level drops by the engine's step),
   `RETAIN` (the level stays). A success may still leave the level unchanged when the engine clamps it at a cap; that is
-  `success = true` with `enchantLevel = previousEnchantLevel`, as the engine decides.
+  `success = true` with `enchantLevel = previousEnchantLevel`, as the engine decides. One attempt spends one scroll and,
+  when named, one support item, whatever its outcome: the client path of both lines. The platform tells the player what
+  is left from the rows in `items` (a stack in `deletedItemIds` is used up) and what was spent from this rule
+  (owner, 2026-12-12).
 
 - R4. The rows travel in the reply so the platform shows the item after the attempt at once, without waiting
   for the next CDC cycle; they are the same `ItemDbDto` rows db-sync publishes for those items, and the CDC rows that
   follow carry the same state. `observedAt` orders the two sources: the platform keeps the newer one.
 - R5. `CheckEnchantItemCommand` payload: `characterId` (`long`), `scrollItemId`, `scrollItemTemplateId`
-  (`long`), `supportItemId`, `supportItemTemplateId` (`Long`, both or none), `itemId`, `itemTemplateId` (`Long`, both or
-  none: the item the player picked), `ownerVerified` (`boolean`, R15), `deadline` (`Instant`). The same constructor rules
-  as R2. With `itemId` the result holds at most that one item (a headless host takes its chance with one put-target on
-  it, as the real client does); without it, every target. It is read-only: no `idempotencyKey`, nothing stored, no
-  receipt; a retry simply asks again.
+  (`long`), `itemId`, `itemTemplateId` (`Long`, both or none: the item the player picked), `ownerVerified` (`boolean`,
+  R15), `deadline` (`Instant`). The same constructor rules as R2. With `itemId` the result holds at most that one item
+  (a headless host takes its chance with one put-target on it, as the real client does); without it, every target. It
+  names no support item: every fitting support item comes back with its chance in the target (R6), so the app shows the
+  choice in one call, and an embedded host computes it all on one load of the character (owner, 2026-12-12; the pair
+  `supportItemId` / `supportItemTemplateId` was removed in api 0.162.0). It is read-only: no `idempotencyKey`, nothing
+  stored, no receipt; a retry simply asks again.
 - R6. `CheckEnchantItemResult`:
 
   | Field            | Type                     | Notes                                                                                                 |
   | ---------------- | ------------------------ | ----------------------------------------------------------------------------------------------------- |
   | `scrollType`     | `EnchantScrollType?`     | `REGULAR`, `BLESSED`, `SAFE` or `CURSED`; `null` when the host does not disclose it before an attempt |
-  | `failureOutcome` | `EnchantFailureOutcome?` | What a failure with this scroll (and support item) does to the item; `null` as `scrollType`           |
-  | `targets`        | `List<EnchantTarget>`    | The character's items this scroll (and support item) can enchant now; empty when none, never `null`   |
+  | `failureOutcome` | `EnchantFailureOutcome?` | What a failure with this scroll does to the item; `null` as `scrollType`                              |
+  | `targets`        | `List<EnchantTarget>`    | The character's items this scroll can enchant now; empty when none, never `null`                      |
 
-  `EnchantTarget { itemId: long, itemTemplateId: long, enchantLevel: int, successChancePercent: Double? }`.
-  `successChancePercent` is `0..100`, the chance the engine would use for this item with these materials and this
-  character; `null` when the host cannot tell it (a headless host whose protocol does not disclose it). An item is a
-  target exactly when the engine's own pre-attempt check passes for it (R9): the platform filters nothing itself.
+  `EnchantTarget { itemId: long, itemTemplateId: long, enchantLevel: int, successChancePercent: Double?,
+  supportOptions: List<EnchantSupportOption>? }`. `successChancePercent` is `0..100`, the chance the engine would use
+  for this item with this scroll and no support item, for this character; `null` when the host cannot tell it (a
+  headless host whose protocol does not disclose it). An item is a target exactly when the engine's own pre-attempt
+  check passes for it with the scroll alone (R9): the platform filters nothing itself.
+  `EnchantSupportOption { supportItemId: long, supportItemTemplateId: long, successChancePercent: Double? }`:
+  `supportOptions` lists every support item stack of the character for which the engine's check passes with this
+  scroll on this target, each with the chance with it; empty when none fits. `null` when the host does not disclose
+  them: a headless profile that has not put each support item, or a host on an api before 0.162.0, which never sends
+  the field; the app then offers the attempt without the chances of support items.
+  `failureOutcome` belongs to the scroll, not to the item's level: on the levels where the chance is `100` a regular
+  scroll still answers `DESTROY`. The app shows what a failure does only when the chance is below `100`.
   `EnchantScrollType` is a closed list: `BLESSED` covers the scrolls the game names blessed (including a scroll that
   decreases instead of resetting, which shows as `failureOutcome = DECREASE`), `SAFE` the scrolls that keep the level on
   failure; a chance bonus ("crystal" scrolls) or a random step is not a type. A scroll family outside the three is a new
@@ -172,7 +186,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   inside that service; what needs a client (a packet to send) is a no-op without one. The command handler adds only
   the lock, the receipt and the mapping of the engine's outcome; it never calls the scroll's spend or the item's
   destruction itself. `CheckEnchantItemCommand` calls the same service's pre-attempt check and chance calculation,
-  without a roll, for every item of the character.
+  without a roll, for every item of the character, and for each target with every support item stack it holds.
 - [host rule] R10. Every refusal comes before anything is spent. Every data check of the command (the item and the
   materials present and owned, their templates, `expectedEnchantLevel`, the item lock, the engine's pre-attempt check)
   runs under the same inventory lock as the attempt, so a second command racing the first sees the first one's result
@@ -382,6 +396,13 @@ straddle: the platform does not read `NOT_IN_GAME`, and the headless host ships 
 the platform, sending only `NO_HEADLESS_SESSION` from then on. The platform's catalog key and its texts in four locales
 are renamed in the same delivery.
 
+**api 0.162.0: the check names no support item, the targets carry `supportOptions`** (owner, 2026-12-12). Breaking at
+source level for code that sets `supportItemId` / `supportItemTemplateId` on `CheckEnchantItemCommand`; on the wire the
+removed pair is simply absent. No straddle: the platform sends no support item from the release on, and a host that has
+not restarted answers the targets without `supportOptions` (read as `null`, not disclosed) and its chance without a
+support item, which is what the command now asks. The embedded host ships the new check in the same core release as
+the attribute enchant.
+
 ## Decisions
 
 - **One command family `item.enchant`, no `item.modification` family** (owner, 2026-12-10): the attribute and life
@@ -432,6 +453,11 @@ are renamed in the same delivery.
   attempt free) and a fee on `CheckEnchantItemCommand` (a read).
 - **No recently-left-game delay for enchant** (owner, 2026-12-11): the app sessions' delay after the character left the
   game (`app.session.recently-left-game-minutes`) does not apply to an enchant attempt.
+- **The check returns every fitting support item with its chance** (owner, 2026-12-12, after the frontend review): the
+  app shows the support item choice with the chance of each in one call. The host computes it on the one load of the
+  character the check already takes. Rejected: the platform sending one check per support item (one load of the
+  character under its offline lock per command) and the platform computing the chance from the registry's
+  `baseChanceBonusPercent` (the engine adds character bonuses the platform does not know).
 
 ## Out of scope
 

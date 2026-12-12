@@ -51,6 +51,7 @@ class CheckEnchantItemAttributeCommandTest {
                 .stoneItemTemplateId(9_546L)
                 .attribute(Attribute.WATER)
                 .power(60)
+                .nextPower(65)
                 .maxPower(120)
                 .successChancePercent(50.0);
     }
@@ -136,9 +137,13 @@ class CheckEnchantItemAttributeCommandTest {
                         IllegalArgumentException.class,
                         () -> entry().power(-1).build()),
                 invalid(
-                        "entry maxPower at power",
+                        "entry nextPower at power",
                         IllegalArgumentException.class,
-                        () -> entry().maxPower(60).build()),
+                        () -> entry().nextPower(60).build()),
+                invalid(
+                        "entry nextPower above maxPower",
+                        IllegalArgumentException.class,
+                        () -> entry().nextPower(125).build()),
                 invalid(
                         "chance below 0",
                         IllegalArgumentException.class,
@@ -222,6 +227,7 @@ class CheckEnchantItemAttributeCommandTest {
             assertEquals(9_546L, actualEntry.getStoneItemTemplateId());
             assertEquals(Attribute.WATER, actualEntry.getAttribute());
             assertEquals(60, actualEntry.getPower());
+            assertEquals(65, actualEntry.getNextPower());
             assertEquals(120, actualEntry.getMaxPower());
             assertEquals(Double.valueOf(50.0), actualEntry.getSuccessChancePercent());
             assertEquals(actualEntry, actualEntry.toBuilder().build());

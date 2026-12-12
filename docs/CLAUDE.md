@@ -85,6 +85,6 @@ Companion docs of the folder-form specs:
 - `009-commands/guide.md` — handler author's guide (lifecycle, threading, registration).
 - `009-commands/<command>.md` — one per command family: `send-mail`, `send-player-mail`, `accept-mail`, `read-mail`,
   `ban`, `send-chat-message`, `character-admin`, `captcha`, `offline-fishing`, `enchant-item` (enchant attempt and enchant
-  targets with chance, engine-decided; the `NO_HEADLESS_SESSION` rename; attempt fee, `INSUFFICIENT_FEE`), `enchant-item-attribute` (attribute enchant batch with `count` and
-  `AttributeEnchantStopReason`, the check of item and stone pairs with caps and chance, attempt fee), `revive-character`, `change-character-class`, `session` (start, stop, account character sync), `clan-divisions`, `teleport-character` (teleport by a typed
+  targets with chance and every fitting support item with its chance, engine-decided; the `NO_HEADLESS_SESSION` rename; attempt fee, `INSUFFICIENT_FEE`), `enchant-item-attribute` (attribute enchant batch with `count` and
+  `AttributeEnchantStopReason`, the check of item and stone pairs with caps, next power and chance, attempt fee), `revive-character`, `change-character-class`, `session` (start, stop, account character sync), `clan-divisions`, `teleport-character` (teleport by a typed
   destination, cancel of the cast), `auto-hunt` (start, stop, settings update).

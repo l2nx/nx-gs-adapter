@@ -183,13 +183,17 @@ new terms land in the nx-l2 public glossary in the delivery.
   | `stoneItemTemplateId`  | `long`      | Its template                                                                                           |
   | `attribute`            | `Attribute` | The attribute that lands on the item: the stone's own on a weapon, its opposite on an armor (engine's) |
   | `power`                | `int`       | The item's current power of that attribute, `>= 0`                                                     |
-  | `maxPower`             | `int`       | The cap this stone can raise it to on this item, `> power`                                             |
+  | `nextPower`            | `int`       | The power after one successful attempt with this stone: the engine's step; `power < nextPower`         |
+  | `maxPower`             | `int`       | The cap this stone can raise it to on this item, `>= nextPower`                                        |
   | `successChancePercent` | `Double?`   | `0..100`, the chance one attempt succeeds for this character; `null` when the host cannot disclose it  |
 
   A pair is an entry exactly when the engine's own pre-attempt check passes for it (R9): grade, item kind, the
   attribute already on the item, the number of attributes an armor holds, the opposite pair, the cap with the server's
   configuration and custom stone tables applied. A pair at its cap is not an entry (the attempt would be
-  `STONE_NOT_APPLICABLE`), so `maxPower > power` always holds. `maxPower` is the cap of this stone type: a pair whose
+  `STONE_NOT_APPLICABLE`), and a pair whose next step would cross the cap is none either, so
+  `power < nextPower <= maxPower` always holds. The step is the engine's (it differs by item kind and by the current
+  power), so the app shows `power → nextPower` without knowing it (owner, 2026-12-12, after the frontend review; added
+  in api 0.162.0). `maxPower` is the cap of this stone type: a pair whose
   stone has reached its cap while a higher stone type would go further is simply absent; the per-type caps of the
   server are in `gamesettings.attribute.limits` ([`../041-settings-sync.md`](../041-settings-sync.md) R4). The chance
   includes every bonus the engine applies to this character (premium included).

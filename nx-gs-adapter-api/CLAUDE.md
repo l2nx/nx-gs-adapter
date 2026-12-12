@@ -233,11 +233,13 @@ They all live here so a host provider depends on the contracts artifact alone.
   reason on the enum). `NO_HEADLESS_SESSION` (headless host) replaced `NOT_IN_GAME` in all three refusal enums
   (teleport, auto hunt, enchant), no deprecated copy. `OUTCOME_UNKNOWN` is final: the command is never resent. The
   list reply's `scrollType`, `failureOutcome` and `successChancePercent` are `null` when the host cannot disclose them
-  before an attempt (spec `009-commands/enchant-item.md`).
+  before an attempt. The check names no support item: each target's `supportOptions` carries every fitting support item
+  stack with its chance, `null` = not disclosed, the target's own chance is the one without a support item (spec
+  `009-commands/enchant-item.md`).
 - **Attribute enchant is a batch** (`EnchantItemAttributeCommand.count`): the result carries the success and fail counts
   and the `AttributeEnchantStopReason` (first in declaration order when several hold); refusals carry `reason`
   (`EnchantItemAttributeRefusal.REASON`, an `EnchantItemAttributeRefusalReason` name), a vocabulary of its own. The
-  check answers flat `entries` of item and stone pairs the engine accepts now, `maxPower > power` (spec
+  check answers flat `entries` of item and stone pairs the engine accepts now, `power < nextPower <= maxPower` (spec
   `009-commands/enchant-item-attribute.md`).
 - **Mail refusals** carry `reason` (`SendPlayerMailRefusal.REASON` / `AcceptMailRefusal.REASON`, a
   `SendPlayerMailRefusalReason` / `AcceptMailRefusalReason` name) and the numbers under the constants of the same

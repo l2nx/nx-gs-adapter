@@ -771,21 +771,24 @@ headless client profile without the enchant stage, answers `UNSUPPORTED_COMMAND`
 
 Package `item.enchant`. Contract: [`enchant-item.md`](./enchant-item.md) R5, R6.
 
-**Purpose.** Which items of the character the chosen scroll (and support item) can enchant now, and with what chance:
-the host runs the engine's own pre-attempt check and chance calculation, without a roll, for every item of the
-character; the platform filters nothing itself. Read-only: no idempotency key, nothing stored. Owner-scoped.
+**Purpose.** Which items of the character the chosen scroll can enchant now, with the chance without a support item
+and with each support item stack of the character that fits: the host runs the engine's own pre-attempt check and
+chance calculation, without a roll, for every item of the character; the platform filters nothing itself. Read-only: no idempotency key, nothing stored. Owner-scoped.
 
-**Inputs.** `characterId` (`long`), `scrollItemId`, `scrollItemTemplateId` (`long`), `supportItemId`,
-`supportItemTemplateId` (`Long?`, both or none), `itemId`, `itemTemplateId` (`Long?`, both or none: the picked item; the
-result then holds at most that item), `ownerVerified` (the platform sends `false`), `deadline`.
+**Inputs.** `characterId` (`long`), `scrollItemId`, `scrollItemTemplateId` (`long`), `itemId`, `itemTemplateId`
+(`Long?`, both or none: the picked item; the result then holds at most that item), `ownerVerified` (the platform sends `false`), `deadline`.
 
 **Result** (`CheckEnchantItemResult`)
 
 | Field            | Type                     | Notes                                                                                                                        |
 | ---------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | `scrollType`     | `EnchantScrollType?`     | `REGULAR`, `BLESSED`, `SAFE`, `CURSED`; `null` when the host does not disclose it before an attempt                          |
-| `failureOutcome` | `EnchantFailureOutcome?` | What a failure with this scroll (and support item) does to the item; `null` as `scrollType`                                  |
-| `targets`        | `List<EnchantTarget>`    | `{itemId, itemTemplateId, enchantLevel, successChancePercent?}`; chance `0..100`, `null` when not disclosed; empty when none |
+| `failureOutcome` | `EnchantFailureOutcome?` | What a failure with this scroll does to the item; `null` as `scrollType`                                                     |
+| `targets`        | `List<EnchantTarget>`    | `{itemId, itemTemplateId, enchantLevel, successChancePercent?, supportOptions?}`; chance without a support item `0..100`, `null` when not disclosed; empty when none |
+
+`supportOptions` (`List<EnchantSupportOption>?`): `{supportItemId, supportItemTemplateId, successChancePercent?}` for
+every support item stack of the character that fits this target, empty when none, `null` when the host does not
+disclose them.
 
 **Errors.** As `EnchantItemCommand`, limited to `MATERIAL_NOT_FOUND`, `CHARACTER_ONLINE`, `NO_HEADLESS_SESSION`,
 `FEATURE_DISABLED`, `CHARACTER_BANNED`, `CHARACTER_JAILED`, `CHARACTER_BUSY` and the rail's `COMMAND_EXPIRED`,
@@ -866,8 +869,9 @@ without a roll. Read-only: no idempotency key, nothing stored. Owner-scoped.
 `deadline`.
 
 **Result** (`CheckEnchantItemAttributeResult`): `entries` (`List<AttributeEnchantEntry>`, empty when nothing fits):
-`{itemId, itemTemplateId, stoneItemId, stoneItemTemplateId, attribute, power, maxPower, successChancePercent?}`;
-`maxPower > power`; chance `0..100`, `null` when not disclosed.
+`{itemId, itemTemplateId, stoneItemId, stoneItemTemplateId, attribute, power, nextPower, maxPower,
+successChancePercent?}`; `power < nextPower <= maxPower` (`nextPower`: after one successful attempt); chance `0..100`,
+`null` when not disclosed.
 
 **Errors.** As `EnchantItemAttributeCommand`, limited to `MATERIAL_NOT_FOUND`, `CHARACTER_ONLINE`,
 `NO_HEADLESS_SESSION`, `FEATURE_DISABLED`, `CHARACTER_BANNED`, `CHARACTER_JAILED`, `CHARACTER_BUSY` and the rail's
@@ -1957,3 +1961,13 @@ to players yet, so the contract is changed directly, with no deprecated fields a
   switches in one release, the platform's gd consumer straddles the old tokens.
 - Rollout: release the api, then the platform, then the hosts; a host that has not restarted answers
   `UNSUPPORTED_COMMAND` for the new commands and publishes no `character.itemAttribute` group.
+
+### Changes of api `0.162.0` (support items and next power in the checks)
+
+- **Breaking (source):** `CheckEnchantItemCommand` loses `supportItemId` / `supportItemTemplateId`; the check answers
+  every fitting support item instead ([`enchant-item.md`](enchant-item.md) R5).
+- Added: `EnchantTarget.supportOptions` (`List<EnchantSupportOption>?`, new `item.enchant.model.EnchantSupportOption`),
+  `null` when not disclosed; `AttributeEnchantEntry.nextPower` (required)
+  ([`enchant-item-attribute.md`](enchant-item-attribute.md) R6).
+- Rollout: release the api, then the platform, then the hosts; a host that has not restarted answers the enchant
+  targets without `supportOptions`. The attribute host ships with this api, so `nextPower` has no old sender.

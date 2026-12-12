@@ -1,17 +1,26 @@
 package app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/** An item of the character the chosen scroll (and support item) can enchant now: the engine's own check passed. */
+/** An item of the character the chosen scroll can enchant now: the engine's own check passed. */
 public final class EnchantTarget {
 
     private final long itemId;
     private final long itemTemplateId;
     private final int enchantLevel;
     private final @Nullable Double successChancePercent;
+    private final @Nullable List<EnchantSupportOption> supportOptions;
 
-    public EnchantTarget(long itemId, long itemTemplateId, int enchantLevel, @Nullable Double successChancePercent) {
+    public EnchantTarget(
+            long itemId,
+            long itemTemplateId,
+            int enchantLevel,
+            @Nullable Double successChancePercent,
+            @Nullable List<EnchantSupportOption> supportOptions) {
         if (itemId <= 0) {
             throw new IllegalArgumentException("itemId must be positive (got " + itemId + ")");
         }
@@ -21,14 +30,27 @@ public final class EnchantTarget {
         if (enchantLevel < 0) {
             throw new IllegalArgumentException("enchantLevel must not be negative (got " + enchantLevel + ")");
         }
-        if (successChancePercent != null && !(successChancePercent >= 0 && successChancePercent <= 100)) {
-            throw new IllegalArgumentException(
-                    "successChancePercent must be in 0..100 (got " + successChancePercent + ")");
-        }
+        requireChance(successChancePercent);
         this.itemId = itemId;
         this.itemTemplateId = itemTemplateId;
         this.enchantLevel = enchantLevel;
         this.successChancePercent = successChancePercent;
+        if (supportOptions != null) {
+            // contains(null) throws on immutable lists, so scan by hand.
+            for (EnchantSupportOption option : supportOptions) {
+                Objects.requireNonNull(option, "supportOptions must not hold null");
+            }
+        }
+        this.supportOptions = supportOptions == null
+                ? null
+                : Collections.unmodifiableList(new ArrayList<EnchantSupportOption>(supportOptions));
+    }
+
+    static void requireChance(@Nullable Double successChancePercent) {
+        if (successChancePercent != null && !(successChancePercent >= 0 && successChancePercent <= 100)) {
+            throw new IllegalArgumentException(
+                    "successChancePercent must be in 0..100 (got " + successChancePercent + ")");
+        }
     }
 
     public long getItemId() {
@@ -44,11 +66,19 @@ public final class EnchantTarget {
     }
 
     /**
-     * The chance the engine would use for this item with these materials and this character; {@code null} when the
-     * host cannot tell it before an attempt (a headless protocol that does not disclose it).
+     * The chance the engine would use for this item with this scroll, without a support item, and this character;
+     * {@code null} when the host cannot tell it before an attempt (a headless protocol that does not disclose it).
      */
     public @Nullable Double getSuccessChancePercent() {
         return successChancePercent;
+    }
+
+    /**
+     * Every support item stack the engine accepts with this scroll on this item; empty when none fits, {@code null}
+     * when the host does not disclose them (a headless protocol, or a host that predates the field).
+     */
+    public @Nullable List<EnchantSupportOption> getSupportOptions() {
+        return supportOptions;
     }
 
     public Builder toBuilder() {
@@ -56,7 +86,8 @@ public final class EnchantTarget {
                 .itemId(itemId)
                 .itemTemplateId(itemTemplateId)
                 .enchantLevel(enchantLevel)
-                .successChancePercent(successChancePercent);
+                .successChancePercent(successChancePercent)
+                .supportOptions(supportOptions);
     }
 
     public static Builder builder() {
@@ -71,12 +102,13 @@ public final class EnchantTarget {
         return itemId == that.itemId
                 && itemTemplateId == that.itemTemplateId
                 && enchantLevel == that.enchantLevel
-                && Objects.equals(successChancePercent, that.successChancePercent);
+                && Objects.equals(successChancePercent, that.successChancePercent)
+                && Objects.equals(supportOptions, that.supportOptions);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(itemId, itemTemplateId, enchantLevel, successChancePercent);
+        return Objects.hash(itemId, itemTemplateId, enchantLevel, successChancePercent, supportOptions);
     }
 
     @Override
@@ -84,7 +116,8 @@ public final class EnchantTarget {
         return "EnchantTarget[itemId=" + itemId
                 + ", itemTemplateId=" + itemTemplateId
                 + ", enchantLevel=" + enchantLevel
-                + ", successChancePercent=" + successChancePercent + "]";
+                + ", successChancePercent=" + successChancePercent
+                + ", supportOptions=" + supportOptions + "]";
     }
 
     public static final class Builder {
@@ -92,6 +125,7 @@ public final class EnchantTarget {
         private long itemTemplateId;
         private int enchantLevel;
         private @Nullable Double successChancePercent;
+        private @Nullable List<EnchantSupportOption> supportOptions;
 
         public Builder itemId(long itemId) {
             this.itemId = itemId;
@@ -113,8 +147,13 @@ public final class EnchantTarget {
             return this;
         }
 
+        public Builder supportOptions(@Nullable List<EnchantSupportOption> supportOptions) {
+            this.supportOptions = supportOptions;
+            return this;
+        }
+
         public EnchantTarget build() {
-            return new EnchantTarget(itemId, itemTemplateId, enchantLevel, successChancePercent);
+            return new EnchantTarget(itemId, itemTemplateId, enchantLevel, successChancePercent, supportOptions);
         }
     }
 }

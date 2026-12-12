@@ -17,8 +17,6 @@ public final class CheckEnchantItemCommand implements OwnerVerified, NxCommand<C
     private final long characterId;
     private final long scrollItemId;
     private final long scrollItemTemplateId;
-    private final @Nullable Long supportItemId;
-    private final @Nullable Long supportItemTemplateId;
     private final @Nullable Long itemId;
     private final @Nullable Long itemTemplateId;
     private final boolean ownerVerified;
@@ -29,8 +27,6 @@ public final class CheckEnchantItemCommand implements OwnerVerified, NxCommand<C
             long characterId,
             long scrollItemId,
             long scrollItemTemplateId,
-            @Nullable Long supportItemId,
-            @Nullable Long supportItemTemplateId,
             @Nullable Long itemId,
             @Nullable Long itemTemplateId,
             boolean ownerVerified,
@@ -39,14 +35,11 @@ public final class CheckEnchantItemCommand implements OwnerVerified, NxCommand<C
         EnchantArguments.requirePositive(characterId, "characterId");
         EnchantArguments.requirePositive(scrollItemId, "scrollItemId");
         EnchantArguments.requirePositive(scrollItemTemplateId, "scrollItemTemplateId");
-        EnchantArguments.requirePair(supportItemId, supportItemTemplateId, "supportItemId", "supportItemTemplateId");
         EnchantArguments.requirePair(itemId, itemTemplateId, "itemId", "itemTemplateId");
-        EnchantArguments.requireDistinct(itemId, scrollItemId, supportItemId);
+        EnchantArguments.requireDistinct(itemId, scrollItemId);
         this.characterId = characterId;
         this.scrollItemId = scrollItemId;
         this.scrollItemTemplateId = scrollItemTemplateId;
-        this.supportItemId = supportItemId;
-        this.supportItemTemplateId = supportItemTemplateId;
         this.itemId = itemId;
         this.itemTemplateId = itemTemplateId;
         this.ownerVerified = ownerVerified;
@@ -65,15 +58,6 @@ public final class CheckEnchantItemCommand implements OwnerVerified, NxCommand<C
     /** Another template on the host is {@code MATERIAL_NOT_FOUND}. */
     public long getScrollItemTemplateId() {
         return scrollItemTemplateId;
-    }
-
-    /** {@code null}: no support item. */
-    public @Nullable Long getSupportItemId() {
-        return supportItemId;
-    }
-
-    public @Nullable Long getSupportItemTemplateId() {
-        return supportItemTemplateId;
     }
 
     /** The item the player picked: the result then holds at most that item. {@code null}: every target. */
@@ -105,8 +89,6 @@ public final class CheckEnchantItemCommand implements OwnerVerified, NxCommand<C
                 .characterId(characterId)
                 .scrollItemId(scrollItemId)
                 .scrollItemTemplateId(scrollItemTemplateId)
-                .supportItemId(supportItemId)
-                .supportItemTemplateId(supportItemTemplateId)
                 .itemId(itemId)
                 .itemTemplateId(itemTemplateId)
                 .ownerVerified(ownerVerified)
@@ -127,8 +109,6 @@ public final class CheckEnchantItemCommand implements OwnerVerified, NxCommand<C
                 && scrollItemId == that.scrollItemId
                 && scrollItemTemplateId == that.scrollItemTemplateId
                 && ownerVerified == that.ownerVerified
-                && Objects.equals(supportItemId, that.supportItemId)
-                && Objects.equals(supportItemTemplateId, that.supportItemTemplateId)
                 && Objects.equals(itemId, that.itemId)
                 && Objects.equals(itemTemplateId, that.itemTemplateId)
                 && Objects.equals(deadline, that.deadline)
@@ -141,8 +121,6 @@ public final class CheckEnchantItemCommand implements OwnerVerified, NxCommand<C
                 characterId,
                 scrollItemId,
                 scrollItemTemplateId,
-                supportItemId,
-                supportItemTemplateId,
                 itemId,
                 itemTemplateId,
                 ownerVerified,
@@ -155,8 +133,6 @@ public final class CheckEnchantItemCommand implements OwnerVerified, NxCommand<C
         return "CheckEnchantItemCommand[characterId=" + characterId
                 + ", scrollItemId=" + scrollItemId
                 + ", scrollItemTemplateId=" + scrollItemTemplateId
-                + ", supportItemId=" + supportItemId
-                + ", supportItemTemplateId=" + supportItemTemplateId
                 + ", itemId=" + itemId
                 + ", itemTemplateId=" + itemTemplateId
                 + ", ownerVerified=" + ownerVerified
@@ -168,8 +144,6 @@ public final class CheckEnchantItemCommand implements OwnerVerified, NxCommand<C
         private long characterId;
         private long scrollItemId;
         private long scrollItemTemplateId;
-        private @Nullable Long supportItemId;
-        private @Nullable Long supportItemTemplateId;
         private @Nullable Long itemId;
         private @Nullable Long itemTemplateId;
         private boolean ownerVerified;
@@ -188,16 +162,6 @@ public final class CheckEnchantItemCommand implements OwnerVerified, NxCommand<C
 
         public Builder scrollItemTemplateId(long scrollItemTemplateId) {
             this.scrollItemTemplateId = scrollItemTemplateId;
-            return this;
-        }
-
-        public Builder supportItemId(@Nullable Long supportItemId) {
-            this.supportItemId = supportItemId;
-            return this;
-        }
-
-        public Builder supportItemTemplateId(@Nullable Long supportItemTemplateId) {
-            this.supportItemTemplateId = supportItemTemplateId;
             return this;
         }
 
@@ -231,8 +195,6 @@ public final class CheckEnchantItemCommand implements OwnerVerified, NxCommand<C
                     characterId,
                     scrollItemId,
                     scrollItemTemplateId,
-                    supportItemId,
-                    supportItemTemplateId,
                     itemId,
                     itemTemplateId,
                     ownerVerified,

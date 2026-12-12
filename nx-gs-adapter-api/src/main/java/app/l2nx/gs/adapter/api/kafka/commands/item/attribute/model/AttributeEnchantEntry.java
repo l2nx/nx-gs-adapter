@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * An item and stone pair of the character that fits now: the engine's own pre-attempt check passed for it. A pair at
- * its cap is no entry, so {@code maxPower > power} always holds.
+ * its cap is no entry, so {@code power < nextPower <= maxPower} always holds.
  */
 public final class AttributeEnchantEntry {
 
@@ -16,6 +16,7 @@ public final class AttributeEnchantEntry {
     private final long stoneItemTemplateId;
     private final Attribute attribute;
     private final int power;
+    private final int nextPower;
     private final int maxPower;
     private final @Nullable Double successChancePercent;
 
@@ -26,6 +27,7 @@ public final class AttributeEnchantEntry {
             long stoneItemTemplateId,
             Attribute attribute,
             int power,
+            int nextPower,
             int maxPower,
             @Nullable Double successChancePercent) {
         requirePositive(itemId, "itemId");
@@ -35,9 +37,9 @@ public final class AttributeEnchantEntry {
         if (power < 0) {
             throw new IllegalArgumentException("power must not be negative (got " + power + ")");
         }
-        if (maxPower <= power) {
-            throw new IllegalArgumentException(
-                    "maxPower must be above power (power=" + power + ", maxPower=" + maxPower + ")");
+        if (nextPower <= power || nextPower > maxPower) {
+            throw new IllegalArgumentException("nextPower must be above power and at most maxPower (power=" + power
+                    + ", nextPower=" + nextPower + ", maxPower=" + maxPower + ")");
         }
         if (successChancePercent != null && !(successChancePercent >= 0 && successChancePercent <= 100)) {
             throw new IllegalArgumentException(
@@ -49,6 +51,7 @@ public final class AttributeEnchantEntry {
         this.stoneItemTemplateId = stoneItemTemplateId;
         this.attribute = Objects.requireNonNull(attribute, "attribute");
         this.power = power;
+        this.nextPower = nextPower;
         this.maxPower = maxPower;
         this.successChancePercent = successChancePercent;
     }
@@ -85,6 +88,11 @@ public final class AttributeEnchantEntry {
         return power;
     }
 
+    /** The power after one successful attempt with this stone: the engine's step for this item and power. */
+    public int getNextPower() {
+        return nextPower;
+    }
+
     /** The cap this stone can raise the power to on this item, with the server's configuration applied. */
     public int getMaxPower() {
         return maxPower;
@@ -106,6 +114,7 @@ public final class AttributeEnchantEntry {
                 .stoneItemTemplateId(stoneItemTemplateId)
                 .attribute(attribute)
                 .power(power)
+                .nextPower(nextPower)
                 .maxPower(maxPower)
                 .successChancePercent(successChancePercent);
     }
@@ -125,6 +134,7 @@ public final class AttributeEnchantEntry {
                 && stoneItemTemplateId == that.stoneItemTemplateId
                 && attribute == that.attribute
                 && power == that.power
+                && nextPower == that.nextPower
                 && maxPower == that.maxPower
                 && Objects.equals(successChancePercent, that.successChancePercent);
     }
@@ -138,6 +148,7 @@ public final class AttributeEnchantEntry {
                 stoneItemTemplateId,
                 attribute,
                 power,
+                nextPower,
                 maxPower,
                 successChancePercent);
     }
@@ -150,6 +161,7 @@ public final class AttributeEnchantEntry {
                 + ", stoneItemTemplateId=" + stoneItemTemplateId
                 + ", attribute=" + attribute
                 + ", power=" + power
+                + ", nextPower=" + nextPower
                 + ", maxPower=" + maxPower
                 + ", successChancePercent=" + successChancePercent + "]";
     }
@@ -161,6 +173,7 @@ public final class AttributeEnchantEntry {
         private long stoneItemTemplateId;
         private @Nullable Attribute attribute;
         private int power;
+        private int nextPower;
         private int maxPower;
         private @Nullable Double successChancePercent;
 
@@ -194,6 +207,11 @@ public final class AttributeEnchantEntry {
             return this;
         }
 
+        public Builder nextPower(int nextPower) {
+            this.nextPower = nextPower;
+            return this;
+        }
+
         public Builder maxPower(int maxPower) {
             this.maxPower = maxPower;
             return this;
@@ -212,6 +230,7 @@ public final class AttributeEnchantEntry {
                     stoneItemTemplateId,
                     attribute,
                     power,
+                    nextPower,
                     maxPower,
                     successChancePercent);
         }
