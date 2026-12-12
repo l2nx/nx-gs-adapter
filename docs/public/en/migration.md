@@ -14,7 +14,7 @@ here are drop-in: bump the version and restart.
   what changed, and what to do.
 - The documentation always describes the current version.
 
-## nx-gs-adapter-api (next release), nx-gs-gd-sync-core (next release), core (next release): item attribute enchant, attribute stone registry, `AttributeStoneType`
+## nx-gs-adapter-api 0.161.0, nx-gs-gd-sync-core 0.22.0, core 0.68.0: item attribute enchant, attribute stone registry, `AttributeStoneType`
 
 Breaking at source and binary level for code that imports `AttributeItemType` or `ReceivedItem`, or builds
 `CharacterSettings`, and on the wire for the attribute item subtypes. The new commands and the new provider are
