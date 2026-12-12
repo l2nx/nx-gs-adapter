@@ -1,6 +1,6 @@
 package app.l2nx.gs.adapter.api.domain.item;
 
-public enum AttributeItemType {
+public enum AttributeStoneType {
     STONE,
     STONE_SUPER,
     ROUGH_ORE,

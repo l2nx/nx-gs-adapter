@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.l2nx.gs.adapter.api.domain.Attribute;
-import app.l2nx.gs.adapter.api.domain.item.AttributeItemType;
+import app.l2nx.gs.adapter.api.domain.item.AttributeStoneType;
 import app.l2nx.gs.adapter.api.domain.item.AttributeTarget;
 import app.l2nx.gs.adapter.api.domain.item.ItemGrade;
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -101,10 +101,10 @@ class GameSettingsTest {
                     .oppositePairs(
                             Collections.singletonList(new AttributeOppositePair(Attribute.FIRE, Attribute.WATER)))
                     .chances(Arrays.asList(
-                            new AttributeChance(null, AttributeItemType.STONE, null, 50.0),
-                            new AttributeChance(ItemGrade.S, AttributeItemType.CRYSTAL, AttributeTarget.ARMOR, 30.0)))
+                            new AttributeChance(null, AttributeStoneType.STONE, null, 50.0),
+                            new AttributeChance(ItemGrade.S, AttributeStoneType.CRYSTAL, AttributeTarget.ARMOR, 30.0)))
                     .limits(Collections.singletonList(
-                            new AttributeLimit(ItemGrade.C, AttributeItemType.STONE, AttributeTarget.WEAPON, 150)))
+                            new AttributeLimit(ItemGrade.C, AttributeStoneType.STONE, AttributeTarget.WEAPON, 150)))
                     .build();
             GameSettings expected = GameSettings.builder()
                     .enchant(new EnchantSettings(16, null, 12))
@@ -138,13 +138,13 @@ class GameSettingsTest {
             assertEquals(Attribute.FIRE, attribute.getOppositePairs().get(0).getAttribute());
             assertEquals(Attribute.WATER, attribute.getOppositePairs().get(0).getOpposite());
             assertNull(attribute.getChances().get(0).getGrade());
-            assertEquals(AttributeItemType.STONE, attribute.getChances().get(0).getType());
+            assertEquals(AttributeStoneType.STONE, attribute.getChances().get(0).getType());
             assertNull(attribute.getChances().get(0).getTarget());
             assertEquals(50.0, attribute.getChances().get(0).getChancePercent());
             assertEquals(ItemGrade.S, attribute.getChances().get(1).getGrade());
             assertEquals(AttributeTarget.ARMOR, attribute.getChances().get(1).getTarget());
             assertEquals(ItemGrade.C, attribute.getLimits().get(0).getGrade());
-            assertEquals(AttributeItemType.STONE, attribute.getLimits().get(0).getType());
+            assertEquals(AttributeStoneType.STONE, attribute.getLimits().get(0).getType());
             assertEquals(AttributeTarget.WEAPON, attribute.getLimits().get(0).getTarget());
             assertEquals(150, attribute.getLimits().get(0).getMaxPower());
             assertEquals(100, actual.getMail().getFeeAdena());

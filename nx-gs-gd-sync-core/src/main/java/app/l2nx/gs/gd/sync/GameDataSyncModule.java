@@ -10,6 +10,7 @@ import app.l2nx.gs.adapter.api.kafka.ops.model.EntityStats;
 import app.l2nx.gs.adapter.api.kafka.ops.model.ModuleStates;
 import app.l2nx.gs.adapter.api.kafka.ops.model.ModuleStatus;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.armorsettemplate.ArmorSetTemplate;
+import app.l2nx.gs.adapter.api.kafka.sync.gd.attribute.AttributeStone;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.augmentation.lifestone.LifeStone;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.augmentation.targetgroup.AugmentationTargetGroup;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.classtemplate.ClassTemplate;
@@ -31,6 +32,7 @@ import app.l2nx.gs.adapter.api.kafka.sync.gd.soulcrystal.SoulCrystal;
 import app.l2nx.gs.adapter.api.spi.*;
 import app.l2nx.gs.adapter.api.spi.capability.NxGameData;
 import app.l2nx.gs.adapter.api.spi.provider.ArmorSetTemplateProvider;
+import app.l2nx.gs.adapter.api.spi.provider.AttributeStoneProvider;
 import app.l2nx.gs.adapter.api.spi.provider.AugmentationTargetGroupProvider;
 import app.l2nx.gs.adapter.api.spi.provider.ClassTemplateProvider;
 import app.l2nx.gs.adapter.api.spi.provider.EnchantScrollProvider;
@@ -200,6 +202,9 @@ public final class GameDataSyncModule implements AdapterModule {
                 EnchantSupportItemProvider::entityName,
                 EnchantSupportItemProvider::snapshot,
                 t -> (long) t.getItemTemplateId()));
+        list.add(new EntityDescriptor<AttributeStoneProvider, AttributeStone>(
+                AttributeStoneProvider.class, AttributeStoneProvider::entityName, AttributeStoneProvider::snapshot, t ->
+                        (long) t.getItemTemplateId()));
         // empty publishes count=0, on which the platform deletes the server's ruleset
         list.add(new EntityDescriptor<GearScoreRulesetProvider, GearScoreRuleset>(
                 GearScoreRulesetProvider.class,
@@ -261,7 +266,8 @@ public final class GameDataSyncModule implements AdapterModule {
             log.warn("No gd template provider SPI registered — gd-sync DISABLED. Register an "
                     + "ItemTemplateProvider, NpcTemplateProvider, SkillProvider and/or one of the "
                     + "recipe/armor-set/soul-crystal/class/instance/item-option/augmentation-target-group/"
-                    + "life-stone/fishing-bait/fishing-rod/fishing-shot/enchant-scroll/enchant-support-item/location "
+                    + "life-stone/fishing-bait/fishing-rod/fishing-shot/enchant-scroll/enchant-support-item/"
+                    + "attribute-stone/location "
                     + "providers via META-INF/services to "
                     + "enable game-data sync.");
             state = STATE_DISABLED;

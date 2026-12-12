@@ -793,6 +793,88 @@ result then holds at most that item), `ownerVerified` (the platform sends `false
 
 ---
 
+### `EnchantItemAttributeCommand`
+
+Package `item.attribute`. Full contract, reason-code table, stop reasons, edge flows and threat model:
+[`enchant-item-attribute.md`](./enchant-item-attribute.md).
+
+**Purpose.** Up to `count` attribute enchant attempts in a row on an item of the character with one attribute stone
+stack, by the engine's own attribute code (the client path's); the host stops by itself at the stone's cap, when the
+stones or the attempt fee run out, or after `count` attempts. A failed attempt spends its stone and never lowers the
+attribute. Embedded host: the character loaded out of the world under its offline lock; headless host: the game
+protocol in the headless session. Every refusal comes before anything is spent. Owner-scoped: the player is
+`initiator.userId`. Idempotent by `idempotencyKey` (embedded host: command receipts, [`040`](../040-command-receipts.md);
+headless host: the platform never resends a key).
+
+**Inputs**
+
+| Field                 | Type      | Required | Notes                                                                                                  |
+| --------------------- | --------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `characterId`         | `long`    | yes      | Character whose item receives the attribute                                                            |
+| `itemId`              | `long`    | yes      | The item instance                                                                                      |
+| `itemTemplateId`      | `long`    | yes      | Its template as the app saw it                                                                         |
+| `stoneItemId`         | `long`    | yes      | The attribute stone stack                                                                              |
+| `stoneItemTemplateId` | `long`    | yes      | Its template                                                                                           |
+| `count`               | `int`     | yes      | The most attempts to run, `>= 1`                                                                       |
+| `ownerVerified`       | `boolean` | no       | See Cross-cutting › Owner verification; `true` relaxes only the device-bound item lock (embedded host) |
+| `deadline`            | `Instant` | yes      | Checked only before the host acts; once the batch may have started the host replies the real outcome   |
+| `idempotencyKey`      | `UUID`    | yes      | Business identity of the batch, stable across retries                                                  |
+
+`itemId` and `stoneItemId` differ; a payload breaking it is `VALIDATION_FAILED`.
+
+**Result** (`EnchantItemAttributeResult`)
+
+| Field            | Type                         | Notes                                                                                     |
+| ---------------- | ---------------------------- | ----------------------------------------------------------------------------------------- |
+| `attribute`      | `Attribute`                  | The attribute raised on the item (an armor gets the stone's opposite)                     |
+| `previousPower`  | `int`                        | Its power before the batch, `0` when the item did not carry it                            |
+| `power`          | `int`                        | Its power after the batch, `>= previousPower`                                             |
+| `successCount`   | `int`                        | Attempts that succeeded                                                                   |
+| `failCount`      | `int`                        | Attempts that failed; the total is `1..count`                                             |
+| `stopReason`     | `AttributeEnchantStopReason` | `LIMIT_REACHED` > `COUNT_DONE` > `STONES_EXHAUSTED` > `INSUFFICIENT_FEE` when several hold |
+| `received`       | `List<ReceivedItem>`         | `{itemTemplateId, count}` the batch gave; normally empty                                  |
+| `items`          | `List<ItemDbDto>`            | Rows after the batch of the items it changed (item, stone remainder, fee remainder)       |
+| `deletedItemIds` | `List<Long>`                 | Instances it deleted (exhausted stone or fee stacks)                                      |
+| `observedAt`     | `Instant`                    | Host time of the rows, ordered against CDC rows (newest wins)                             |
+
+**Errors.** A missing character is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
+(`EnchantItemAttributeRefusal.REASON`) from the closed enum `EnchantItemAttributeRefusalReason`: `ITEM_NOT_FOUND` (also
+a template other than `itemTemplateId`), `MATERIAL_NOT_FOUND` are `NOT_FOUND`; `STONE_NOT_APPLICABLE` (whatever the
+engine's check refuses, the cap already reached included), `CHARACTER_ONLINE`, `NO_HEADLESS_SESSION`,
+`STORE_OR_TRADE_OPEN`, `ACTIONS_DISABLED`, `INSUFFICIENT_FEE` (embedded host, not even one attempt paid; extensions
+`itemTemplateId`, `itemTemplateCount`), `FEATURE_DISABLED`, `CHARACTER_BUSY` are `INVALID_STATE`; `ITEM_LOCKED`
+(reserved: not emitted until an engine checks the item lock on this path),
+`CHARACTER_BANNED`, `CHARACTER_JAILED` are `FORBIDDEN`; `OUTCOME_UNKNOWN` is `INTERNAL_ERROR` (a problem only, final).
+A passed deadline is the rail's `COMMAND_EXPIRED`; a host without a handler, or a headless client profile without the
+attribute stage, answers `UNSUPPORTED_COMMAND`.
+
+**Side effects on success.** Embedded host: `requestNow("item", …)` for every changed or deleted instance and
+`requestNow("character", characterId)`.
+
+---
+
+### `CheckEnchantItemAttributeCommand`
+
+Package `item.attribute`. Contract: [`enchant-item-attribute.md`](./enchant-item-attribute.md) R5, R6.
+
+**Purpose.** Which items a stone fits, which of the character's stones fit an item, or whether one pair fits, with the
+attribute that lands, the current and maximum power and the chance: the engine's own check, limit and chance code,
+without a roll. Read-only: no idempotency key, nothing stored. Owner-scoped.
+
+**Inputs.** `characterId` (`long`), `stoneItemId`, `stoneItemTemplateId` (`Long?`, both or none), `itemId`,
+`itemTemplateId` (`Long?`, both or none); at least one pair set; `ownerVerified` (the platform sends `false`),
+`deadline`.
+
+**Result** (`CheckEnchantItemAttributeResult`): `entries` (`List<AttributeEnchantEntry>`, empty when nothing fits):
+`{itemId, itemTemplateId, stoneItemId, stoneItemTemplateId, attribute, power, maxPower, successChancePercent?}`;
+`maxPower > power`; chance `0..100`, `null` when not disclosed.
+
+**Errors.** As `EnchantItemAttributeCommand`, limited to `MATERIAL_NOT_FOUND`, `CHARACTER_ONLINE`,
+`NO_HEADLESS_SESSION`, `FEATURE_DISABLED`, `CHARACTER_BANNED`, `CHARACTER_JAILED`, `CHARACTER_BUSY` and the rail's
+`COMMAND_EXPIRED`, `VALIDATION_FAILED`, `UNSUPPORTED_COMMAND`. A pair that does not fit, a missing item or an item whose template is not `itemTemplateId` is an empty `entries`.
+
+---
+
 ## Mail commands
 
 ### `SendMailCommand`
@@ -1621,8 +1703,8 @@ Commands the platform sends on behalf of a player acting with their own characte
 `StartPrivateStoreSellCommand`, `StartPrivateStorePackageSellCommand`, `StartPrivateStoreBuyCommand`,
 `StopPrivateStoreCommand`, `BuyFromPrivateStoreCommand`, `SellToPrivateStoreCommand`, `SendPlayerMailCommand`, `AcceptMailCommand`, `StartOfflineFishingCommand`,
 `StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`,
-`TeleportCharacterCommand`, `CancelTeleportCommand`, `EnchantItemCommand` and
-`CheckEnchantItemCommand`.
+`TeleportCharacterCommand`, `CancelTeleportCommand`, `EnchantItemCommand`,
+`CheckEnchantItemCommand`, `EnchantItemAttributeCommand` and `CheckEnchantItemAttributeCommand`.
 
 - `true` means the platform verified, against fresh user-portal data, that the acting user owns
   the character. Everything else sends `false`: staff actions, socially linked characters, the
@@ -1664,6 +1746,7 @@ Mapping:
 | `ReadMailCommand`                   | none: no `requestNow`, the `MailRead` event is the signal |
 | `TelegramCharacterLinkCommand`      | none                                                      |
 | `EnchantItemCommand`                | `item` (every changed or deleted instance), `character`   |
+| `EnchantItemAttributeCommand`       | `item` (every changed or deleted instance), `character`   |
 
 > The remaining commands added to this catalog (`announcement`, `ban`,
 > `UpsertCharacterLockCommand`, `gd`, `privatestore`, `sync`) do not state
@@ -1856,3 +1939,21 @@ to players yet, so the contract is changed directly, with no deprecated fields a
   `item-template-id`, `item-template-count`), off by default.
 - Rollout: consumers fix imports when they bump the api; the wire changes only by the command rename and the added
   fields and tokens. The platform takes the api and reads `attemptFee` / `mail` as nullable before the hosts restart.
+
+### Changes of the api release with item attribute enchant
+
+- Added (additive): `EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand` (wire type = class name,
+  `OwnerVerified`), their results, `EnchantItemAttributeRefusal` and the package `item.attribute.model`
+  (`AttributeEnchantEntry`, `EnchantItemAttributeRefusalReason`, `AttributeEnchantStopReason`); `ItemAttributeSettings`
+  as the nullable `character.itemAttribute` group of `AppSettings` (`ItemAttributeRules` for the host) and the keys
+  `app.character.item-attribute.enabled`, `app.character.item-attribute.attempt-fee.*`
+  ([`enchant-item-attribute.md`](enchant-item-attribute.md)).
+- **Breaking (source and binary, wire unchanged):** `ReceivedItem` moves from `item.enchant.model` to `domain.item`
+  (shared by two command families); `AttributeItemType` is renamed `AttributeStoneType`
+  ([`enchant-item-attribute.md`](enchant-item-attribute.md) › Rollout).
+- **Breaking (wire):** `EtcItemType.SCROLL_ENCHANT_ATTR` replaced by `ATTRIBUTE_STONE` (registry-decided, the rest
+  `NONE`) and `CHANGE_ATTR` by `ATTRIBUTE_CHANGE_ITEM`
+  ([`../030-gamedata-sync/attribute-stone-contract.md`](../030-gamedata-sync/attribute-stone-contract.md) §6); the host
+  switches in one release, the platform's gd consumer straddles the old tokens.
+- Rollout: release the api, then the platform, then the hosts; a host that has not restarted answers
+  `UNSUPPORTED_COMMAND` for the new commands and publishes no `character.itemAttribute` group.

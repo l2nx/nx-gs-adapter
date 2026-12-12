@@ -1,4 +1,4 @@
-package app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model;
+package app.l2nx.gs.adapter.api.domain.item;
 
 import java.util.Objects;
 

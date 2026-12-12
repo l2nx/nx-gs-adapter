@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import app.l2nx.gs.adapter.api.domain.item.AttributeItemType;
+import app.l2nx.gs.adapter.api.domain.item.AttributeStoneType;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -16,7 +16,7 @@ class AttributeChanceTest {
     @ParameterizedTest(name = "{0} at {1} percent")
     @MethodSource("invalidChances")
     void build_shouldReject_whenPercentIsOutOfRangeOrTypeIsNull(
-            AttributeItemType type, double chancePercent, Class<? extends Exception> expected) {
+            AttributeStoneType type, double chancePercent, Class<? extends Exception> expected) {
         assertThrows(
                 expected,
                 () -> AttributeChance.builder()
@@ -27,9 +27,9 @@ class AttributeChanceTest {
 
     static Stream<Arguments> invalidChances() {
         return Stream.of(
-                Arguments.of(AttributeItemType.STONE, -0.01, IllegalArgumentException.class),
-                Arguments.of(AttributeItemType.STONE, 100.01, IllegalArgumentException.class),
-                Arguments.of(AttributeItemType.STONE, Double.NaN, IllegalArgumentException.class),
+                Arguments.of(AttributeStoneType.STONE, -0.01, IllegalArgumentException.class),
+                Arguments.of(AttributeStoneType.STONE, 100.01, IllegalArgumentException.class),
+                Arguments.of(AttributeStoneType.STONE, Double.NaN, IllegalArgumentException.class),
                 Arguments.of(null, 1.0, NullPointerException.class));
     }
 
@@ -37,7 +37,7 @@ class AttributeChanceTest {
     @ValueSource(doubles = {0, 42.5, 100})
     void build_shouldAcceptPercentInRange_withAnyGradeAndBothTargets(double chancePercent) {
         AttributeChance actual = AttributeChance.builder()
-                .type(AttributeItemType.CRYSTAL)
+                .type(AttributeStoneType.CRYSTAL)
                 .chancePercent(chancePercent)
                 .build();
 

@@ -1,6 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.sync.settings.game;
 
-import app.l2nx.gs.adapter.api.domain.item.AttributeItemType;
+import app.l2nx.gs.adapter.api.domain.item.AttributeStoneType;
 import app.l2nx.gs.adapter.api.domain.item.AttributeTarget;
 import app.l2nx.gs.adapter.api.domain.item.ItemGrade;
 import java.util.Objects;
@@ -10,12 +10,15 @@ import org.jspecify.annotations.Nullable;
 public final class AttributeChance {
 
     private final @Nullable ItemGrade grade;
-    private final AttributeItemType type;
+    private final AttributeStoneType type;
     private final @Nullable AttributeTarget target;
     private final double chancePercent;
 
     public AttributeChance(
-            @Nullable ItemGrade grade, AttributeItemType type, @Nullable AttributeTarget target, double chancePercent) {
+            @Nullable ItemGrade grade,
+            AttributeStoneType type,
+            @Nullable AttributeTarget target,
+            double chancePercent) {
         if (!(chancePercent >= 0 && chancePercent <= 100)) {
             throw new IllegalArgumentException("AttributeChance.chancePercent must be within 0..100");
         }
@@ -29,7 +32,7 @@ public final class AttributeChance {
         return grade;
     }
 
-    public AttributeItemType getType() {
+    public AttributeStoneType getType() {
         return type;
     }
 
@@ -73,7 +76,7 @@ public final class AttributeChance {
 
     public static final class Builder {
         private @Nullable ItemGrade grade;
-        private AttributeItemType type;
+        private AttributeStoneType type;
         private @Nullable AttributeTarget target;
         private double chancePercent;
 
@@ -82,7 +85,7 @@ public final class AttributeChance {
             return this;
         }
 
-        public Builder type(AttributeItemType type) {
+        public Builder type(AttributeStoneType type) {
             this.type = type;
             return this;
         }

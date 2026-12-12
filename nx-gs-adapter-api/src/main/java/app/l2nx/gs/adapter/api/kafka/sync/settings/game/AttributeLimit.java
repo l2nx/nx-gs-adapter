@@ -1,6 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.sync.settings.game;
 
-import app.l2nx.gs.adapter.api.domain.item.AttributeItemType;
+import app.l2nx.gs.adapter.api.domain.item.AttributeStoneType;
 import app.l2nx.gs.adapter.api.domain.item.AttributeTarget;
 import app.l2nx.gs.adapter.api.domain.item.ItemGrade;
 import java.util.Objects;
@@ -8,11 +8,11 @@ import java.util.Objects;
 public final class AttributeLimit {
 
     private final ItemGrade grade;
-    private final AttributeItemType type;
+    private final AttributeStoneType type;
     private final AttributeTarget target;
     private final int maxPower;
 
-    public AttributeLimit(ItemGrade grade, AttributeItemType type, AttributeTarget target, int maxPower) {
+    public AttributeLimit(ItemGrade grade, AttributeStoneType type, AttributeTarget target, int maxPower) {
         if (maxPower < 0) {
             throw new IllegalArgumentException("AttributeLimit.maxPower must not be negative");
         }
@@ -26,7 +26,7 @@ public final class AttributeLimit {
         return grade;
     }
 
-    public AttributeItemType getType() {
+    public AttributeStoneType getType() {
         return type;
     }
 
@@ -68,7 +68,7 @@ public final class AttributeLimit {
 
     public static final class Builder {
         private ItemGrade grade;
-        private AttributeItemType type;
+        private AttributeStoneType type;
         private AttributeTarget target;
         private int maxPower;
 
@@ -77,7 +77,7 @@ public final class AttributeLimit {
             return this;
         }
 
-        public Builder type(AttributeItemType type) {
+        public Builder type(AttributeStoneType type) {
             this.type = type;
             return this;
         }

@@ -42,7 +42,7 @@ assuming):
   `inventory`, on the item topic), `rating`; `character` also carries `TeleportBookmarksDbDto` (entity name `teleportbookmarks`, spec 051)
   and `AutoHuntDbDto` (entity name `autohunt`, spec 053; `AutoHuntSettings` and its enums in `character.model`)
 - **gd sync**: `armorsettemplate`, `augmentation.lifestone` (entity `lifestone`), `augmentation.targetgroup` (entity
-  `augmentationtargetgroup`), `classtemplate`, `enchant` (entities `enchantscroll`, `enchantsupportitem`), `experiencelevel`, `fishing`
+  `augmentationtargetgroup`), `attribute` (entity `attributestone`), `classtemplate`, `enchant` (entities `enchantscroll`, `enchantsupportitem`), `experiencelevel`, `fishing`
   (entities `fishingbait`, `fishingrod`, `fishingshot`), `gearscore`, `instancetemplate`, `itemoption`, `itemtemplate`, `location`, `npctemplate`,
   `recipetemplate`, `skill`, `soulcrystal`; the gd root holds the envelope
   `GameDataSyncEvent` and `StatModifier`, shared by `skill` and `itemoption`
@@ -53,7 +53,7 @@ assuming):
   `mail`, `npc`, `olympiad`, `premiumpurchase`, `privatestore`, `privatetrade`, `schedule`,
   `server.online` (family key `serveronline`), `sync`; `push` — facts published by platform services (not the host) to
   `<tenant>.push.events` for nx-social pushes
-- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.teleport` (`TeleportCharacterCommand`, `CancelTeleportCommand`), `character.autohunt` (`StartAutoHuntCommand`, `StopAutoHuntCommand`, `UpdateAutoHuntSettingsCommand`), `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `clan.division`, `gd`, `item`, `item.enchant` (`EnchantItemCommand`, `CheckEnchantItemCommand`),
+- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.teleport` (`TeleportCharacterCommand`, `CancelTeleportCommand`), `character.autohunt` (`StartAutoHuntCommand`, `StopAutoHuntCommand`, `UpdateAutoHuntSettingsCommand`), `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `clan.division`, `gd`, `item`, `item.enchant` (`EnchantItemCommand`, `CheckEnchantItemCommand`), `item.attribute` (`EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand`),
   `mail`, `offline.fishing`, `privatestore`, `session` (shared app-session refusal vocabulary, `AppSessionCheckResult`, and the session commands
   `StartSession` / `StopSession` / `SyncAccountCharacters` with `SessionCredential`, spec 009 `session.md`),
   `sync`, `telegram`
@@ -73,7 +73,7 @@ in its root and splits effect / condition / learn / produced types into sub-pack
   implements: `DbSchemaProvider` (+ `EntityMapping`,
   `PrimarySource`, `ChildSource`, `ParentRef`), `RuntimeStateProvider` (+ `RuntimeEntityMapping`,
   `RuntimeRow`), and the gd catalog providers (`ItemTemplateProvider`, `SkillProvider`, `FishingBaitProvider`,
-  `FishingRodProvider`, `FishingShotProvider`, `EnchantScrollProvider`, `EnchantSupportItemProvider`, …, plus the singleton `GearScoreRulesetProvider` and the optional
+  `FishingRodProvider`, `FishingShotProvider`, `EnchantScrollProvider`, `EnchantSupportItemProvider`, `AttributeStoneProvider`, …, plus the singleton `GearScoreRulesetProvider` and the optional
   `GameDataReadinessProvider` — absent means "always ready", see spec 030), and `OfflineSessionHost` (+ `OfflineSession`,
   `OfflineSessionPlacement` in `spi.model.session`)
   — the game side of app sessions; none disables the engine, two fail it (spec 038), and `GameSettingsProvider` — the
@@ -121,7 +121,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   spec 005 R12; runtime-sync-core 0.7.0+, spec 006 R5 SC1): consumers order the sync streams against command replies
   stamped with the host time of a change (`BanResult.observedAt`) by it, on one host clock.
 - **Closed vocabularies are enums, constant name on the wire.** `ActivityType`, `CharacterLockType` (`domain.character`),
-  `SessionSource`, `LogoutReason`, `KillerType`, `NpcRespawnStatus`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`, `TeleportRefusalReason`, `AutoHuntRefusalReason`, `EnchantItemRefusalReason`, `SendPlayerMailRefusalReason`, `AcceptMailRefusalReason`, `ReadMailRefusalReason`, `AutoHuntTargetMode`, `AutoHuntRangePreset`, `AutoHuntAoeMode`,
+  `SessionSource`, `LogoutReason`, `KillerType`, `NpcRespawnStatus`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`, `TeleportRefusalReason`, `AutoHuntRefusalReason`, `EnchantItemRefusalReason`, `EnchantItemAttributeRefusalReason`, `AttributeEnchantStopReason`, `SendPlayerMailRefusalReason`, `AcceptMailRefusalReason`, `ReadMailRefusalReason`, `AutoHuntTargetMode`, `AutoHuntRangePreset`, `AutoHuntAoeMode`,
   `SendChatMessageRefusalReason`, `ItemSource`, `ExperienceSource`, `ClanSubunitType`, `Chronicle` (identity only, no behaviour: the names
   are the platform's stored `game_servers.chronicle` values, chronicle-dependent player wording is platform data), `ItemSkillType` (item-template and item-option
   skills: the pairing of `chancePercent` / `minEnchantLevel` with the type is checked by the builders only, spec 030
@@ -212,7 +212,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   (`appSession`, `character`, `chat`, `mail`) and `updatedAt`; a domain holds shared fields and feature groups; a feature group
   holds every field of the feature, `enabled` included; the key, the snapshot field and the `AppRules` getter share one
   path. Never a root field, a flag list or a feature prefix in a field name; only a group added after the canon is
-  nullable (`character.classChange`, `character.itemEnchant`, `character.itemEnchant.attemptFee`, the `mail` domain), plus the `appSession` domain: `null` from a host that runs no app sessions, read
+  nullable (`character.classChange`, `character.itemEnchant`, `character.itemEnchant.attemptFee`, `character.itemAttribute`, the `mail` domain), plus the `appSession` domain: `null` from a host that runs no app sessions, read
   as "no app sessions on this server" (038 R29), so consumers null-check it.
 - **Revive refusals** carry `reason` (`ReviveRefusal.REASON`, a `ReviveRefusalReason` name), a separate vocabulary from
   the app-session one; `ReviveCharacterCommand.restartPoint` stays a `String` (open `RestartPoint`), so an older host
@@ -234,11 +234,17 @@ They all live here so a host provider depends on the contracts artifact alone.
   (teleport, auto hunt, enchant), no deprecated copy. `OUTCOME_UNKNOWN` is final: the command is never resent. The
   list reply's `scrollType`, `failureOutcome` and `successChancePercent` are `null` when the host cannot disclose them
   before an attempt (spec `009-commands/enchant-item.md`).
+- **Attribute enchant is a batch** (`EnchantItemAttributeCommand.count`): the result carries the success and fail counts
+  and the `AttributeEnchantStopReason` (first in declaration order when several hold); refusals carry `reason`
+  (`EnchantItemAttributeRefusal.REASON`, an `EnchantItemAttributeRefusalReason` name), a vocabulary of its own. The
+  check answers flat `entries` of item and stone pairs the engine accepts now, `maxPower > power` (spec
+  `009-commands/enchant-item-attribute.md`).
 - **Mail refusals** carry `reason` (`SendPlayerMailRefusal.REASON` / `AcceptMailRefusal.REASON`, a
   `SendPlayerMailRefusalReason` / `AcceptMailRefusalReason` name) and the numbers under the constants of the same
   classes; the enums replaced the `WellKnown*` string classes, the wire tokens are unchanged, a reader tolerates an
   unknown one.
-- **App fees** (`FeeRules` / `FeeSettings`: `character.itemEnchant.attemptFee`, `mail.sendFee`, `mail.acceptFee`) are
+- **App fees** (`FeeRules` / `FeeSettings`: `character.itemEnchant.attemptFee`, `character.itemAttribute.attemptFee`,
+  `mail.sendFee`, `mail.acceptFee`) are
   taken by the host inside the command, in the same unit of work as the action and its receipt; a character that cannot
   pay is refused with `INSUFFICIENT_FEE` (`itemTemplateId` / `itemTemplateCount` extensions) before anything is taken,
   an unknown or non-stackable fee item refuses the paid command with `FEATURE_DISABLED`, never runs it free. The api
@@ -306,6 +312,9 @@ They all live here so a host provider depends on the contracts artifact alone.
   reads the same registry object and never computes the value itself. The records validate in the constructor with
   `IllegalArgumentException` (the host skips a rejected record), and the target rules both share live in the
   package-private `EnchantTargets`. Contract: `docs/specs/030-gamedata-sync/enchant-contract.md`.
+- **`ATTRIBUTE_STONE` comes only from the attribute stone registry record** (`AttributeStone.etcItemType()`, derived,
+  not on the wire), the same rule as the enchant subtypes; an engine attribute stone outside the registry is `NONE`.
+  Contract: `docs/specs/030-gamedata-sync/attribute-stone-contract.md`.
 - **`SNAPSHOT_COMPLETE count=0` deletes on the platform**: all rows of the entity for that server (reconcile is
   skipped when count != rows received). A gd provider with nothing to give yet must return `null` (burst aborted, no
   marker), never an empty collection. See spec 030 §2.

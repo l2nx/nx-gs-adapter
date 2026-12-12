@@ -198,7 +198,8 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   `<prefix>-fee.enabled` / `.item-template-id` / `.item-template-count`, `FeeRules` (`enabled()`, nullable
   `itemTemplateId()` and `itemTemplateCount()`, both `Long`) in `AppRules`, `FeeSettings` (`enabled`, `itemTemplateId`,
   `itemTemplateCount`) in the snapshot. First fees: `app.character.item-enchant.attempt-fee.*` (one enchant attempt, group
-  `character.itemEnchant.attemptFee`), `app.mail.send-fee.*` (one sent mail, with or without attachments) and
+  `character.itemEnchant.attemptFee`), `app.character.item-attribute.attempt-fee.*` (one attribute enchant attempt, group
+  `character.itemAttribute.attemptFee`, R32), `app.mail.send-fee.*` (one sent mail, with or without attachments) and
   `app.mail.accept-fee.*` (accepting the attachments of one mail), both in the new domain `mail` (`MailRules` /
   `AppMailSettings`: `sendFee`, `acceptFee`). `enabled` defaults to `false`; `enabled = true` requires both values,
   otherwise the whole file is rejected; a disabled fee may keep its values. The adapter carries the parameters only:
@@ -213,6 +214,12 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   per rules version and refuses the paid command with `FEATURE_DISABLED`; it never runs the command without the fee
   the file asks for. Snapshot fields nullable as groups added after the canon ([`041`](041-settings-sync.md) R11).
   Owner decision 2026-12-11.
+- R32. **Item attribute enchant group.** The `character` domain gains the feature group `itemAttribute`
+  (`ItemAttributeSettings` / `ItemAttributeRules`: `enabled`, `attemptFee`), keys `app.character.item-attribute.enabled`
+  (default `false`) and the fee triple `app.character.item-attribute.attempt-fee.*` (R31)
+  ([`enchant-item-attribute`](009-commands/enchant-item-attribute.md) R13, R16, [`041`](041-settings-sync.md) R12).
+  Nullable in the snapshot as a group added after the canon, its `attemptFee` always present inside it; non-null in
+  `AppRules`. Owner decision 2026-12-12 (l2nx/nx-gameservers#302).
 
 **Out of scope:**
 
@@ -637,7 +644,7 @@ host's own configuration, never in `l2nx-app.properties`.
 - Forbidden: a shared field at the root, a flag list (one list of `{type, enabled}` entries instead of groups), a
   feature prefix in a field name (`fishingMinDurationMs` instead of `fishing.minDurationMs`).
 - A group is `null` only for "this host does not know the feature": a group added after the canon (today
-  `character.classChange`, `character.itemEnchant`, `character.itemEnchant.attemptFee` and the `mail` domain) is nullable; every group that existed when the canon landed is always present, except the
+  `character.classChange`, `character.itemEnchant`, `character.itemEnchant.attemptFee`, `character.itemAttribute` and the `mail` domain) is nullable; every group that existed when the canon landed is always present, except the
   `appSession` domain, nullable for a host without app sessions (R29).
 - A key mirrors the snapshot path in kebab-case segments: `app.<domain>.<feature>.<field>`, with `app.session` for the
   `appSession` domain (`appSession.fishing.startCooldownMinutes` is `app.session.fishing.start-cooldown-minutes`). A key
@@ -679,6 +686,10 @@ snapshot carries, with its snapshot path.
 | `app.character.item-enchant.attempt-fee.enabled`             | boolean | `true` / `false`                                                                  | `false`                       | fee of one item enchant attempt from the app (R31), charged per attempt whatever its outcome; `true` requires the two keys below. Snapshot `character.itemEnchant.attemptFee.enabled`                                                                                                                                                    |
 | `app.character.item-enchant.attempt-fee.item-template-id`    | long    | 1..2147483647; blank = unset                                                          | unset                         | item template of the fee; the host requires a stackable item it knows (R31: otherwise `FEATURE_DISABLED`). Snapshot `character.itemEnchant.attemptFee.itemTemplateId`                                                                                                                                                                    |
 | `app.character.item-enchant.attempt-fee.item-template-count` | long    | > 0; blank = unset                                                                | unset                         | how many of that item one attempt costs. Snapshot `character.itemEnchant.attemptFee.itemTemplateCount`                                                                                                                                                                                                                                   |
+| `app.character.item-attribute.enabled`                       | boolean | `true` / `false`                                                                  | `false`                       | item attribute enchant from the app ([`enchant-item-attribute`](009-commands/enchant-item-attribute.md)): an embedded host runs a batch of attempts on an out-of-game character, a character in the game or in an app session is refused; off: `FEATURE_DISABLED`. Snapshot `character.itemAttribute.enabled`                            |
+| `app.character.item-attribute.attempt-fee.enabled`           | boolean | `true` / `false`                                                                  | `false`                       | fee of one item attribute enchant attempt from the app (R31), charged per attempt whatever its outcome; a fee that covers only some attempts runs those, none is `INSUFFICIENT_FEE`; `true` requires the two keys below. Snapshot `character.itemAttribute.attemptFee.enabled`                                                           |
+| `app.character.item-attribute.attempt-fee.item-template-id`  | long    | 1..2147483647; blank = unset                                                      | unset                         | item template of the fee; the host requires a stackable item it knows (R31: otherwise `FEATURE_DISABLED`). Snapshot `character.itemAttribute.attemptFee.itemTemplateId`                                                                                                                                                                  |
+| `app.character.item-attribute.attempt-fee.item-template-count` | long    | > 0; blank = unset                                                                | unset                         | how many of that item one attempt costs. Snapshot `character.itemAttribute.attemptFee.itemTemplateCount`                                                                                                                                                                                                                                 |
 | `app.chat.enabled`                                           | boolean | `true` / `false`                                                                  | `false`                       | chat with the app as a whole ([`send-chat-message`](009-commands/send-chat-message.md) R33); off: the host publishes no game chat, refuses every send from a character with `CHAT_DISABLED` (the platform's own lines still go out) and answers an in-game whisper to `Name*` out of game as to an unknown name. Snapshot `chat.enabled` |
 | `app.chat.online-send-channels`                              | list    | comma-separated `CLAN`, `ALLIANCE`, `PARTY`, `WHISPER`, no repeats; blank = empty | `CLAN,ALLIANCE,PARTY,WHISPER` | channels the app may send to while the character is in game (`CHANNEL_DISABLED` outside); empty: read-only. Snapshot `chat.onlineSendChannels`                                                                                                                                                                                           |
 | `app.chat.offline-send-channels`                             | list    | as above, `PARTY` invalid                                                         | `CLAN,ALLIANCE,WHISPER`       | channels the app may send to while the character is out of game (`CHANNEL_DISABLED` outside); empty: read-only. Snapshot `chat.offlineSendChannels`                                                                                                                                                                                      |
@@ -775,6 +786,7 @@ AppRules
     ReviveRules revive()                   // boolean enabled(), ReviveTownMode townMode(), List<String> townSpotPools()
     ClassChangeRules classChange()         // boolean enabled()
     ItemEnchantRules itemEnchant()         // boolean enabled(), FeeRules attemptFee()
+    ItemAttributeRules itemAttribute()     // boolean enabled(), FeeRules attemptFee()
   ChatRules chat()                         // boolean enabled(), Set<ChatChannel> onlineSendChannels(),
                                            // Set<ChatChannel> offlineSendChannels()
   MailRules mail()                         // FeeRules sendFee(), FeeRules acceptFee()
@@ -828,6 +840,10 @@ The adapter publishes the snapshot (R18) itself from the live `AppRules`. It rid
     "itemEnchant": {
       "enabled": true,
       "attemptFee": { "enabled": true, "itemTemplateId": 57, "itemTemplateCount": 50000 }
+    },
+    "itemAttribute": {
+      "enabled": true,
+      "attemptFee": { "enabled": false, "itemTemplateId": null, "itemTemplateCount": null }
     }
   },
   "chat": {
@@ -849,10 +865,11 @@ The adapter publishes the snapshot (R18) itself from the live `AppRules`. It rid
 | `AppSessionSettings`     | `recentlyLeftGameMinutes`, `returnThresholdMinutes`, `restartWindowMinutes`, `fishing`, `trade` (both groups required)                                                             |
 | `FishingSessionSettings` | `enabled`, `startCooldownMinutes`, `minDurationMs`, `maxDurationMs` (`0 <= minDurationMs <= maxDurationMs`)                                                                        |
 | `TradeSessionSettings`   | `enabled`, `startCooldownMinutes` (`0`: no rule)                                                                                                                                   |
-| `CharacterSettings`      | `revive` (required), `classChange` and `itemEnchant` (nullable: `null` from a host whose adapter predates the group, read as "no class change" / "no item enchant on this server") |
+| `CharacterSettings`      | `revive` (required), `classChange`, `itemEnchant` and `itemAttribute` (nullable: `null` from a host whose adapter predates the group, read as "no class change" / "no item enchant" / "no item attribute enchant on this server") |
 | `ReviveSettings`         | `enabled`                                                                                                                                                                          |
 | `ClassChangeSettings`    | `enabled`                                                                                                                                                                          |
 | `ItemEnchantSettings`    | `enabled` (R30), `attemptFee` (nullable: `null` from a host whose adapter predates the fee, read as no fee, R31)                                                                   |
+| `ItemAttributeSettings`  | `enabled`, `attemptFee` (required, R32)                                                                                                                                            |
 | `AppMailSettings`        | `sendFee`, `acceptFee` (both required, R31); not `MailSettings`, the name of the game's own adena mail fee in `gamesettings`                                                       |
 | `FeeSettings`            | `enabled`, `itemTemplateId`, `itemTemplateCount` (both `null` when unset, both positive and present when `enabled`, R31)                                                           |
 | `ChatSettings`           | `enabled`, `onlineSendChannels`, `offlineSendChannels` (`ChatChannel` names as strings, [`041-settings-sync`](041-settings-sync.md) R9)                                            |

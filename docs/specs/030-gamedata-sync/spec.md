@@ -94,6 +94,7 @@ its snapshot accessor and primary-key extractor, so adding an entity is one regi
 | `location`                | `LocationProvider`                | position in the burst (diagnostic)     |
 | `enchantscroll`           | `EnchantScrollProvider`           | `scroll.itemTemplateId`                |
 | `enchantsupportitem`      | `EnchantSupportItemProvider`      | `supportItem.itemTemplateId`           |
+| `attributestone`          | `AttributeStoneProvider`          | `stone.itemTemplateId`                 |
 
 The `location` entity (world places: tree, levels, marker, pieces as polygon rings with a Z slice, keyed by the
 writer's source keys) is specified in [`location-contract.md`](location-contract.md); the platform applies its snapshot
@@ -106,6 +107,11 @@ The enchant registry entities (`enchantscroll`, `enchantsupportitem`; planned fo
 specified in [`enchant-contract.md`](enchant-contract.md), together with the rule that the `ENCHANT_*` item subtype of
 an `itemtemplate` record comes only from `etcItemType()` of its registry record, read from the same host registry
 object.
+
+The attribute stone registry entity (`attributestone`, planned with item attribute enchant) is specified in
+[`attribute-stone-contract.md`](attribute-stone-contract.md), together with the rule that the `ATTRIBUTE_STONE` item
+subtype comes only from its registry record (other engine attribute stones `NONE`) and the rename of `CHANGE_ATTR` to
+`ATTRIBUTE_CHANGE_ITEM`.
 
 `classtemplate` records are identified by `clazz` (a `CharacterClassRef`: token + tier) + race and point at their
 parent by `parentClazz`, the parent's `CharacterClassRef` ([`022`](../022-class-canonicalization.md) §4). The `pk`
@@ -682,6 +688,8 @@ None.
   [`fishing-gear-contract.md`](fishing-gear-contract.md)
 - Enchant registry contract (`enchantscroll` / `enchantsupportitem`, item type and subtype rule):
   [`enchant-contract.md`](enchant-contract.md)
+- Attribute stone registry contract (`attributestone`, the `ATTRIBUTE_STONE` subtype rule):
+  [`attribute-stone-contract.md`](attribute-stone-contract.md)
 - Issue: [l2nx/nx-gs-adapter#8](https://github.com/l2nx/nx-gs-adapter/issues/8)
 - `docs/specs/023-platform-sync-fixes-2026-06.md` — Fix ③, the gear-score deploy gap that first
   shipped the `gearscore` entity (`gd-sync/v0.10.0`); a version-skew incident, not a design record.

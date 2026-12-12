@@ -62,7 +62,8 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
   configuration **as the engine applies it**: the host resolves its configuration (derived values, fallbacks, one cap
   reused for another item kind) into the published value. `null` (a group or a nullable field) = the build has no such
   setting; inside `attribute` the attribute counts are required (a build without attributes publishes no group).
-  `attribute.chances` and `attribute.limits` are keyed by the closed vocabulary `AttributeItemType`: an engine item type
+  `attribute.chances` and `attribute.limits` are keyed by the closed vocabulary `AttributeStoneType` (formerly
+  `AttributeItemType`): an engine item type
   outside it is a new vocabulary value (adapter, then platform, then host), not a raw token.
 
   | Group          | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -115,6 +116,13 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
   reads as "no fee on this server". Inside `mail` both groups are always present. The adapter's own publisher always
   fills them. The snapshot carries the file as applied: a fee item the host refuses at use (unknown or not stackable,
   038 R31) still travels as configured, and the command answers `FEATURE_DISABLED`.
+- R12. `CharacterSettings` MUST carry the item attribute enchant group `itemAttribute` (`ItemAttributeSettings`:
+  `enabled`, `attemptFee` as `FeeSettings` of R11), built from `app.character.item-attribute.enabled` and the
+  `app.character.item-attribute.attempt-fee.*` triple ([`enchant-item-attribute`](009-commands/enchant-item-attribute.md)
+  R13, R16). The group is nullable: it is added after the app settings canon, so `null` comes from a host whose adapter
+  predates it and reads as "no item attribute enchant on this server". Inside the group `attemptFee` is always present
+  (the group and its fee ship in one release). The adapter's own publisher always fills it. The host reads it as
+  `ItemAttributeRules` on `CharacterRules.itemAttribute()` (`attemptFee()` as `FeeRules`).
 
 **Non-goals:**
 
@@ -154,12 +162,16 @@ Volume: two records per server every 5 minutes.
   builders, like `AppSettings`.
 - `spi.provider.GameSettingsProvider`: `@Nullable GameSettings gameSettings(Instant builtAt)`; the host stamps
   `updatedAt = builtAt` (R5), `null` = not ready, no snapshot this time.
-- `domain.item.AttributeItemType` (`STONE` … `ENERGY`) and `domain.item.AttributeTarget` (`WEAPON`, `ARMOR`): the
+- `domain.item.AttributeStoneType` (all seven values `STONE` … `ENERGY`; named `AttributeItemType` until the item attribute enchant
+  release, values and wire unchanged; also the stone type of
+  [`030-gamedata-sync/attribute-stone-contract.md`](030-gamedata-sync/attribute-stone-contract.md)) and `domain.item.AttributeTarget` (`WEAPON`, `ARMOR`): the
   vocabularies of `attribute.chances` and `attribute.limits`.
 - `kafka.sync.settings.app.ChatSettings` (`enabled`, `onlineSendChannels`, `offlineSendChannels`) as the `chat` domain
   of `AppSettings` (R9; the other domains are in [`038`](038-app-offline-sessions.md#settings-snapshot)).
 - `kafka.sync.settings.app.ItemEnchantSettings` (`enabled`) as the nullable `character.itemEnchant` group (R10), with
   `ItemEnchantRules itemEnchant()` on `CharacterRules` for the host.
+- `kafka.sync.settings.app.ItemAttributeSettings` (`enabled`, `attemptFee`) as the nullable `character.itemAttribute`
+  group (R12), with `ItemAttributeRules itemAttribute()` on `CharacterRules` for the host.
 - `kafka.sync.settings.app.FeeSettings` (`enabled`, `itemTemplateId`, `itemTemplateCount`) as `ItemEnchantSettings.attemptFee` and
   the two groups of `AppMailSettings` (`sendFee`, `acceptFee`), the nullable `mail` domain of `AppSettings` (R11); for
   the host `FeeRules` on `ItemEnchantRules.attemptFee()` and on `MailRules` (`AppRules.mail()`). `AppMailSettings` is
@@ -207,7 +219,7 @@ Reconstructed from the requirements, unconfirmed by the owner unless marked:
   snapshot without a request protocol. Rejected: change detection only (an admin reload stays invisible).
 - **Values as the engine applies them** (R4): the host resolves fallbacks and derived values, so the platform never
   re-implements a configuration rule.
-- **A group added after the app settings canon is nullable** (R9, R10, R11, [`038`](038-app-offline-sessions.md)): `null`
+- **A group added after the app settings canon is nullable** (R9, R10, R11, R12, [`038`](038-app-offline-sessions.md)): `null`
   says "this host does not know the feature", never "off".
 
 ## Out of scope
@@ -227,3 +239,6 @@ None.
 - [`009-commands/send-player-mail.md`](009-commands/send-player-mail.md),
   [`009-commands/accept-mail.md`](009-commands/accept-mail.md): the mail fees `mail.sendFee`, `mail.acceptFee` (R11).
   The game's own mail fee in adena stays `gamesettings.mail`.
+- [`009-commands/enchant-item-attribute.md`](009-commands/enchant-item-attribute.md): the switch and fee
+  `character.itemAttribute` (R12). Attribute applicability, caps and chances per item come from
+  `CheckEnchantItemAttributeCommand`; `gamesettings.attribute` stays the server-wide table.

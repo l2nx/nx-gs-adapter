@@ -3,7 +3,7 @@ package app.l2nx.gs.adapter.api.kafka.sync.settings.game;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import app.l2nx.gs.adapter.api.domain.item.AttributeItemType;
+import app.l2nx.gs.adapter.api.domain.item.AttributeStoneType;
 import app.l2nx.gs.adapter.api.domain.item.AttributeTarget;
 import app.l2nx.gs.adapter.api.domain.item.ItemGrade;
 import java.util.stream.Stream;
@@ -17,7 +17,7 @@ class AttributeLimitTest {
     private static AttributeLimit.Builder valid() {
         return AttributeLimit.builder()
                 .grade(ItemGrade.S)
-                .type(AttributeItemType.STONE)
+                .type(AttributeStoneType.STONE)
                 .target(AttributeTarget.WEAPON)
                 .maxPower(150);
     }

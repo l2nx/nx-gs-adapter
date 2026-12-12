@@ -88,6 +88,9 @@ class AppRulesTest {
                         "attempt fee enabled without values",
                         b -> b.character(c -> c.itemEnchant(ie -> ie.attemptFee(f -> f.enabled(true))))),
                 invalid(
+                        "attribute attempt fee enabled without values",
+                        b -> b.character(c -> c.itemAttribute(ia -> ia.attemptFee(f -> f.enabled(true))))),
+                invalid(
                         "send fee enabled without a count",
                         b -> b.mail(m -> m.sendFee(f -> f.enabled(true).itemTemplateId(57L)))),
                 invalid(
@@ -149,6 +152,8 @@ class AppRulesTest {
             assertFalse(actual.character().classChange().enabled());
             assertFalse(actual.character().itemEnchant().enabled());
             assertDisabledFee(actual.character().itemEnchant().attemptFee());
+            assertFalse(actual.character().itemAttribute().enabled());
+            assertDisabledFee(actual.character().itemAttribute().attemptFee());
             assertFalse(actual.chat().enabled());
             assertEquals(
                     EnumSet.of(ChatChannel.CLAN, ChatChannel.ALLIANCE, ChatChannel.PARTY, ChatChannel.WHISPER),
@@ -345,7 +350,10 @@ class AppRulesTest {
                             .classChange(cc -> cc.enabled(true))
                             .itemEnchant(ie -> ie.enabled(true)
                                     .attemptFee(f ->
-                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(50_000L))))
+                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(50_000L)))
+                            .itemAttribute(ia -> ia.enabled(true)
+                                    .attemptFee(f ->
+                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(10_000L))))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.PARTY))
                             .offlineSendChannels(EnumSet.of(ChatChannel.WHISPER)))
@@ -393,6 +401,11 @@ class AppRulesTest {
             assertTrue(attemptFee.enabled());
             assertEquals(Long.valueOf(57L), attemptFee.itemTemplateId());
             assertEquals(Long.valueOf(50_000L), attemptFee.itemTemplateCount());
+            assertTrue(actual.character().itemAttribute().enabled());
+            FeeRules attributeFee = actual.character().itemAttribute().attemptFee();
+            assertTrue(attributeFee.enabled());
+            assertEquals(Long.valueOf(57L), attributeFee.itemTemplateId());
+            assertEquals(Long.valueOf(10_000L), attributeFee.itemTemplateCount());
             FeeRules sendFee = actual.mail().sendFee();
             assertTrue(sendFee.enabled());
             assertEquals(Long.valueOf(4037L), sendFee.itemTemplateId());
@@ -428,6 +441,7 @@ class AppRulesTest {
                 ReviveRules.class,
                 ClassChangeRules.class,
                 ItemEnchantRules.class,
+                ItemAttributeRules.class,
                 FeeRules.class,
                 ChatRules.class,
                 MailRules.class

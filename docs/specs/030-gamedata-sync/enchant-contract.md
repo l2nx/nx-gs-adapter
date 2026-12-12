@@ -155,7 +155,7 @@ engines, which treat every non-weapon target alike.
 | `ENCHANT_SUPPORT_ITEM_ARMOR`  | an enchant support item of the registry for armor and jewelry     | `SCROLL_INC_ENCHANT_PROP_ARMOR`                                                          |
 
 The scroll type (`REGULAR` / `BLESSED` / `SAFE` / `CURSED`) lives only in the registry record (`EnchantScroll.type`), never in the
-subtype. `SCROLL_ENCHANT_ATTR` (attribute scrolls) is not an enchant registry item and stays as it is.
+subtype. Attribute stones are not enchant registry items: their subtype `ATTRIBUTE_STONE` comes from their own registry ([`attribute-stone-contract.md`](attribute-stone-contract.md) §4).
 
 The four constants are glossary-named (`item-subtype`); the other `EtcItemType` constants are still engine tokens and are
 canonized value by value when a change touches them.
@@ -271,7 +271,7 @@ is not on the wire. `type` / `etcItemType` on `ItemTemplate` are the `item-type`
 - A read API of the registry and a wiki page of enchant scrolls: platform side, no screen uses them yet; deferred in
   `nx-gamedata/docs/TODO.md`.
 - Canonizing the other `EtcItemType` constants: [#87](https://github.com/l2nx/nx-gs-adapter/issues/87); they are canonized when a change touches them.
-- Attribute scrolls (`SCROLL_ENCHANT_ATTR`) and the base success chance (§3.1).
+- Attribute stones ([`attribute-stone-contract.md`](attribute-stone-contract.md)) and the base success chance (§3.1).
 - Target applicability per item instance: it stays `CheckEnchantItemCommand`; the registry tells which items are
   scrolls and support items and what they enchant in general, not whether a given item can be enchanted now.
 

@@ -1,18 +1,16 @@
 package app.l2nx.gs.adapter.api.domain.item;
 
 /**
- * Etc-item type of an {@link ItemType#ETC} item. A source type with no counterpart here is
- * {@code null} on the wire.
- *
- * <p>An item carries an {@code ENCHANT_*} constant exactly when the server's enchant registry holds it, and the value
- * is {@code etcItemType()} of its {@code EnchantScroll} or {@code EnchantSupportItem} record; enchant material outside
- * the registry is {@link #SCROLL} (a scroll) or {@link #NONE} (a chance increase item).</p>
+ * Etc-item type of an {@link ItemType#ETC} item; {@code null} on the wire when the source type has no counterpart.
+ * {@code ENCHANT_*} and {@link #ATTRIBUTE_STONE} mark only items in the server's enchant or attribute stone registry;
+ * others are {@link #SCROLL} or {@link #NONE}.
  */
 public enum EtcItemType {
     ARROW,
+    ATTRIBUTE_CHANGE_ITEM,
+    ATTRIBUTE_STONE,
     BOLT,
     CASTLE_GUARD,
-    CHANGE_ATTR,
     COUPON,
     CROP,
     DYE,
@@ -37,7 +35,6 @@ public enum EtcItemType {
     RUNE,
     RUNE_SELECT,
     SCROLL,
-    SCROLL_ENCHANT_ATTR,
     SEED,
     SEED_2,
     SHOT,

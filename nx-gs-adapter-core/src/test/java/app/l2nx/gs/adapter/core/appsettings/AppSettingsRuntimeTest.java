@@ -14,6 +14,7 @@ import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ChatSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ClassChangeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FeeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FishingSessionSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemAttributeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemEnchantSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ReviveSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.TradeSessionSettings;
@@ -170,7 +171,9 @@ class AppSettingsRuntimeTest {
                             .classChange(cc -> cc.enabled(true))
                             .itemEnchant(ie -> ie.enabled(true)
                                     .attemptFee(f ->
-                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(50_000L))))
+                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(50_000L)))
+                            .itemAttribute(ia -> ia.enabled(true)
+                                    .attemptFee(f -> f.itemTemplateId(57L).itemTemplateCount(10_000L))))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.WHISPER, ChatChannel.CLAN))
                             .offlineSendChannels(EnumSet.noneOf(ChatChannel.class)))
@@ -192,7 +195,8 @@ class AppSettingsRuntimeTest {
                     .character(new CharacterSettings(
                             new ReviveSettings(true),
                             new ClassChangeSettings(true),
-                            new ItemEnchantSettings(true, new FeeSettings(true, 57L, 50_000L))))
+                            new ItemEnchantSettings(true, new FeeSettings(true, 57L, 50_000L)),
+                            new ItemAttributeSettings(true, new FeeSettings(false, 57L, 10_000L))))
                     .chat(new ChatSettings(true, Arrays.asList("WHISPER", "CLAN"), Collections.<String>emptyList()))
                     .mail(new AppMailSettings(new FeeSettings(true, 4037L, 2L), new FeeSettings(false, 57L, null)))
                     .updatedAt(Instant.parse("2026-10-23T10:00:00Z"))
@@ -212,6 +216,9 @@ class AppSettingsRuntimeTest {
             FeeSettings noFee = new FeeSettings(false, null, null);
             assertEquals(
                     new ItemEnchantSettings(false, noFee), actual.getCharacter().getItemEnchant());
+            assertEquals(
+                    new ItemAttributeSettings(false, noFee),
+                    actual.getCharacter().getItemAttribute());
             assertEquals(new AppMailSettings(noFee, noFee), actual.getMail());
             assertEquals(
                     new ChatSettings(
