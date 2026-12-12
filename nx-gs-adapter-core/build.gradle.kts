@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.shadow)
 }
 
-version = findProperty("${project.name}.version") as String? ?: "0.67.0"
+version = findProperty("${project.name}.version") as String? ?: "0.68.0"
 
 java {
     withSourcesJar()
