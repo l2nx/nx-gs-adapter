@@ -9,8 +9,13 @@ public final class EnchantSupportOption {
     private final long supportItemId;
     private final long supportItemTemplateId;
     private final @Nullable Double successChancePercent;
+    private final @Nullable Boolean safe;
 
-    public EnchantSupportOption(long supportItemId, long supportItemTemplateId, @Nullable Double successChancePercent) {
+    public EnchantSupportOption(
+            long supportItemId,
+            long supportItemTemplateId,
+            @Nullable Double successChancePercent,
+            @Nullable Boolean safe) {
         if (supportItemId <= 0) {
             throw new IllegalArgumentException("supportItemId must be positive (got " + supportItemId + ")");
         }
@@ -22,6 +27,7 @@ public final class EnchantSupportOption {
         this.supportItemId = supportItemId;
         this.supportItemTemplateId = supportItemTemplateId;
         this.successChancePercent = successChancePercent;
+        this.safe = safe;
     }
 
     public long getSupportItemId() {
@@ -37,11 +43,17 @@ public final class EnchantSupportOption {
         return successChancePercent;
     }
 
+    /** {@code true} when the attempt with this support item cannot fail; {@code null} when the host does not tell it. */
+    public @Nullable Boolean getSafe() {
+        return safe;
+    }
+
     public Builder toBuilder() {
         return new Builder()
                 .supportItemId(supportItemId)
                 .supportItemTemplateId(supportItemTemplateId)
-                .successChancePercent(successChancePercent);
+                .successChancePercent(successChancePercent)
+                .safe(safe);
     }
 
     public static Builder builder() {
@@ -55,25 +67,28 @@ public final class EnchantSupportOption {
         EnchantSupportOption that = (EnchantSupportOption) o;
         return supportItemId == that.supportItemId
                 && supportItemTemplateId == that.supportItemTemplateId
-                && Objects.equals(successChancePercent, that.successChancePercent);
+                && Objects.equals(successChancePercent, that.successChancePercent)
+                && Objects.equals(safe, that.safe);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(supportItemId, supportItemTemplateId, successChancePercent);
+        return Objects.hash(supportItemId, supportItemTemplateId, successChancePercent, safe);
     }
 
     @Override
     public String toString() {
         return "EnchantSupportOption[supportItemId=" + supportItemId
                 + ", supportItemTemplateId=" + supportItemTemplateId
-                + ", successChancePercent=" + successChancePercent + "]";
+                + ", successChancePercent=" + successChancePercent
+                + ", safe=" + safe + "]";
     }
 
     public static final class Builder {
         private long supportItemId;
         private long supportItemTemplateId;
         private @Nullable Double successChancePercent;
+        private @Nullable Boolean safe;
 
         public Builder supportItemId(long supportItemId) {
             this.supportItemId = supportItemId;
@@ -90,8 +105,13 @@ public final class EnchantSupportOption {
             return this;
         }
 
+        public Builder safe(@Nullable Boolean safe) {
+            this.safe = safe;
+            return this;
+        }
+
         public EnchantSupportOption build() {
-            return new EnchantSupportOption(supportItemId, supportItemTemplateId, successChancePercent);
+            return new EnchantSupportOption(supportItemId, supportItemTemplateId, successChancePercent, safe);
         }
     }
 }

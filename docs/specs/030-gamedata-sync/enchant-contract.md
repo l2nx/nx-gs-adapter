@@ -102,7 +102,7 @@ its table is not built: the constructor throws `IllegalArgumentException`, so a 
 | `maxEnchantLevel`       | `Integer`               | nullable | `>= minEnchantLevel`                                    | the highest current enchant level of a target the scroll accepts, inclusive; `null` = no cap                          |
 | `stepMin`               | `int`                   | non-null | `>= 1`                                                  | the fewest enchant levels a success adds                                                                              |
 | `stepMax`               | `int`                   | non-null | `>= stepMin`                                            | the most enchant levels a success adds; above `1` for a scroll that adds several levels at once                       |
-| `targetItemTemplateIds` | `List<Integer>`         | non-null | each `> 0`, no repeats                                  | the only item templates the scroll accepts, on top of type and grade; empty = any item of the target type and grade   |
+| `targetItemTemplateIds` | `List<Integer>`         | non-null | each `> 0`, no repeats                                  | every item template the engine accepts for the scroll (its slot group included); empty = no target                |
 
 Derived, not a wire field: `EtcItemType etcItemType()` — `WEAPON` → `ENCHANT_SCROLL_WEAPON`, `ARMOR` →
 `ENCHANT_SCROLL_ARMOR` (§4).
@@ -122,7 +122,7 @@ level after a failure ([`../009-commands/enchant-item.md`](../009-commands/encha
 | `minEnchantLevel`        | `int`           | non-null | `>= 0`                 | the lowest current enchant level of a target it is accepted with, inclusive                                                              |
 | `maxEnchantLevel`        | `Integer`       | nullable | `>= minEnchantLevel`   | the highest current enchant level of a target it is accepted with, inclusive; `null` = no cap                                            |
 | `baseChanceBonusPercent` | `double`        | non-null | `> 0`, finite          | percent of the scroll's base success chance it adds: the chance grows by `base * baseChanceBonusPercent / 100`, not by percentage points |
-| `targetItemTemplateIds`  | `List<Integer>` | non-null | each `> 0`, no repeats | the only item templates it is accepted with, on top of type and grade; empty = any item of the target type and grade                     |
+| `targetItemTemplateIds`  | `List<Integer>` | non-null | each `> 0`, no repeats | every item template the engine accepts it with; empty = no target                                                                        |
 
 Derived, not a wire field: `EtcItemType etcItemType()` — `WEAPON` → `ENCHANT_SUPPORT_ITEM_WEAPON`, `ARMOR` →
 `ENCHANT_SUPPORT_ITEM_ARMOR` (§4).

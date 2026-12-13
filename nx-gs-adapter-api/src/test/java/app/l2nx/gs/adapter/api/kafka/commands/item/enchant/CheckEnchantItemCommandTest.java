@@ -51,6 +51,7 @@ class CheckEnchantItemCommandTest {
                 .itemTemplateId(81L)
                 .enchantLevel(5)
                 .successChancePercent(66.67)
+                .safe(false)
                 .supportOptions(Collections.singletonList(supportOption().build()));
     }
 
@@ -58,7 +59,8 @@ class CheckEnchantItemCommandTest {
         return EnchantSupportOption.builder()
                 .supportItemId(268_512_095L)
                 .supportItemTemplateId(12_362L)
-                .successChancePercent(76.67);
+                .successChancePercent(76.67)
+                .safe(true);
     }
 
     private static CheckEnchantItemResult.Builder result() {

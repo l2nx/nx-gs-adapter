@@ -15,8 +15,8 @@ import org.jspecify.annotations.Nullable;
  * <p>{@code targetItemType} is {@link ItemType#WEAPON} or {@link ItemType#ARMOR} (jewelry is armor).
  * {@code targetGrade} is a main grade and matches its whole family ({@code S} also takes {@code S80} and {@code S84});
  * {@link ItemGrade#NONE} means ungraded items only, never any grade. Both enchant levels are inclusive bounds of the
- * target's current level; {@code maxEnchantLevel} {@code null} means no cap. An empty {@code targetItemTemplateIds}
- * means any item of the target type and grade.</p>
+ * target's current level; {@code maxEnchantLevel} {@code null} means no cap. {@code targetItemTemplateIds} is
+ * every item template the engine accepts for the support item, so empty means no target.</p>
  *
  * <p>{@code baseChanceBonusPercent} is a percent of the scroll's base success chance, not percentage points: the chance
  * grows by {@code base * baseChanceBonusPercent / 100}.</p>

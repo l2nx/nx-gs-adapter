@@ -18,7 +18,8 @@ import org.jspecify.annotations.Nullable;
  * {@link ItemGrade#NONE} means ungraded items only, never any grade. Both enchant levels are inclusive bounds of the
  * target's current level; {@code maxEnchantLevel} {@code null} means no cap. {@code decreaseSteps} is set exactly
  * when {@code failureOutcome} is {@link EnchantFailureOutcome#DECREASE}. A success adds {@code stepMin..stepMax}
- * levels. An empty {@code targetItemTemplateIds} means any item of the target type and grade.</p>
+ * levels. {@code targetItemTemplateIds} is every item template the engine accepts for the scroll, so empty means no
+ * target; the enchant level is checked per item by the enchant commands.</p>
  *
  * <p>The base success chance and the level a {@code RESET} failure leaves depend on the item and the server, not on
  * the scroll, so they are not here: the enchant commands report them per item.</p>

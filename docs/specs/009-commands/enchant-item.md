@@ -152,18 +152,21 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   | `failureOutcome` | `EnchantFailureOutcome?` | What a failure with this scroll does to the item; `null` as `scrollType`                              |
   | `targets`        | `List<EnchantTarget>`    | The character's items this scroll can enchant now; empty when none, never `null`                      |
 
-  `EnchantTarget { itemId: long, itemTemplateId: long, enchantLevel: int, successChancePercent: Double?,
+  `EnchantTarget { itemId: long, itemTemplateId: long, enchantLevel: int, successChancePercent: Double?, safe: Boolean?,
   supportOptions: List<EnchantSupportOption>? }`. `successChancePercent` is `0..100`, the chance the engine would use
   for this item with this scroll and no support item, for this character; `null` when the host cannot tell it (a
   headless host whose protocol does not disclose it). An item is a target exactly when the engine's own pre-attempt
-  check passes for it with the scroll alone (R9): the platform filters nothing itself.
-  `EnchantSupportOption { supportItemId: long, supportItemTemplateId: long, successChancePercent: Double? }`:
+  check passes for it with the scroll alone (R9): the platform filters nothing itself. `safe` is `true` when this attempt
+  cannot fail (the engine's chance is `100`), told even when the chance itself is hidden: the safe levels are common
+  player knowledge, the chance is not; `null` when the host does not tell it (a headless host, or a host on an api
+  before 0.163.0).
+  `EnchantSupportOption { supportItemId: long, supportItemTemplateId: long, successChancePercent: Double?, safe: Boolean? }`:
   `supportOptions` lists every support item stack of the character for which the engine's check passes with this
   scroll on this target, each with the chance with it; empty when none fits. `null` when the host does not disclose
   them: a headless profile that has not put each support item, or a host on an api before 0.162.0, which never sends
   the field; the app then offers the attempt without the chances of support items.
   `failureOutcome` belongs to the scroll, not to the item's level: on the levels where the chance is `100` a regular
-  scroll still answers `DESTROY`. The app shows what a failure does only when the chance is below `100`.
+  scroll still answers `DESTROY`. The app shows what a failure does only when the attempt is not `safe`.
   `EnchantScrollType` is a closed list: `BLESSED` covers the scrolls the game names blessed (including a scroll that
   decreases instead of resetting, which shows as `failureOutcome = DECREASE`), `SAFE` the scrolls that keep the level on
   failure; a chance bonus ("crystal" scrolls) or a random step is not a type. A scroll family outside the three is a new
@@ -402,6 +405,9 @@ removed pair is simply absent. No straddle: the platform sends no support item f
 not restarted answers the targets without `supportOptions` (read as `null`, not disclosed) and its chance without a
 support item, which is what the command now asks. The embedded host ships the new check in the same core release as
 the attribute enchant.
+
+**api 0.163.0: `safe` on the targets and support options** (owner, 2026-12-13). Additive: a host that has not
+restarted sends no `safe`, read as `null` (unknown), and the app then warns as before.
 
 ## Decisions
 
