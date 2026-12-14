@@ -607,6 +607,30 @@ for known-bad inputs prefer explicit error returns.
 consumer thread aborts and the JVM-level handler takes over. Reply is
 not emitted; caller sees a timeout.
 
+### Fees
+
+Every fee a command charges, demands or is allowed to charge travels as one type,
+`app.l2nx.gs.adapter.api.domain.fee.Fee { itemTemplateId, itemTemplateCount }` — a fee is
+an item and its count, not a bare adena number: the item is a setting
+(`FeeRules.itemTemplateId`). The platform's REST mirrors it as `FeeDto`.
+
+| Name                                   | Meaning                                                                                                                                                                                       |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `appFee`                               | The platform's commission for the action: `AppRules` fees and percent fees of the app market. Burned; the BOHPTS «Комиссии приложения» dashboard sums every `*AppFee` of successful commands. |
+| `gameFee`                              | A charge the game itself applies by its own rules: mail postage, the peace-zone receive fee. Never counted as an app burn.                                                                    |
+| `<role>AppFee`, `<role>GameFee`        | The fee another party pays in the same command: `buyerAppFee`, `sellerAppFee`.                                                                                                                |
+| `appFeePercent`, `<role>AppFeePercent` | A percent rule the fee is computed from; a rule, not a charge.                                                                                                                                |
+| `acceptedAppFee`, `acceptedGameFee`    | On a command: the most the player consented to pay.                                                                                                                                           |
+
+- **Result:** the fee actually charged and kept, summed over every attempt of the command (an
+  attribute batch reports the total of its attempts). `null` when nothing was taken. Fee fields sit
+  at the top level of `{X}Result`, never nested, so the platform reads them by name.
+- **Refusal:** a refusal caused by a fee (`INSUFFICIENT_FEE`, `RECEIVE_FEE_REQUIRED`, ...) puts the
+  required `Fee` object under the same name in `CommandProblem.extensions` (`"appFee"`,
+  `"gameFee"`); the command's `{X}Refusal` class names the key (`APP_FEE`, `GAME_FEE`). No flat
+  `itemTemplateId` / `itemTemplateCount` / `feeAdena` keys.
+- A new paid command uses these names from its first release; nothing else names a fee.
+
 ## Registering handlers
 
 ```java
