@@ -95,7 +95,7 @@ its snapshot accessor and primary-key extractor, so adding an entity is one regi
 | `enchantscroll`           | `EnchantScrollProvider`           | `scroll.itemTemplateId`                |
 | `enchantsupportitem`      | `EnchantSupportItemProvider`      | `supportItem.itemTemplateId`           |
 | `attributestone`          | `AttributeStoneProvider`          | `stone.itemTemplateId`                 |
-| `shop`                    | `ShopProvider`                    | `type` and `id` as `TYPE:id`           |
+| `shop`                    | `ShopProvider`                    | `type.ordinal() * 10^10 + id`          |
 
 The `location` entity (world places: tree, levels, marker, pieces as polygon rings with a Z slice, keyed by the
 writer's source keys) is specified in [`location-contract.md`](location-contract.md); the platform applies its snapshot

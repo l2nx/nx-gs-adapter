@@ -9,6 +9,8 @@ import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import app.l2nx.gs.adapter.api.domain.item.ItemSnapshot;
+import app.l2nx.gs.adapter.api.domain.shop.ShopIngredient;
+import app.l2nx.gs.adapter.api.domain.shop.ShopType;
 import app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.StartAutoHuntCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.StopAutoHuntCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.UpdateAutoHuntSettingsCommand;
@@ -38,6 +40,7 @@ import app.l2nx.gs.adapter.api.kafka.commands.privatestore.StopPrivateStoreComma
 import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.BuyLine;
 import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.SellLine;
 import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.WantedLine;
+import app.l2nx.gs.adapter.api.kafka.commands.shop.BuyFromShopCommand;
 import app.l2nx.gs.adapter.api.kafka.sync.db.character.AutoHuntDbDtoTest;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -274,6 +277,19 @@ class OwnerVerifiedTest {
                         .fishingShotItemId(300)
                         .ownerVerified(true)
                         .deadline(Instant.parse("2026-10-15T12:00:00Z"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
+                Arguments.of(BuyFromShopCommand.builder()
+                        .characterId(5L)
+                        .shopType(ShopType.MULTISELL)
+                        .shopId(1_001)
+                        .entryId(3L)
+                        .count(1L)
+                        .expectedIngredients(Collections.singletonList(new ShopIngredient(57, null, 100L, null, true)))
+                        .appFeePercent(0)
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-12-14T12:00:00Z"))
+                        .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000002"))
                         .initiator(TestInitiators.USER)
                         .build()));
     }

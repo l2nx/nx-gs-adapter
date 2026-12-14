@@ -62,8 +62,8 @@ flowchart TB
   | --------------------- | ---------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
   | `characterId`         | `long`                 | yes      | The buyer                                                                                             |
   | `shopType`            | `ShopType`             | yes      |                                                                                                       |
-  | `shopId`              | `int`                  | yes      | `Shop.id` of the catalog                                                                              |
-  | `entryId`             | `long`                 | yes      | `ShopEntry.entryId` of the catalog                                                                    |
+  | `shopId`              | `int`                  | yes      | `Shop.id` of the catalog, `>= 1`                                                                      |
+  | `entryId`             | `long`                 | yes      | `ShopEntry.entryId` of the catalog, `>= 0` (a build may number entries from 0)                        |
   | `count`               | `long`                 | yes      | How many times the entry is bought, `>= 1`                                                            |
   | `expectedIngredients` | `List<ShopIngredient>` | yes      | The ingredients of one purchase as the app showed them; non-empty                                     |
   | `appFeePercent`       | `Integer`              | yes      | Platform fee in whole percent of the adena part of the price, `>= 0`; `0` = no fee                    |
@@ -72,7 +72,8 @@ flowchart TB
   | `deadline`            | `Instant`              | yes      | Checked only before the host acts                                                                     |
   | `idempotencyKey`      | `UUID`                 | yes      | Business identity of the purchase, stable across retries                                              |
 
-  The constructor rejects a non-positive id or `count`, an empty `expectedIngredients`, a negative `appFeePercent` and
+  The constructor rejects a non-positive `characterId`, `shopId` or `count`, a negative `entryId`, an empty
+  `expectedIngredients`, an ingredient outside the ranges of the catalog, a negative `appFeePercent` and
   a `null` `shopType`, `deadline`, `idempotencyKey` or `initiator`. Gson bypasses the constructor, so the host
   re-validates: `VALIDATION_FAILED` without a reason. The upper bound of `count` is a platform rule.
 
@@ -83,7 +84,7 @@ flowchart TB
 
   | Field      | Type                 | Notes                                                                                     |
   | ---------- | -------------------- | ----------------------------------------------------------------------------------------- |
-  | `paid`     | `List<PaidLine>`     | Everything taken for the ingredients, fee excluded; never empty                           |
+  | `paid`     | `List<PaidLine>`     | Everything taken for the ingredients, fee excluded; empty when nothing is taken           |
   | `appFee`   | `Fee`                | The fee charged; `null` when none                                                         |
   | `received` | `List<ReceivedLine>` | The items put into the inventory; a product with a chance appears only when it was rolled |
 

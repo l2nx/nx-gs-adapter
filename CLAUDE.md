@@ -37,7 +37,8 @@ own, fill this".
   enchant constants of `EtcItemType` updates `docs/specs/030-gamedata-sync/enchant-contract.md`, and any change to
   the `gd.attribute` DTO, `AttributeStoneType` or the attribute constants of `EtcItemType` (`ATTRIBUTE_STONE`,
   `ATTRIBUTE_CHANGE_ITEM`) updates
-  `docs/specs/030-gamedata-sync/attribute-stone-contract.md`, in the same commit.
+  `docs/specs/030-gamedata-sync/attribute-stone-contract.md`, and any change to the `gd.shop` DTOs or the `domain.shop`
+  enums updates `docs/specs/030-gamedata-sync/shop-contract.md`, in the same commit.
 - Platform storage follows meaning, not the writer: see `nx-gamedata/CLAUDE.md` → first principle.
 - **The adapter is transport plus a generic session engine: no game rules live in it.** The engine (spec 038) owns
   the session table, idempotency, `active_ms`, end by time, the restore and one session per character / one character

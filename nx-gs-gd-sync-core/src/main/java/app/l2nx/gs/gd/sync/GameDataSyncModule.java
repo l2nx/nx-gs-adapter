@@ -27,6 +27,7 @@ import app.l2nx.gs.adapter.api.kafka.sync.gd.itemtemplate.ItemTemplate;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.location.Location;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.npctemplate.NpcTemplate;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.recipetemplate.RecipeTemplate;
+import app.l2nx.gs.adapter.api.kafka.sync.gd.shop.Shop;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.skill.Skill;
 import app.l2nx.gs.adapter.api.kafka.sync.gd.soulcrystal.SoulCrystal;
 import app.l2nx.gs.adapter.api.spi.*;
@@ -50,6 +51,7 @@ import app.l2nx.gs.adapter.api.spi.provider.LifeStoneProvider;
 import app.l2nx.gs.adapter.api.spi.provider.LocationProvider;
 import app.l2nx.gs.adapter.api.spi.provider.NpcTemplateProvider;
 import app.l2nx.gs.adapter.api.spi.provider.RecipeTemplateProvider;
+import app.l2nx.gs.adapter.api.spi.provider.ShopProvider;
 import app.l2nx.gs.adapter.api.spi.provider.SkillProvider;
 import app.l2nx.gs.adapter.api.spi.provider.SoulCrystalProvider;
 import app.l2nx.gs.commons.concurrent.DaemonThreadFactory;
@@ -205,6 +207,8 @@ public final class GameDataSyncModule implements AdapterModule {
         list.add(new EntityDescriptor<AttributeStoneProvider, AttributeStone>(
                 AttributeStoneProvider.class, AttributeStoneProvider::entityName, AttributeStoneProvider::snapshot, t ->
                         (long) t.getItemTemplateId()));
+        list.add(new EntityDescriptor<ShopProvider, Shop>(
+                ShopProvider.class, ShopProvider::entityName, ShopProvider::snapshot, GameDataSyncModule::shopPk));
         // empty publishes count=0, on which the platform deletes the server's ruleset
         list.add(new EntityDescriptor<GearScoreRulesetProvider, GearScoreRuleset>(
                 GearScoreRulesetProvider.class,
@@ -226,6 +230,14 @@ public final class GameDataSyncModule implements AdapterModule {
         return clazz.getClazz().ordinal() * 10_000L
                 + clazz.getTier().ordinal() * 100L
                 + (race == null ? 0 : race.ordinal() + 1);
+    }
+
+    /**
+     * {@code type} and {@code id} packed into the numeric envelope pk: the id alone repeats across types. Every int id
+     * fits a span of 10^10, so two shops never share a pk.
+     */
+    static long shopPk(Shop t) {
+        return t.getType().ordinal() * 10_000_000_000L + t.getId();
     }
 
     @Override
