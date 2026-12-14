@@ -1994,7 +1994,7 @@ to players yet, so the contract is changed directly, with no deprecated fields a
 - Rollout: release the api, then the platform, then the hosts; a host that has not restarted answers the enchant
   targets without `supportOptions`. The attribute host ships with this api, so `nextPower` has no old sender.
 
-### Changes of api `0.164.0` (fee standard)
+### Changes of api `0.164.1` (fee standard)
 
 - **Breaking (source and wire):** every fee travels as `Fee { itemTemplateId, itemTemplateCount }` under the names of
   [`guide.md`](guide.md) § Fees. Removed with no deprecated copy: `SendPlayerMailResult.feeAdena` (now `gameFee`,

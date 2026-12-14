@@ -14,7 +14,7 @@ here are drop-in: bump the version and restart.
   what changed, and what to do.
 - The documentation always describes the current version.
 
-## nx-gs-adapter-api 0.164.0, core 0.69.0: the fee standard (`Fee`)
+## nx-gs-adapter-api 0.164.1, core 0.69.1: the fee standard (`Fee`)
 
 Breaking at source level for code that uses the members below, and on the wire for the mail, enchant, attribute enchant
 and private store commands, results and refusals. Take the api and core together. **The host switches in one
