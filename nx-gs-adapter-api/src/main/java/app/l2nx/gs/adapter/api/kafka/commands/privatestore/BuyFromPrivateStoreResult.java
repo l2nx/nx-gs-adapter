@@ -1,18 +1,21 @@
 package app.l2nx.gs.adapter.api.kafka.commands.privatestore;
 
+import app.l2nx.gs.adapter.api.domain.fee.Fee;
 import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.BoughtLine;
 import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Only on OK replies. {@code paidTotalAdena = itemsTotalAdena + buyerFeeAdena}; the seller is credited
- * {@code itemsTotalAdena - sellerFeeAdena}. The constructor enforces both and {@code 0 <= sellerFeeAdena <= itemsTotalAdena}.
+ * Only on OK replies. {@code paidTotalAdena = itemsTotalAdena + buyerAppFee}; the
+ * seller is credited {@code itemsTotalAdena - sellerAppFee}, a {@code null} fee counting as {@code 0}. The constructor
+ * enforces both and {@code sellerAppFee <= itemsTotalAdena}.
  */
 public final class BuyFromPrivateStoreResult {
 
     private final long itemsTotalAdena;
-    private final long buyerFeeAdena;
-    private final long sellerFeeAdena;
+    private final @Nullable Fee buyerAppFee;
+    private final @Nullable Fee sellerAppFee;
     private final long paidTotalAdena;
     private final List<BoughtLine> bought;
     private final boolean storeClosed;
@@ -20,23 +23,25 @@ public final class BuyFromPrivateStoreResult {
 
     public BuyFromPrivateStoreResult(
             long itemsTotalAdena,
-            long buyerFeeAdena,
-            long sellerFeeAdena,
+            @Nullable Fee buyerAppFee,
+            @Nullable Fee sellerAppFee,
             long paidTotalAdena,
             List<BoughtLine> bought,
             boolean storeClosed,
             long mailId) {
+        long buyerFeeAdena = buyerAppFee == null ? 0L : buyerAppFee.getItemTemplateCount();
+        long sellerFeeAdena = sellerAppFee == null ? 0L : sellerAppFee.getItemTemplateCount();
         if (paidTotalAdena != itemsTotalAdena + buyerFeeAdena) {
             throw new IllegalArgumentException("paidTotalAdena (" + paidTotalAdena
-                    + ") must equal itemsTotalAdena + buyerFeeAdena (" + (itemsTotalAdena + buyerFeeAdena) + ")");
+                    + ") must equal itemsTotalAdena + buyerAppFee (" + (itemsTotalAdena + buyerFeeAdena) + ")");
         }
-        if (sellerFeeAdena < 0 || sellerFeeAdena > itemsTotalAdena) {
+        if (sellerFeeAdena > itemsTotalAdena) {
             throw new IllegalArgumentException(
-                    "sellerFeeAdena (" + sellerFeeAdena + ") must be in 0..itemsTotalAdena (" + itemsTotalAdena + ")");
+                    "sellerAppFee (" + sellerFeeAdena + ") must not exceed itemsTotalAdena (" + itemsTotalAdena + ")");
         }
         this.itemsTotalAdena = itemsTotalAdena;
-        this.buyerFeeAdena = buyerFeeAdena;
-        this.sellerFeeAdena = sellerFeeAdena;
+        this.buyerAppFee = buyerAppFee;
+        this.sellerAppFee = sellerAppFee;
         this.paidTotalAdena = paidTotalAdena;
         this.bought = PrivateStoreLists.freeze(bought);
         this.storeClosed = storeClosed;
@@ -47,14 +52,14 @@ public final class BuyFromPrivateStoreResult {
         return itemsTotalAdena;
     }
 
-    /** Burned: debited from the buyer on top of the lots, credited to nobody. */
-    public long getBuyerFeeAdena() {
-        return buyerFeeAdena;
+    /** Debited from the buyer on top of the lots, credited to nobody; {@code null} when the deal has no buyer fee. */
+    public @Nullable Fee getBuyerAppFee() {
+        return buyerAppFee;
     }
 
-    /** Burned: withheld from the seller's proceeds, not paid by the buyer; {@code 0} when the store carries no fee. */
-    public long getSellerFeeAdena() {
-        return sellerFeeAdena;
+    /** Withheld from the seller's proceeds, not paid by the buyer; {@code null} when the store has no seller fee. */
+    public @Nullable Fee getSellerAppFee() {
+        return sellerAppFee;
     }
 
     public long getPaidTotalAdena() {
@@ -77,8 +82,8 @@ public final class BuyFromPrivateStoreResult {
     public Builder toBuilder() {
         return new Builder()
                 .itemsTotalAdena(itemsTotalAdena)
-                .buyerFeeAdena(buyerFeeAdena)
-                .sellerFeeAdena(sellerFeeAdena)
+                .buyerAppFee(buyerAppFee)
+                .sellerAppFee(sellerAppFee)
                 .paidTotalAdena(paidTotalAdena)
                 .bought(bought)
                 .storeClosed(storeClosed)
@@ -95,11 +100,11 @@ public final class BuyFromPrivateStoreResult {
         if (!(o instanceof BuyFromPrivateStoreResult)) return false;
         BuyFromPrivateStoreResult that = (BuyFromPrivateStoreResult) o;
         return itemsTotalAdena == that.itemsTotalAdena
-                && buyerFeeAdena == that.buyerFeeAdena
-                && sellerFeeAdena == that.sellerFeeAdena
                 && paidTotalAdena == that.paidTotalAdena
                 && storeClosed == that.storeClosed
                 && mailId == that.mailId
+                && Objects.equals(buyerAppFee, that.buyerAppFee)
+                && Objects.equals(sellerAppFee, that.sellerAppFee)
                 && Objects.equals(bought, that.bought);
     }
 
@@ -107,8 +112,8 @@ public final class BuyFromPrivateStoreResult {
     public int hashCode() {
         return Objects.hash(
                 itemsTotalAdena,
-                buyerFeeAdena,
-                sellerFeeAdena,
+                buyerAppFee,
+                sellerAppFee,
                 paidTotalAdena,
                 bought,
                 Boolean.valueOf(storeClosed),
@@ -118,8 +123,8 @@ public final class BuyFromPrivateStoreResult {
     @Override
     public String toString() {
         return "BuyFromPrivateStoreResult[itemsTotalAdena=" + itemsTotalAdena
-                + ", buyerFeeAdena=" + buyerFeeAdena
-                + ", sellerFeeAdena=" + sellerFeeAdena
+                + ", buyerAppFee=" + buyerAppFee
+                + ", sellerAppFee=" + sellerAppFee
                 + ", paidTotalAdena=" + paidTotalAdena
                 + ", bought=" + bought
                 + ", storeClosed=" + storeClosed
@@ -128,8 +133,8 @@ public final class BuyFromPrivateStoreResult {
 
     public static final class Builder {
         private long itemsTotalAdena;
-        private long buyerFeeAdena;
-        private long sellerFeeAdena;
+        private @Nullable Fee buyerAppFee;
+        private @Nullable Fee sellerAppFee;
         private long paidTotalAdena;
         private List<BoughtLine> bought;
         private boolean storeClosed;
@@ -140,13 +145,13 @@ public final class BuyFromPrivateStoreResult {
             return this;
         }
 
-        public Builder buyerFeeAdena(long buyerFeeAdena) {
-            this.buyerFeeAdena = buyerFeeAdena;
+        public Builder buyerAppFee(@Nullable Fee buyerAppFee) {
+            this.buyerAppFee = buyerAppFee;
             return this;
         }
 
-        public Builder sellerFeeAdena(long sellerFeeAdena) {
-            this.sellerFeeAdena = sellerFeeAdena;
+        public Builder sellerAppFee(@Nullable Fee sellerAppFee) {
+            this.sellerAppFee = sellerAppFee;
             return this;
         }
 
@@ -172,7 +177,7 @@ public final class BuyFromPrivateStoreResult {
 
         public BuyFromPrivateStoreResult build() {
             return new BuyFromPrivateStoreResult(
-                    itemsTotalAdena, buyerFeeAdena, sellerFeeAdena, paidTotalAdena, bought, storeClosed, mailId);
+                    itemsTotalAdena, buyerAppFee, sellerAppFee, paidTotalAdena, bought, storeClosed, mailId);
         }
     }
 }

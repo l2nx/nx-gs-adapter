@@ -1,48 +1,48 @@
 package app.l2nx.gs.adapter.api.kafka.commands.privatestore;
 
+import app.l2nx.gs.adapter.api.domain.fee.Fee;
 import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.SoldLine;
 import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Only on OK replies. The seller is credited {@code receivedTotalAdena = itemsTotalAdena - sellerFeeAdena} by mail; the
- * store owner pays {@code itemsTotalAdena + buyerFeeAdena}; both fees are burned. The constructor enforces
- * {@code receivedTotalAdena == itemsTotalAdena - sellerFeeAdena}, {@code 0 <= sellerFeeAdena <= itemsTotalAdena} and
- * {@code buyerFeeAdena >= 0}.
+ * Only on OK replies. The seller is credited
+ * {@code receivedTotalAdena = itemsTotalAdena - sellerAppFee} by mail; the store owner pays
+ * {@code itemsTotalAdena + buyerAppFee}; a {@code null} fee counts as {@code 0}. The constructor enforces the credit
+ * and {@code sellerAppFee <= itemsTotalAdena}.
  */
 public final class SellToPrivateStoreResult {
 
     private final long itemsTotalAdena;
-    private final long sellerFeeAdena;
+    private final @Nullable Fee sellerAppFee;
     private final long receivedTotalAdena;
-    private final long buyerFeeAdena;
+    private final @Nullable Fee buyerAppFee;
     private final List<SoldLine> sold;
     private final boolean storeClosed;
     private final long mailId;
 
     public SellToPrivateStoreResult(
             long itemsTotalAdena,
-            long sellerFeeAdena,
+            @Nullable Fee sellerAppFee,
             long receivedTotalAdena,
-            long buyerFeeAdena,
+            @Nullable Fee buyerAppFee,
             List<SoldLine> sold,
             boolean storeClosed,
             long mailId) {
-        if (sellerFeeAdena < 0 || sellerFeeAdena > itemsTotalAdena) {
+        long sellerFeeAdena = sellerAppFee == null ? 0L : sellerAppFee.getItemTemplateCount();
+        if (sellerFeeAdena > itemsTotalAdena) {
             throw new IllegalArgumentException(
-                    "sellerFeeAdena (" + sellerFeeAdena + ") must be in 0..itemsTotalAdena (" + itemsTotalAdena + ")");
+                    "sellerAppFee (" + sellerFeeAdena + ") must not exceed itemsTotalAdena (" + itemsTotalAdena + ")");
         }
         if (receivedTotalAdena != itemsTotalAdena - sellerFeeAdena) {
             throw new IllegalArgumentException("receivedTotalAdena (" + receivedTotalAdena
-                    + ") must equal itemsTotalAdena - sellerFeeAdena (" + (itemsTotalAdena - sellerFeeAdena) + ")");
-        }
-        if (buyerFeeAdena < 0) {
-            throw new IllegalArgumentException("buyerFeeAdena must not be negative (got " + buyerFeeAdena + ")");
+                    + ") must equal itemsTotalAdena - sellerAppFee (" + (itemsTotalAdena - sellerFeeAdena) + ")");
         }
         this.itemsTotalAdena = itemsTotalAdena;
-        this.sellerFeeAdena = sellerFeeAdena;
+        this.sellerAppFee = sellerAppFee;
         this.receivedTotalAdena = receivedTotalAdena;
-        this.buyerFeeAdena = buyerFeeAdena;
+        this.buyerAppFee = buyerAppFee;
         this.sold = PrivateStoreLists.freeze(sold);
         this.storeClosed = storeClosed;
         this.mailId = mailId;
@@ -52,19 +52,18 @@ public final class SellToPrivateStoreResult {
         return itemsTotalAdena;
     }
 
-    /** Burned: withheld from the seller's proceeds, not paid by the store owner; {@code 0} when the rate is {@code 0}. */
-    public long getSellerFeeAdena() {
-        return sellerFeeAdena;
+    /** Withheld from the seller's proceeds, not paid by the store owner; {@code null} when the rate is {@code 0}. */
+    public @Nullable Fee getSellerAppFee() {
+        return sellerAppFee;
     }
 
-    /** Credited to the seller by mail. */
     public long getReceivedTotalAdena() {
         return receivedTotalAdena;
     }
 
-    /** Burned: debited from the store owner on top of the lots; {@code 0} for a store opened in game. */
-    public long getBuyerFeeAdena() {
-        return buyerFeeAdena;
+    /** Debited from the store owner on top of the lots; {@code null} when none, as for a store opened in game. */
+    public @Nullable Fee getBuyerAppFee() {
+        return buyerAppFee;
     }
 
     public List<SoldLine> getSold() {
@@ -83,9 +82,9 @@ public final class SellToPrivateStoreResult {
     public Builder toBuilder() {
         return new Builder()
                 .itemsTotalAdena(itemsTotalAdena)
-                .sellerFeeAdena(sellerFeeAdena)
+                .sellerAppFee(sellerAppFee)
                 .receivedTotalAdena(receivedTotalAdena)
-                .buyerFeeAdena(buyerFeeAdena)
+                .buyerAppFee(buyerAppFee)
                 .sold(sold)
                 .storeClosed(storeClosed)
                 .mailId(mailId);
@@ -101,11 +100,11 @@ public final class SellToPrivateStoreResult {
         if (!(o instanceof SellToPrivateStoreResult)) return false;
         SellToPrivateStoreResult that = (SellToPrivateStoreResult) o;
         return itemsTotalAdena == that.itemsTotalAdena
-                && sellerFeeAdena == that.sellerFeeAdena
                 && receivedTotalAdena == that.receivedTotalAdena
-                && buyerFeeAdena == that.buyerFeeAdena
                 && storeClosed == that.storeClosed
                 && mailId == that.mailId
+                && Objects.equals(sellerAppFee, that.sellerAppFee)
+                && Objects.equals(buyerAppFee, that.buyerAppFee)
                 && Objects.equals(sold, that.sold);
     }
 
@@ -113,9 +112,9 @@ public final class SellToPrivateStoreResult {
     public int hashCode() {
         return Objects.hash(
                 itemsTotalAdena,
-                sellerFeeAdena,
+                sellerAppFee,
                 receivedTotalAdena,
-                buyerFeeAdena,
+                buyerAppFee,
                 sold,
                 Boolean.valueOf(storeClosed),
                 mailId);
@@ -124,9 +123,9 @@ public final class SellToPrivateStoreResult {
     @Override
     public String toString() {
         return "SellToPrivateStoreResult[itemsTotalAdena=" + itemsTotalAdena
-                + ", sellerFeeAdena=" + sellerFeeAdena
+                + ", sellerAppFee=" + sellerAppFee
                 + ", receivedTotalAdena=" + receivedTotalAdena
-                + ", buyerFeeAdena=" + buyerFeeAdena
+                + ", buyerAppFee=" + buyerAppFee
                 + ", sold=" + sold
                 + ", storeClosed=" + storeClosed
                 + ", mailId=" + mailId + "]";
@@ -134,9 +133,9 @@ public final class SellToPrivateStoreResult {
 
     public static final class Builder {
         private long itemsTotalAdena;
-        private long sellerFeeAdena;
+        private @Nullable Fee sellerAppFee;
         private long receivedTotalAdena;
-        private long buyerFeeAdena;
+        private @Nullable Fee buyerAppFee;
         private List<SoldLine> sold;
         private boolean storeClosed;
         private long mailId;
@@ -146,8 +145,8 @@ public final class SellToPrivateStoreResult {
             return this;
         }
 
-        public Builder sellerFeeAdena(long sellerFeeAdena) {
-            this.sellerFeeAdena = sellerFeeAdena;
+        public Builder sellerAppFee(@Nullable Fee sellerAppFee) {
+            this.sellerAppFee = sellerAppFee;
             return this;
         }
 
@@ -156,8 +155,8 @@ public final class SellToPrivateStoreResult {
             return this;
         }
 
-        public Builder buyerFeeAdena(long buyerFeeAdena) {
-            this.buyerFeeAdena = buyerFeeAdena;
+        public Builder buyerAppFee(@Nullable Fee buyerAppFee) {
+            this.buyerAppFee = buyerAppFee;
             return this;
         }
 
@@ -178,7 +177,7 @@ public final class SellToPrivateStoreResult {
 
         public SellToPrivateStoreResult build() {
             return new SellToPrivateStoreResult(
-                    itemsTotalAdena, sellerFeeAdena, receivedTotalAdena, buyerFeeAdena, sold, storeClosed, mailId);
+                    itemsTotalAdena, sellerAppFee, receivedTotalAdena, buyerAppFee, sold, storeClosed, mailId);
         }
     }
 }

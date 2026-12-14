@@ -16,24 +16,25 @@ import org.jspecify.annotations.Nullable;
 public final class StartPrivateStoreBuyCommand extends StartPrivateStoreCommand {
 
     private final List<WantedLine> lines;
-    private final @Nullable Integer buyerFeePercent;
+    private final @Nullable Integer buyerAppFeePercent;
 
     public StartPrivateStoreBuyCommand(
             long characterId,
             @Nullable String title,
             List<WantedLine> lines,
-            @Nullable Integer buyerFeePercent,
+            @Nullable Integer buyerAppFeePercent,
             @Nullable Boolean offlineAllowed,
             boolean ownerVerified,
             @Nullable Instant deadline,
             UUID idempotencyKey,
             CommandInitiator initiator) {
         super(characterId, title, offlineAllowed, ownerVerified, deadline, idempotencyKey, initiator);
-        if (buyerFeePercent != null && buyerFeePercent < 0) {
-            throw new IllegalArgumentException("buyerFeePercent must not be negative (got " + buyerFeePercent + ")");
+        if (buyerAppFeePercent != null && buyerAppFeePercent < 0) {
+            throw new IllegalArgumentException(
+                    "buyerAppFeePercent must not be negative (got " + buyerAppFeePercent + ")");
         }
         this.lines = PrivateStoreLists.requireDistinctWantedLines(lines);
-        this.buyerFeePercent = buyerFeePercent;
+        this.buyerAppFeePercent = buyerAppFeePercent;
     }
 
     public List<WantedLine> getLines() {
@@ -44,8 +45,8 @@ public final class StartPrivateStoreBuyCommand extends StartPrivateStoreCommand 
      * Whole percent the owner pays on top of every fill, rounded up and burned; the seller gets the listed price.
      * {@code null} or {@code 0} = no fee; negative is {@code VALIDATION_FAILED}.
      */
-    public @Nullable Integer getBuyerFeePercent() {
-        return buyerFeePercent;
+    public @Nullable Integer getBuyerAppFeePercent() {
+        return buyerAppFeePercent;
     }
 
     public Builder toBuilder() {
@@ -53,7 +54,7 @@ public final class StartPrivateStoreBuyCommand extends StartPrivateStoreCommand 
                 .characterId(getCharacterId())
                 .title(getTitle())
                 .lines(getLines())
-                .buyerFeePercent(getBuyerFeePercent())
+                .buyerAppFeePercent(getBuyerAppFeePercent())
                 .offlineAllowed(getOfflineAllowed())
                 .ownerVerified(isOwnerVerified())
                 .deadline(getDeadline())
@@ -67,26 +68,26 @@ public final class StartPrivateStoreBuyCommand extends StartPrivateStoreCommand 
 
     @Override
     String storeFieldsToString() {
-        return "lines=" + lines + ", buyerFeePercent=" + buyerFeePercent;
+        return "lines=" + lines + ", buyerAppFeePercent=" + buyerAppFeePercent;
     }
 
     @Override
     public boolean equals(Object o) {
         if (!super.equals(o)) return false;
         StartPrivateStoreBuyCommand that = (StartPrivateStoreBuyCommand) o;
-        return Objects.equals(lines, that.lines) && Objects.equals(buyerFeePercent, that.buyerFeePercent);
+        return Objects.equals(lines, that.lines) && Objects.equals(buyerAppFeePercent, that.buyerAppFeePercent);
     }
 
     @Override
     public int hashCode() {
-        return 31 * super.hashCode() + Objects.hash(lines, buyerFeePercent);
+        return 31 * super.hashCode() + Objects.hash(lines, buyerAppFeePercent);
     }
 
     public static final class Builder {
         private long characterId;
         private @Nullable String title;
         private @Nullable List<WantedLine> lines;
-        private @Nullable Integer buyerFeePercent;
+        private @Nullable Integer buyerAppFeePercent;
         private @Nullable Boolean offlineAllowed;
         private boolean ownerVerified;
         private @Nullable Instant deadline;
@@ -108,8 +109,8 @@ public final class StartPrivateStoreBuyCommand extends StartPrivateStoreCommand 
             return this;
         }
 
-        public Builder buyerFeePercent(@Nullable Integer buyerFeePercent) {
-            this.buyerFeePercent = buyerFeePercent;
+        public Builder buyerAppFeePercent(@Nullable Integer buyerAppFeePercent) {
+            this.buyerAppFeePercent = buyerAppFeePercent;
             return this;
         }
 
@@ -143,7 +144,7 @@ public final class StartPrivateStoreBuyCommand extends StartPrivateStoreCommand 
                     characterId,
                     title,
                     lines,
-                    buyerFeePercent,
+                    buyerAppFeePercent,
                     offlineAllowed,
                     ownerVerified,
                     deadline,

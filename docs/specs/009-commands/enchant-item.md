@@ -123,6 +123,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   | `items`                | `List<ItemDbDto>`        | The rows after the attempt of every item it changed or created: the item, the scroll and support remainders, the crystal stack |
   | `deletedItemIds`       | `List<Long>`             | Instances the attempt deleted: the destroyed item, exhausted scroll or support stacks; empty when none                         |
   | `observedAt`           | `Instant`                | Host time of the rows, so the platform orders them against the CDC rows of the same items (newest wins)                        |
+  | `appFee`               | `Fee?`                   | The app's attempt fee taken with the attempt (R16); `null` when none was taken. Shape: [`guide.md`](guide.md) § Fees          |
 
   `ReceivedItem { itemTemplateId: long, count: long }`, both positive. `EnchantFailureOutcome` is the closed list
   `DESTROY` (the item is destroyed; crystals, if the item gives any, are in `received`), `RESET` (the level drops to the
@@ -253,11 +254,11 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   `itemTemplateId` from the character for every attempt, whatever its outcome (a destroyed item pays as a success
   does). The fee is checked under the inventory lock with the other data checks (R10), counting what the attempt itself
   spends of the same template (the scroll or the support item when the fee item is one of them): not enough is
-  `INSUFFICIENT_FEE` before the claim, nothing spent, with the extensions `itemTemplateId` and `itemTemplateCount` (the
-  fee the command asked for, from the rules it read; keys of `EnchantItemRefusal`). It is charged after the claim, at
+  `INSUFFICIENT_FEE` before the claim, nothing spent, with the extension `appFee` (the
+  fee the command asked for as a `Fee` object, from the rules it read; key of `EnchantItemRefusal`). It is charged after the claim, at
   the moment the attempt becomes irreversible: right before the engine spends the scroll, in the same unit of work, so
   an engine refusal before that point charges nothing. The receipt's pre-state holds the count of the fee stack and the
-  result holds the charge, so the resolver proves it by the stack's delta like the scroll's. A fee item the host does
+  result holds the charge (`appFee`), so the resolver proves it by the stack's delta like the scroll's. A fee item the host does
   not know or that is not stackable (038 R31) refuses the attempt with `FEATURE_DISABLED` and one ERROR per rules
   version; the attempt never runs without its fee. `CheckEnchantItemCommand` charges nothing and does not refuse for
   the fee: the app knows the fee from the snapshot. A headless host charges no fee: the game server's own client path
@@ -276,7 +277,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 | `STORE_OR_TRADE_OPEN`   | Enchant | Headless host: the engine refuses because a trade or a store of the character is open                                                                                            | `INVALID_STATE`                 |
 | `ACTIONS_DISABLED`      | Enchant | The engine refuses because the character cannot act: it logged out dead or with a stun, sleep or paralysis that is restored with it                                              | `INVALID_STATE`                 |
 | `ITEM_LOCKED`           | Enchant | The item carries a device-bound lock and `ownerVerified` is `false` (R15)                                                                                                        | `FORBIDDEN`                     |
-| `INSUFFICIENT_FEE`      | Enchant | Embedded host: the character does not hold the attempt fee on top of what the attempt itself spends of the same item (R16); extensions `itemTemplateId`, `itemTemplateCount`     | `INVALID_STATE`                 |
+| `INSUFFICIENT_FEE`      | Enchant | Embedded host: the character does not hold the attempt fee on top of what the attempt itself spends of the same item (R16); extension `appFee`                                   | `INVALID_STATE`                 |
 | `FEATURE_DISABLED`      | both    | Embedded host: `app.character.item-enchant.enabled = false`; on `EnchantItemCommand` also an attempt fee whose item the host does not know or that is not stackable (R16)        | `INVALID_STATE`                 |
 | `CHARACTER_BANNED`      | both    | Active in-game ban (R14)                                                                                                                                                         | `FORBIDDEN`                     |
 | `CHARACTER_JAILED`      | both    | Jailed (R14)                                                                                                                                                                     | `FORBIDDEN`                     |
@@ -318,8 +319,8 @@ final and never resends the command.
 ### Wire shape
 
 Plain Java 8 command, result and value classes with builders, `equals`, `hashCode`, `toString`, as
-`ChangeCharacterClassCommand`. `EnchantItemRefusal` holds the extension keys `REASON`, `ITEM_TEMPLATE_ID` and
-`ITEM_TEMPLATE_COUNT` (the last two only with `INSUFFICIENT_FEE`), as `ClassChangeRefusal`. Both
+`ChangeCharacterClassCommand`. `EnchantItemRefusal` holds the extension keys `REASON` and
+`APP_FEE` (the latter only with `INSUFFICIENT_FEE`, a `Fee` object). Both
 commands join the owner-verification lists of [`spec.md`](spec.md) R28 and [`catalog.md`](catalog.md) › Owner
 verification. `ItemDbDto` is the item row db-sync publishes on the item topic.
 

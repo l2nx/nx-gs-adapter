@@ -45,7 +45,7 @@ class StartPrivateStoreBuyCommandTest {
                 .characterId(5_000_000_000L)
                 .title("WTB")
                 .lines(Arrays.asList(LINE_1, LINE_2))
-                .buyerFeePercent(5)
+                .buyerAppFeePercent(5)
                 .offlineAllowed(true)
                 .ownerVerified(true)
                 .deadline(DEADLINE)
@@ -54,19 +54,19 @@ class StartPrivateStoreBuyCommandTest {
     }
 
     @Test
-    void getBuyerFeePercent_shouldBeNull_whenAbsent() {
-        assertNull(valid().buyerFeePercent(null).build().getBuyerFeePercent());
+    void getBuyerAppFeePercent_shouldBeNull_whenAbsent() {
+        assertNull(valid().buyerAppFeePercent(null).build().getBuyerAppFeePercent());
     }
 
     @Test
-    void constructor_shouldKeepBuyerFeePercent_whenAboveFiftyBecausePlatformDecidesTheRate() {
-        assertEquals(Integer.valueOf(75), valid().buyerFeePercent(75).build().getBuyerFeePercent());
+    void constructor_shouldKeepBuyerAppFeePercent_whenAboveFiftyBecausePlatformDecidesTheRate() {
+        assertEquals(Integer.valueOf(75), valid().buyerAppFeePercent(75).build().getBuyerAppFeePercent());
     }
 
-    @ParameterizedTest(name = "buyerFeePercent={0}")
+    @ParameterizedTest(name = "buyerAppFeePercent={0}")
     @ValueSource(ints = {-1, Integer.MIN_VALUE})
-    void constructor_shouldReject_whenBuyerFeePercentNegative(int buyerFeePercent) {
-        StartPrivateStoreBuyCommand.Builder builder = valid().buyerFeePercent(buyerFeePercent);
+    void constructor_shouldReject_whenBuyerAppFeePercentNegative(int buyerAppFeePercent) {
+        StartPrivateStoreBuyCommand.Builder builder = valid().buyerAppFeePercent(buyerAppFeePercent);
         assertThrows(IllegalArgumentException.class, builder::build);
     }
 
@@ -119,7 +119,7 @@ class StartPrivateStoreBuyCommandTest {
         StartPrivateStoreBuyCommand copy = original.toBuilder().build();
         String expected = "{\"characterId\":5000000000,\"title\":\"WTB\","
                 + "\"lines\":[{\"itemTemplateId\":57,\"count\":10,\"priceAdena\":100},"
-                + "{\"itemTemplateId\":58,\"count\":1,\"priceAdena\":5000}],\"buyerFeePercent\":5,"
+                + "{\"itemTemplateId\":58,\"count\":1,\"priceAdena\":5000}],\"buyerAppFeePercent\":5,"
                 + "\"offlineAllowed\":true,\"ownerVerified\":true,\"deadline\":\"2026-10-22T12:00:00Z\","
                 + "\"idempotencyKey\":\"5b1f3c2e-0000-4000-8000-000000000001\",\"initiator\":"
                 + TestInitiators.USER_JSON + "}";
@@ -127,7 +127,7 @@ class StartPrivateStoreBuyCommandTest {
         assertEquals(5_000_000_000L, original.getCharacterId());
         assertEquals("WTB", original.getTitle());
         assertEquals(Arrays.asList(LINE_1, LINE_2), original.getLines());
-        assertEquals(Integer.valueOf(5), original.getBuyerFeePercent());
+        assertEquals(Integer.valueOf(5), original.getBuyerAppFeePercent());
         assertEquals(Boolean.TRUE, original.getOfflineAllowed());
         assertTrue(original.isOwnerVerified());
         assertEquals(DEADLINE, original.getDeadline());

@@ -248,9 +248,13 @@ They all live here so a host provider depends on the contracts artifact alone.
 - **App fees** (`FeeRules` / `FeeSettings`: `character.itemEnchant.attemptFee`, `character.itemAttribute.attemptFee`,
   `mail.sendFee`, `mail.acceptFee`) are
   taken by the host inside the command, in the same unit of work as the action and its receipt; a character that cannot
-  pay is refused with `INSUFFICIENT_FEE` (`itemTemplateId` / `itemTemplateCount` extensions) before anything is taken,
+  pay is refused with `INSUFFICIENT_FEE` (the `appFee` extension, a `Fee`) before anything is taken,
   an unknown or non-stackable fee item refuses the paid command with `FEATURE_DISABLED`, never runs it free. The api
   holds no item knowledge (specs `009-commands/enchant-item.md`, `send-player-mail.md`, `accept-mail.md`).
+- **Fee standard**: every fee on the wire is `domain.fee.Fee` (`itemTemplateId`, `itemTemplateCount`, both positive; zero
+  is `null`) under the names `appFee` / `gameFee` / `<role>AppFee` / `*AppFeePercent` / `acceptedGameFee`; results hold
+  the fee actually taken, refusals carry it under the same name (`APP_FEE` / `GAME_FEE`). No bare adena number, no flat
+  `itemTemplateId` / `feeAdena` keys. Canon: spec `009-commands/guide.md` § Fees.
 - **Class-change refusals** carry `reason` (`ClassChangeRefusal.REASON`, a `ClassChangeRefusalReason` name), a vocabulary
   of their own; `ChangeCharacterClassCommand.clazz` is a `CharacterClassRef`, never a numeric id or a slot. Gson
   bypasses the ref's constructor, so a token this api lacks arrives as a ref whose `clazz` or `tier` is `null`: the host

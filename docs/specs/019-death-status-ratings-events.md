@@ -312,24 +312,24 @@ bot), operators (server-status menu section), and platform-side consumers
 
 - [todo] R26. **Fee metadata of the purchase event** (design, not released; commands side in
   [`009-commands/catalog.md`](009-commands/catalog.md) › Breaking changes of this release).
-  `PrivateStoreMetadataKey` MUST add `BUYER_FEE_ADENA` (`buyer_fee_adena`),
-  `BUYER_FEE_PERCENT` (`buyer_fee_percent`), `SELLER_FEE_ADENA` (`seller_fee_adena`) and
-  `SELLER_FEE_PERCENT` (`seller_fee_percent`) (decimal strings, percent in whole percent). The buyer fee
+  `PrivateStoreMetadataKey` MUST add `BUYER_APP_FEE_ADENA` (`buyer_app_fee_adena`),
+  `BUYER_APP_FEE_PERCENT` (`buyer_app_fee_percent`), `SELLER_APP_FEE_ADENA` (`seller_app_fee_adena`) and
+  `SELLER_APP_FEE_PERCENT` (`seller_app_fee_percent`) (decimal strings, percent in whole percent; the market fee is always adena). The buyer fee
   is the burned surcharge on top of the lot price (platform buys only); the seller fee is withheld from
   the seller's proceeds and burned, on every sale from a store that carries a seller fee, in-game
-  purchases included. Both are recorded per deal because the rates are platform configuration; the parsers (`PrivateStoreMetadata.sellerFee` / `buyerFee`) return one value type, `PrivateStoreFee` (`adena`, `percent`), and reject a negative percent; `sellerFee` also rejects one above `100` (proceeds cannot go negative), so the platform never stores it. The
+  purchases included. Both are recorded per deal because the rates are platform configuration; the parsers read the adena entry as `Fee` (`PrivateStoreMetadata.sellerAppFee` / `buyerAppFee`, `null` when absent, unusable or `0`) and the percent entry as `Integer` (`sellerAppFeePercent` / `buyerAppFeePercent`), and reject a negative percent; `sellerAppFeePercent` also rejects one above `100` (proceeds cannot go negative), so the platform never stores it. The
   host stamps the seller fee from both the platform-buy path and the
-  in-game purchase path. The `seller_fee_*` keys are omitted (not written as `0` or
+  in-game purchase path. The `seller_app_fee_*` keys are omitted (not written as `0` or
   blank) when the store has no seller fee. The old `TAX_ADENA` (`tax_adena`) and `TAX_PERCENT` (`tax_percent`) constants are removed
   in the same release (a rename, no fallback).
 
 - [todo] R27. **Buyer fee of an app buy store.** On every fill of a buy store started by `StartPrivateStoreBuyCommand` that
-  carries a `buyerFeePercent` (a BID deal), the host MUST stamp `buyer_fee_adena` and `buyer_fee_percent` (the keys of the fee-metadata requirement, "Fee metadata of the purchase event")
+  carries a `buyerAppFeePercent` (a BID deal), the host MUST stamp `buyer_app_fee_adena` and `buyer_app_fee_percent` (the keys of the fee-metadata requirement, "Fee metadata of the purchase event")
   into `PrivateStorePurchaseEvent.metadata`: the store owner is the buyer and pays the burned surcharge on top of the
   listed price, so R26's "platform buys only" widens to "platform buys and fills of an app buy store". The keys are
   omitted when the store has no fee. A fill of an app buy store carries `source` `CLIENT` (no app command sells into a
-  store yet). `nx-gs-adapter-api` MUST add `PrivateStoreMetadata.buyerFee(metadata)`, symmetric to `sellerFee(metadata)`, returning the same `PrivateStoreFee`
-  value (`adena`, `percent`) as the seller fee. The host re-validates
+  store yet). `nx-gs-adapter-api` MUST add `PrivateStoreMetadata.buyerAppFee(metadata)` and `buyerAppFeePercent(metadata)`, symmetric to the seller ones, returning
+  the same `Fee` / `Integer` as the seller fee. The host re-validates
   the start (duplicate `itemTemplateId` is `DUPLICATE_ITEM_TEMPLATE_ID`; `Σ(count * priceAdena)` or the fee beyond its adena
   limit, computed exactly, is `ADENA_OVERFLOW`). Command side:
   [`009-commands/catalog.md`](009-commands/catalog.md) › `StartPrivateStoreBuyCommand`.

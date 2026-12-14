@@ -1,5 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.commands.mail;
 
+import app.l2nx.gs.adapter.api.domain.fee.Fee;
 import app.l2nx.gs.adapter.api.kafka.commands.CommandInitiator;
 import app.l2nx.gs.adapter.api.kafka.commands.NxCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.OwnerVerified;
@@ -9,9 +10,9 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Recipient-side counterpart of {@link SendPlayerMailCommand}: accepts one mail's attachments and pays its COD;
- * all-or-nothing, idempotent per {@code idempotencyKey}, routed by {@code receiverCharacterId}. A live mail not matching the
- * {@code expected*} fields is {@code MAIL_NOT_FOUND}; Gson bypasses the constructor, so the handler re-validates.
+ * Recipient-side counterpart of {@link SendPlayerMailCommand}; all-or-nothing, idempotent per {@code idempotencyKey},
+ * routed by {@code receiverCharacterId}. A live mail not matching the {@code expected*} fields is {@code MAIL_NOT_FOUND};
+ * Gson bypasses the constructor, so the handler re-validates.
  */
 public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptMailResult> {
 
@@ -19,7 +20,7 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
     private final Long mailId;
     private final Long expectedSenderCharacterId;
     private final Long expectedCodAdena;
-    private final @Nullable Long acceptedFeeAdena;
+    private final @Nullable Fee acceptedGameFee;
     private final boolean ownerVerified;
     private final UUID idempotencyKey;
     private final Instant deadline;
@@ -30,7 +31,7 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
             Long mailId,
             Long expectedSenderCharacterId,
             Long expectedCodAdena,
-            @Nullable Long acceptedFeeAdena,
+            @Nullable Fee acceptedGameFee,
             boolean ownerVerified,
             UUID idempotencyKey,
             Instant deadline,
@@ -50,15 +51,11 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
         if (expectedCodAdena < 0) {
             throw new IllegalArgumentException("expectedCodAdena must not be negative (got " + expectedCodAdena + ")");
         }
-        if (acceptedFeeAdena != null && acceptedFeeAdena < 0) {
-            throw new IllegalArgumentException(
-                    "acceptedFeeAdena must not be negative when present (got " + acceptedFeeAdena + ")");
-        }
         this.receiverCharacterId = receiverCharacterId;
         this.mailId = mailId;
         this.expectedSenderCharacterId = expectedSenderCharacterId;
         this.expectedCodAdena = expectedCodAdena;
-        this.acceptedFeeAdena = acceptedFeeAdena;
+        this.acceptedGameFee = acceptedGameFee;
         this.ownerVerified = ownerVerified;
         this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
         this.deadline = Objects.requireNonNull(deadline, "deadline");
@@ -86,8 +83,8 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
      * Largest receive fee the player agreed to pay, {@code null} = no consent yet; the host charges exactly the fee it
      * computed, never this amount.
      */
-    public @Nullable Long getAcceptedFeeAdena() {
-        return acceptedFeeAdena;
+    public @Nullable Fee getAcceptedGameFee() {
+        return acceptedGameFee;
     }
 
     @Override
@@ -116,7 +113,7 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
                 .mailId(mailId)
                 .expectedSenderCharacterId(expectedSenderCharacterId)
                 .expectedCodAdena(expectedCodAdena)
-                .acceptedFeeAdena(acceptedFeeAdena)
+                .acceptedGameFee(acceptedGameFee)
                 .ownerVerified(ownerVerified)
                 .idempotencyKey(idempotencyKey)
                 .deadline(deadline)
@@ -137,7 +134,7 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
                 && Objects.equals(mailId, that.mailId)
                 && Objects.equals(expectedSenderCharacterId, that.expectedSenderCharacterId)
                 && Objects.equals(expectedCodAdena, that.expectedCodAdena)
-                && Objects.equals(acceptedFeeAdena, that.acceptedFeeAdena)
+                && Objects.equals(acceptedGameFee, that.acceptedGameFee)
                 && Objects.equals(idempotencyKey, that.idempotencyKey)
                 && Objects.equals(deadline, that.deadline)
                 && Objects.equals(initiator, that.initiator);
@@ -150,7 +147,7 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
                 mailId,
                 expectedSenderCharacterId,
                 expectedCodAdena,
-                acceptedFeeAdena,
+                acceptedGameFee,
                 ownerVerified,
                 idempotencyKey,
                 deadline,
@@ -163,7 +160,7 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
                 + ", mailId=" + mailId
                 + ", expectedSenderCharacterId=" + expectedSenderCharacterId
                 + ", expectedCodAdena=" + expectedCodAdena
-                + ", acceptedFeeAdena=" + acceptedFeeAdena
+                + ", acceptedGameFee=" + acceptedGameFee
                 + ", ownerVerified=" + ownerVerified
                 + ", idempotencyKey=" + idempotencyKey
                 + ", deadline=" + deadline + ", initiator=" + initiator + "]";
@@ -174,7 +171,7 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
         private Long mailId;
         private Long expectedSenderCharacterId;
         private Long expectedCodAdena;
-        private @Nullable Long acceptedFeeAdena;
+        private @Nullable Fee acceptedGameFee;
         private boolean ownerVerified;
         private UUID idempotencyKey;
         private Instant deadline;
@@ -200,8 +197,8 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
             return this;
         }
 
-        public Builder acceptedFeeAdena(@Nullable Long acceptedFeeAdena) {
-            this.acceptedFeeAdena = acceptedFeeAdena;
+        public Builder acceptedGameFee(@Nullable Fee acceptedGameFee) {
+            this.acceptedGameFee = acceptedGameFee;
             return this;
         }
 
@@ -231,7 +228,7 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
                     mailId,
                     expectedSenderCharacterId,
                     expectedCodAdena,
-                    acceptedFeeAdena,
+                    acceptedGameFee,
                     ownerVerified,
                     idempotencyKey,
                     deadline,

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.l2nx.gs.adapter.api.domain.fee.Fee;
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.model.AcceptMailRefusalReason;
 import java.time.Instant;
@@ -53,9 +54,7 @@ class AcceptMailCommandTest {
                 Arguments.of("deadline", NullPointerException.class, (Consumer<AcceptMailCommand.Builder>)
                         b -> b.deadline(null)),
                 Arguments.of("expectedCodAdena", IllegalArgumentException.class, (Consumer<AcceptMailCommand.Builder>)
-                        b -> b.expectedCodAdena(-1L)),
-                Arguments.of("acceptedFeeAdena", IllegalArgumentException.class, (Consumer<AcceptMailCommand.Builder>)
-                        b -> b.acceptedFeeAdena(-1L)));
+                        b -> b.expectedCodAdena(-1L)));
     }
 
     @Nested
@@ -73,15 +72,14 @@ class AcceptMailCommandTest {
         }
 
         @Test
-        void constructor_shouldAccept_whenAcceptedFeeAbsentOrZero() {
-            assertNull(valid().build().getAcceptedFeeAdena());
-            assertEquals(Long.valueOf(0L), valid().acceptedFeeAdena(0L).build().getAcceptedFeeAdena());
+        void constructor_shouldAccept_whenAcceptedGameFeeAbsent() {
+            assertNull(valid().build().getAcceptedGameFee());
         }
     }
 
     @Test
     void toBuilder_shouldRoundtripAllFields() {
-        AcceptMailCommand original = valid().acceptedFeeAdena(500L)
+        AcceptMailCommand original = valid().acceptedGameFee(Fee.of(57, 500L))
                 .expectedCodAdena(900L)
                 .ownerVerified(true)
                 .build();
@@ -95,6 +93,7 @@ class AcceptMailCommandTest {
         assertEquals(10L, original.getMailId());
         assertEquals(2L, original.getExpectedSenderCharacterId());
         assertEquals(900L, original.getExpectedCodAdena());
+        assertEquals(Fee.of(57, 500L), original.getAcceptedGameFee());
         assertEquals(KEY, original.getIdempotencyKey());
         assertEquals(DEADLINE, original.getDeadline());
         assertEquals(TestInitiators.USER, original.getInitiator());
@@ -138,9 +137,8 @@ class AcceptMailCommandTest {
             assertEquals("freeSlots", AcceptMailRefusal.FREE_SLOTS);
             assertEquals("requiredWeight", AcceptMailRefusal.REQUIRED_WEIGHT);
             assertEquals("freeWeight", AcceptMailRefusal.FREE_WEIGHT);
-            assertEquals("feeAdena", AcceptMailRefusal.FEE_ADENA);
-            assertEquals("itemTemplateId", AcceptMailRefusal.ITEM_TEMPLATE_ID);
-            assertEquals("itemTemplateCount", AcceptMailRefusal.ITEM_TEMPLATE_COUNT);
+            assertEquals("gameFee", AcceptMailRefusal.GAME_FEE);
+            assertEquals("appFee", AcceptMailRefusal.APP_FEE);
         }
 
         private Set<String> names(Enum<?>[] values) {

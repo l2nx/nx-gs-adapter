@@ -32,7 +32,7 @@ public final class BoughtLine {
         return count;
     }
 
-    /** Excludes the burned buyer fee, reported once per deal on {@link BuyFromPrivateStoreResult#getBuyerFeeAdena()}. */
+    /** Excludes the burned buyer fee, reported once per deal on {@link BuyFromPrivateStoreResult#getBuyerAppFee()}. */
     public long getUnitPriceAdena() {
         return unitPriceAdena;
     }

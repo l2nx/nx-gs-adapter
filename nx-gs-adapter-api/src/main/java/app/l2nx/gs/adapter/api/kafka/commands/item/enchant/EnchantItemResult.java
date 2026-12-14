@@ -1,5 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.commands.item.enchant;
 
+import app.l2nx.gs.adapter.api.domain.fee.Fee;
 import app.l2nx.gs.adapter.api.domain.item.EnchantFailureOutcome;
 import app.l2nx.gs.adapter.api.domain.item.ReceivedItem;
 import app.l2nx.gs.adapter.api.kafka.sync.db.item.ItemDbDto;
@@ -23,6 +24,7 @@ public final class EnchantItemResult {
     private final List<ItemDbDto> items;
     private final List<Long> deletedItemIds;
     private final Instant observedAt;
+    private final @Nullable Fee appFee;
 
     public EnchantItemResult(
             boolean success,
@@ -32,7 +34,8 @@ public final class EnchantItemResult {
             List<ReceivedItem> received,
             List<ItemDbDto> items,
             List<Long> deletedItemIds,
-            Instant observedAt) {
+            Instant observedAt,
+            @Nullable Fee appFee) {
         if (success == (failureOutcome != null)) {
             throw new IllegalArgumentException("failureOutcome must be null iff success (success=" + success
                     + ", failureOutcome=" + failureOutcome + ")");
@@ -50,6 +53,7 @@ public final class EnchantItemResult {
         this.items = EnchantArguments.freeze(items, "items");
         this.deletedItemIds = EnchantArguments.freeze(deletedItemIds, "deletedItemIds");
         this.observedAt = Objects.requireNonNull(observedAt, "observedAt");
+        this.appFee = appFee;
     }
 
     public boolean isSuccess() {
@@ -85,6 +89,11 @@ public final class EnchantItemResult {
         return observedAt;
     }
 
+    /** The app's fee of this attempt; {@code null} when none was taken. */
+    public @Nullable Fee getAppFee() {
+        return appFee;
+    }
+
     public Builder toBuilder() {
         return new Builder()
                 .success(success)
@@ -94,7 +103,8 @@ public final class EnchantItemResult {
                 .received(received)
                 .items(items)
                 .deletedItemIds(deletedItemIds)
-                .observedAt(observedAt);
+                .observedAt(observedAt)
+                .appFee(appFee);
     }
 
     public static Builder builder() {
@@ -113,7 +123,8 @@ public final class EnchantItemResult {
                 && Objects.equals(received, that.received)
                 && Objects.equals(items, that.items)
                 && Objects.equals(deletedItemIds, that.deletedItemIds)
-                && Objects.equals(observedAt, that.observedAt);
+                && Objects.equals(observedAt, that.observedAt)
+                && Objects.equals(appFee, that.appFee);
     }
 
     @Override
@@ -126,7 +137,8 @@ public final class EnchantItemResult {
                 received,
                 items,
                 deletedItemIds,
-                observedAt);
+                observedAt,
+                appFee);
     }
 
     @Override
@@ -138,7 +150,8 @@ public final class EnchantItemResult {
                 + ", received=" + received
                 + ", items=" + items
                 + ", deletedItemIds=" + deletedItemIds
-                + ", observedAt=" + observedAt + "]";
+                + ", observedAt=" + observedAt
+                + ", appFee=" + appFee + "]";
     }
 
     public static final class Builder {
@@ -150,6 +163,7 @@ public final class EnchantItemResult {
         private @Nullable List<ItemDbDto> items;
         private @Nullable List<Long> deletedItemIds;
         private @Nullable Instant observedAt;
+        private @Nullable Fee appFee;
 
         public Builder success(boolean success) {
             this.success = success;
@@ -191,6 +205,11 @@ public final class EnchantItemResult {
             return this;
         }
 
+        public Builder appFee(@Nullable Fee appFee) {
+            this.appFee = appFee;
+            return this;
+        }
+
         public EnchantItemResult build() {
             return new EnchantItemResult(
                     success,
@@ -200,7 +219,8 @@ public final class EnchantItemResult {
                     received,
                     items,
                     deletedItemIds,
-                    observedAt);
+                    observedAt,
+                    appFee);
         }
     }
 }

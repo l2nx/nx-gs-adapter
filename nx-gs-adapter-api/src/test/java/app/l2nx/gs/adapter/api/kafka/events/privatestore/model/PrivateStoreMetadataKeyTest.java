@@ -18,10 +18,10 @@ class PrivateStoreMetadataKeyTest {
         @CsvSource({
             "store_owner_adena,STORE_OWNER_ADENA",
             "source,SOURCE",
-            "buyer_fee_adena,BUYER_FEE_ADENA",
-            "buyer_fee_percent,BUYER_FEE_PERCENT",
-            "seller_fee_adena,SELLER_FEE_ADENA",
-            "seller_fee_percent,SELLER_FEE_PERCENT"
+            "buyer_app_fee_adena,BUYER_APP_FEE_ADENA",
+            "buyer_app_fee_percent,BUYER_APP_FEE_PERCENT",
+            "seller_app_fee_adena,SELLER_APP_FEE_ADENA",
+            "seller_app_fee_percent,SELLER_APP_FEE_PERCENT"
         })
         void fromToken_shouldResolveWireKey(String token, PrivateStoreMetadataKey expected) {
             assertEquals(expected, PrivateStoreMetadataKey.fromToken(token));

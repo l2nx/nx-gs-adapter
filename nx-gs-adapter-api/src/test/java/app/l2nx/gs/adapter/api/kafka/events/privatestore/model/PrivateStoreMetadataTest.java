@@ -3,127 +3,116 @@ package app.l2nx.gs.adapter.api.kafka.events.privatestore.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import app.l2nx.gs.adapter.api.domain.fee.Fee;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class PrivateStoreMetadataTest {
 
-    private static Map<String, String> metadata(
-            PrivateStoreMetadataKey adenaKey, String adena, PrivateStoreMetadataKey percentKey, String percent) {
-        Map<String, String> map = new HashMap<String, String>();
-        if (adena != null) {
-            map.put(adenaKey.key(), adena);
-        }
-        if (percent != null) {
-            map.put(percentKey.key(), percent);
-        }
-        return map;
-    }
-
-    private static Map<String, String> sellerMetadata(String adena, String percent) {
-        return metadata(
-                PrivateStoreMetadataKey.SELLER_FEE_ADENA, adena, PrivateStoreMetadataKey.SELLER_FEE_PERCENT, percent);
-    }
-
-    private static Map<String, String> buyerMetadata(String adena, String percent) {
-        return metadata(
-                PrivateStoreMetadataKey.BUYER_FEE_ADENA, adena, PrivateStoreMetadataKey.BUYER_FEE_PERCENT, percent);
+    private static Map<String, String> metadata(PrivateStoreMetadataKey key, String value) {
+        return Collections.singletonMap(key.key(), value);
     }
 
     @Test
-    void fees_shouldReturnNull_whenMetadataNullOrEmpty() {
-        assertNull(PrivateStoreMetadata.sellerFee(null));
-        assertNull(PrivateStoreMetadata.sellerFee(new HashMap<String, String>()));
-        assertNull(PrivateStoreMetadata.buyerFee(null));
-        assertNull(PrivateStoreMetadata.buyerFee(new HashMap<String, String>()));
+    void accessors_shouldReturnNull_whenMetadataNullOrEmpty() {
+        Map<String, String> empty = new HashMap<String, String>();
+
+        assertNull(PrivateStoreMetadata.sellerAppFee(null));
+        assertNull(PrivateStoreMetadata.sellerAppFee(empty));
+        assertNull(PrivateStoreMetadata.sellerAppFeePercent(null));
+        assertNull(PrivateStoreMetadata.sellerAppFeePercent(empty));
+        assertNull(PrivateStoreMetadata.buyerAppFee(null));
+        assertNull(PrivateStoreMetadata.buyerAppFee(empty));
+        assertNull(PrivateStoreMetadata.buyerAppFeePercent(null));
+        assertNull(PrivateStoreMetadata.buyerAppFeePercent(empty));
     }
 
-    @ParameterizedTest(name = "adena={0} percent={1}")
-    @CsvSource(
-            nullValues = "null",
-            value = {
-                "null,5",
-                "100,null",
-                "-3,5",
-                "100,-1",
-                "abc,5",
-                "100,x",
-                "1.5,5",
-                "100,5.0",
-                "99999999999999999999,5"
-            })
-    void fees_shouldReturnNull_whenAnyEntryMissingOrInvalid(String adena, String percent) {
-        assertNull(PrivateStoreMetadata.sellerFee(sellerMetadata(adena, percent)));
-        assertNull(PrivateStoreMetadata.buyerFee(buyerMetadata(adena, percent)));
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = {"0", "-3", "abc", "1.5", "99999999999999999999"})
+    void appFees_shouldReturnNull_whenAdenaZeroOrInvalid(String adena) {
+        assertNull(PrivateStoreMetadata.sellerAppFee(metadata(PrivateStoreMetadataKey.SELLER_APP_FEE_ADENA, adena)));
+        assertNull(PrivateStoreMetadata.buyerAppFee(metadata(PrivateStoreMetadataKey.BUYER_APP_FEE_ADENA, adena)));
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = {"-1", "x", "5.0", "99999999999"})
+    void appFeePercents_shouldReturnNull_whenInvalid(String percent) {
+        assertNull(PrivateStoreMetadata.sellerAppFeePercent(
+                metadata(PrivateStoreMetadataKey.SELLER_APP_FEE_PERCENT, percent)));
+        assertNull(PrivateStoreMetadata.buyerAppFeePercent(
+                metadata(PrivateStoreMetadataKey.BUYER_APP_FEE_PERCENT, percent)));
     }
 
     @Nested
-    class SellerFeeAccessor {
+    class SellerAccessors {
 
         @Test
-        void sellerFee_shouldParseBothEntries() {
-            PrivateStoreFee actual = PrivateStoreMetadata.sellerFee(sellerMetadata("1500", "5"));
+        void sellerAppFee_shouldReadAnAdenaFee() {
+            Fee actual =
+                    PrivateStoreMetadata.sellerAppFee(metadata(PrivateStoreMetadataKey.SELLER_APP_FEE_ADENA, " 1500 "));
 
-            assertEquals(PrivateStoreFee.of(1500L, 5), actual);
-            assertEquals(
-                    0L, PrivateStoreMetadata.sellerFee(sellerMetadata("0", "5")).getAdena());
+            assertEquals(Fee.of(57, 1500L), actual);
         }
 
         @ParameterizedTest
         @ValueSource(ints = {0, 75, 100})
-        void sellerFee_shouldAcceptPercentUpToHundred(int percent) {
+        void sellerAppFeePercent_shouldAcceptPercentUpToHundred(int percent) {
             assertEquals(
-                    percent,
-                    PrivateStoreMetadata.sellerFee(sellerMetadata("1", String.valueOf(percent)))
-                            .getPercent());
+                    Integer.valueOf(percent),
+                    PrivateStoreMetadata.sellerAppFeePercent(
+                            metadata(PrivateStoreMetadataKey.SELLER_APP_FEE_PERCENT, String.valueOf(percent))));
         }
 
         @Test
-        void sellerFee_shouldReturnNull_whenPercentAboveHundred() {
-            assertNull(PrivateStoreMetadata.sellerFee(sellerMetadata("1", "101")));
+        void sellerAppFeePercent_shouldReturnNull_whenAboveHundred() {
+            assertNull(PrivateStoreMetadata.sellerAppFeePercent(
+                    metadata(PrivateStoreMetadataKey.SELLER_APP_FEE_PERCENT, "101")));
         }
 
         @Test
-        void sellerFee_shouldIgnoreBuyerFeeEntries() {
-            Map<String, String> buyerOnly = metadata(
-                    PrivateStoreMetadataKey.BUYER_FEE_ADENA, "100", PrivateStoreMetadataKey.BUYER_FEE_PERCENT, "5");
+        void sellerAccessors_shouldIgnoreBuyerEntries() {
+            Map<String, String> buyerOnly = new HashMap<String, String>();
+            buyerOnly.put(PrivateStoreMetadataKey.BUYER_APP_FEE_ADENA.key(), "100");
+            buyerOnly.put(PrivateStoreMetadataKey.BUYER_APP_FEE_PERCENT.key(), "5");
 
-            assertNull(PrivateStoreMetadata.sellerFee(buyerOnly));
+            assertNull(PrivateStoreMetadata.sellerAppFee(buyerOnly));
+            assertNull(PrivateStoreMetadata.sellerAppFeePercent(buyerOnly));
         }
     }
 
     @Nested
-    class BuyerFeeAccessor {
+    class BuyerAccessors {
 
         @Test
-        void buyerFee_shouldParseBothEntries() {
-            PrivateStoreFee actual = PrivateStoreMetadata.buyerFee(buyerMetadata("1500", "5"));
+        void buyerAppFee_shouldReadAnAdenaFee() {
+            Fee actual =
+                    PrivateStoreMetadata.buyerAppFee(metadata(PrivateStoreMetadataKey.BUYER_APP_FEE_ADENA, "1500"));
 
-            assertEquals(PrivateStoreFee.of(1500L, 5), actual);
-            assertEquals(
-                    0L, PrivateStoreMetadata.buyerFee(buyerMetadata("0", "5")).getAdena());
+            assertEquals(Fee.of(57, 1500L), actual);
         }
 
         @ParameterizedTest
         @ValueSource(ints = {0, 75, 150})
-        void buyerFee_shouldAcceptPercentAboveHundred(int percent) {
+        void buyerAppFeePercent_shouldAcceptPercentAboveHundred(int percent) {
             assertEquals(
-                    percent,
-                    PrivateStoreMetadata.buyerFee(buyerMetadata("1", String.valueOf(percent)))
-                            .getPercent());
+                    Integer.valueOf(percent),
+                    PrivateStoreMetadata.buyerAppFeePercent(
+                            metadata(PrivateStoreMetadataKey.BUYER_APP_FEE_PERCENT, String.valueOf(percent))));
         }
 
         @Test
-        void buyerFee_shouldIgnoreSellerFeeEntries() {
-            Map<String, String> sellerOnly = metadata(
-                    PrivateStoreMetadataKey.SELLER_FEE_ADENA, "100", PrivateStoreMetadataKey.SELLER_FEE_PERCENT, "5");
+        void buyerAccessors_shouldIgnoreSellerEntries() {
+            Map<String, String> sellerOnly = new HashMap<String, String>();
+            sellerOnly.put(PrivateStoreMetadataKey.SELLER_APP_FEE_ADENA.key(), "100");
+            sellerOnly.put(PrivateStoreMetadataKey.SELLER_APP_FEE_PERCENT.key(), "5");
 
-            assertNull(PrivateStoreMetadata.buyerFee(sellerOnly));
+            assertNull(PrivateStoreMetadata.buyerAppFee(sellerOnly));
+            assertNull(PrivateStoreMetadata.buyerAppFeePercent(sellerOnly));
         }
     }
 }

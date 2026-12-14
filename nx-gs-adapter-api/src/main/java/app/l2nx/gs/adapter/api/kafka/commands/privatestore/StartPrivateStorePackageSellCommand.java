@@ -14,7 +14,7 @@ public final class StartPrivateStorePackageSellCommand extends StartPrivateStore
             long characterId,
             @Nullable String title,
             List<SellLine> lines,
-            @Nullable Integer sellerFeePercent,
+            @Nullable Integer sellerAppFeePercent,
             @Nullable Boolean offlineAllowed,
             boolean ownerVerified,
             @Nullable Instant deadline,
@@ -24,7 +24,7 @@ public final class StartPrivateStorePackageSellCommand extends StartPrivateStore
                 characterId,
                 title,
                 lines,
-                sellerFeePercent,
+                sellerAppFeePercent,
                 offlineAllowed,
                 ownerVerified,
                 deadline,
@@ -37,7 +37,7 @@ public final class StartPrivateStorePackageSellCommand extends StartPrivateStore
                 .characterId(getCharacterId())
                 .title(getTitle())
                 .lines(getLines())
-                .sellerFeePercent(getSellerFeePercent())
+                .sellerAppFeePercent(getSellerAppFeePercent())
                 .offlineAllowed(getOfflineAllowed())
                 .ownerVerified(isOwnerVerified())
                 .deadline(getDeadline())
@@ -53,7 +53,7 @@ public final class StartPrivateStorePackageSellCommand extends StartPrivateStore
         private long characterId;
         private @Nullable String title;
         private @Nullable List<SellLine> lines;
-        private @Nullable Integer sellerFeePercent;
+        private @Nullable Integer sellerAppFeePercent;
         private @Nullable Boolean offlineAllowed;
         private boolean ownerVerified;
         private @Nullable Instant deadline;
@@ -75,8 +75,8 @@ public final class StartPrivateStorePackageSellCommand extends StartPrivateStore
             return this;
         }
 
-        public Builder sellerFeePercent(@Nullable Integer sellerFeePercent) {
-            this.sellerFeePercent = sellerFeePercent;
+        public Builder sellerAppFeePercent(@Nullable Integer sellerAppFeePercent) {
+            this.sellerAppFeePercent = sellerAppFeePercent;
             return this;
         }
 
@@ -110,7 +110,7 @@ public final class StartPrivateStorePackageSellCommand extends StartPrivateStore
                     characterId,
                     title,
                     lines,
-                    sellerFeePercent,
+                    sellerAppFeePercent,
                     offlineAllowed,
                     ownerVerified,
                     deadline,

@@ -42,7 +42,7 @@ class BuyFromPrivateStoreCommandTest {
                 .buyerCharacterId(5_000_000_001L)
                 .sellerCharacterId(5_000_000_002L)
                 .lines(Collections.singletonList(line(1)))
-                .buyerFeePercent(5)
+                .buyerAppFeePercent(5)
                 .deadline(DEADLINE)
                 .mailSender(MAIL_SENDER)
                 .mailSubject(MAIL_SUBJECT)
@@ -81,9 +81,9 @@ class BuyFromPrivateStoreCommandTest {
                 Arguments.of("itemId duplicated across lines", IllegalArgumentException.class, (Consumer<
                                 BuyFromPrivateStoreCommand.Builder>)
                         b -> b.lines(Arrays.asList(line(1), line(1)))),
-                Arguments.of("buyerFeePercent null", IllegalArgumentException.class, (Consumer<
+                Arguments.of("buyerAppFeePercent null", IllegalArgumentException.class, (Consumer<
                                 BuyFromPrivateStoreCommand.Builder>)
-                        b -> b.buyerFeePercent(null)),
+                        b -> b.buyerAppFeePercent(null)),
                 Arguments.of("deadline null", NullPointerException.class, (Consumer<BuyFromPrivateStoreCommand.Builder>)
                         b -> b.deadline(null)));
     }
@@ -107,19 +107,19 @@ class BuyFromPrivateStoreCommandTest {
         assertEquals(100, command.getLines().size());
     }
 
-    @ParameterizedTest(name = "buyerFeePercent={0}")
+    @ParameterizedTest(name = "buyerAppFeePercent={0}")
     @CsvSource({"-1", "-2147483648"})
-    void constructor_shouldReject_whenBuyerFeePercentNegative(int buyerFeePercent) {
-        BuyFromPrivateStoreCommand.Builder builder = valid().buyerFeePercent(buyerFeePercent);
+    void constructor_shouldReject_whenBuyerAppFeePercentNegative(int buyerAppFeePercent) {
+        BuyFromPrivateStoreCommand.Builder builder = valid().buyerAppFeePercent(buyerAppFeePercent);
         assertThrows(IllegalArgumentException.class, builder::build);
     }
 
-    @ParameterizedTest(name = "buyerFeePercent={0}")
+    @ParameterizedTest(name = "buyerAppFeePercent={0}")
     @CsvSource({"0", "75"})
-    void constructor_shouldAccept_whenBuyerFeePercentNotNegative(int buyerFeePercent) {
+    void constructor_shouldAccept_whenBuyerAppFeePercentNotNegative(int buyerAppFeePercent) {
         BuyFromPrivateStoreCommand command =
-                valid().buyerFeePercent(buyerFeePercent).build();
-        assertEquals(buyerFeePercent, command.getBuyerFeePercent().intValue());
+                valid().buyerAppFeePercent(buyerAppFeePercent).build();
+        assertEquals(buyerAppFeePercent, command.getBuyerAppFeePercent().intValue());
     }
 
     static Stream<Arguments> blankMailText() {

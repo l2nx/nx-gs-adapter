@@ -1,12 +1,10 @@
 package app.l2nx.gs.adapter.api.kafka.commands.mail.model;
 
-import app.l2nx.gs.adapter.api.kafka.commands.mail.AcceptMailCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.AcceptMailRefusal;
 
 /**
- * Wire value of {@link AcceptMailRefusal#REASON} on refusals of {@link AcceptMailCommand} is the constant name; a
- * consumer tolerates a token it does not know (an older api against a newer host). Malformed commands carry
- * {@code field} instead.
+ * The constant name is the wire value of {@link AcceptMailRefusal#REASON}; consumers tolerate unknown tokens (older
+ * api, newer host). Malformed commands carry {@code field} instead.
  *
  * <table>
  *   <caption>Status per reason</caption>
@@ -51,7 +49,7 @@ public enum AcceptMailRefusalReason {
 
     /**
      * The receiver covers the cash on delivery and the receive fee but not the app's accept fee on top; the fee asked
-     * for is under {@link AcceptMailRefusal#ITEM_TEMPLATE_ID} and {@link AcceptMailRefusal#ITEM_TEMPLATE_COUNT}.
+     * for is under {@link AcceptMailRefusal#APP_FEE}.
      */
     INSUFFICIENT_FEE,
 
@@ -60,7 +58,7 @@ public enum AcceptMailRefusalReason {
 
     ADENA_OVERFLOW,
 
-    /** Consent to the receive fee is missing or too low; the fee is under {@link AcceptMailRefusal#FEE_ADENA}. */
+    /** Consent to the receive fee is missing or too low; the fee is under {@link AcceptMailRefusal#GAME_FEE}. */
     RECEIVE_FEE_REQUIRED,
 
     /** The offline receiver's capacity is unknown, so the mail cannot be proven to fit. */
@@ -72,7 +70,6 @@ public enum AcceptMailRefusalReason {
 
     RESTORE_IN_PROGRESS,
 
-    /** Mirrors the dedicated status for consumers that key on reasons. */
     COMMAND_EXPIRED,
 
     OUTCOME_UNKNOWN

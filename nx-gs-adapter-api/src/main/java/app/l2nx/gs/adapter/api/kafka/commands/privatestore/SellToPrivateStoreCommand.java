@@ -4,7 +4,7 @@ import app.l2nx.gs.adapter.api.kafka.commands.CommandInitiator;
 import app.l2nx.gs.adapter.api.kafka.commands.NxCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.OwnerVerified;
 import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.SellLine;
-import app.l2nx.gs.adapter.api.kafka.events.privatestore.model.PrivateStoreFee;
+import app.l2nx.gs.adapter.api.kafka.events.privatestore.model.PrivateStoreMetadata;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -19,7 +19,7 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
     private final long sellerCharacterId;
     private final long buyerCharacterId;
     private final List<SellLine> lines;
-    private final @Nullable Integer sellerFeePercent;
+    private final @Nullable Integer sellerAppFeePercent;
     private final Instant deadline;
     private final String mailSender;
     private final String mailSubject;
@@ -31,7 +31,7 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
             long sellerCharacterId,
             long buyerCharacterId,
             List<SellLine> lines,
-            @Nullable Integer sellerFeePercent,
+            @Nullable Integer sellerAppFeePercent,
             Instant deadline,
             String mailSender,
             String mailSubject,
@@ -60,20 +60,21 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
         if (duplicateItemId != null) {
             throw new IllegalArgumentException("lines must not repeat itemId (duplicate " + duplicateItemId + ")");
         }
-        if (sellerFeePercent == null) {
-            throw new IllegalArgumentException("sellerFeePercent is required");
+        if (sellerAppFeePercent == null) {
+            throw new IllegalArgumentException("sellerAppFeePercent is required");
         }
-        if (sellerFeePercent < 0) {
-            throw new IllegalArgumentException("sellerFeePercent must not be negative (got " + sellerFeePercent + ")");
+        if (sellerAppFeePercent < 0) {
+            throw new IllegalArgumentException(
+                    "sellerAppFeePercent must not be negative (got " + sellerAppFeePercent + ")");
         }
-        if (sellerFeePercent > PrivateStoreFee.MAX_SELLER_FEE_PERCENT) {
-            throw new IllegalArgumentException("sellerFeePercent must not exceed "
-                    + PrivateStoreFee.MAX_SELLER_FEE_PERCENT + " (got " + sellerFeePercent + ")");
+        if (sellerAppFeePercent > PrivateStoreMetadata.MAX_SELLER_APP_FEE_PERCENT) {
+            throw new IllegalArgumentException("sellerAppFeePercent must not exceed "
+                    + PrivateStoreMetadata.MAX_SELLER_APP_FEE_PERCENT + " (got " + sellerAppFeePercent + ")");
         }
         this.sellerCharacterId = sellerCharacterId;
         this.buyerCharacterId = buyerCharacterId;
         this.lines = PrivateStoreLists.freeze(lines);
-        this.sellerFeePercent = sellerFeePercent;
+        this.sellerAppFeePercent = sellerAppFeePercent;
         this.deadline = Objects.requireNonNull(deadline, "deadline");
         this.mailSender = requireText(mailSender, "mailSender");
         this.mailSubject = requireText(mailSubject, "mailSubject");
@@ -108,11 +109,12 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
     }
 
     /**
-     * Whole percent withheld and burned, {@code 0} = no fee, at most {@link PrivateStoreFee#MAX_SELLER_FEE_PERCENT}.
-     * Missing (Gson bypasses the constructor), negative or above the cap is {@code VALIDATION_FAILED}.
+     * Whole percent withheld and burned, {@code 0} = no fee, at most
+     * {@link PrivateStoreMetadata#MAX_SELLER_APP_FEE_PERCENT}. Missing (Gson bypasses the constructor), negative or above
+     * the cap is {@code VALIDATION_FAILED}.
      */
-    public @Nullable Integer getSellerFeePercent() {
-        return sellerFeePercent;
+    public @Nullable Integer getSellerAppFeePercent() {
+        return sellerAppFeePercent;
     }
 
     /** Past this the host refuses with {@code COMMAND_EXPIRED}; guards against stale Kafka backlog (retention ~3h). */
@@ -148,7 +150,7 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
                 .sellerCharacterId(sellerCharacterId)
                 .buyerCharacterId(buyerCharacterId)
                 .lines(lines)
-                .sellerFeePercent(sellerFeePercent)
+                .sellerAppFeePercent(sellerAppFeePercent)
                 .deadline(deadline)
                 .mailSender(mailSender)
                 .mailSubject(mailSubject)
@@ -168,7 +170,7 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
         SellToPrivateStoreCommand that = (SellToPrivateStoreCommand) o;
         return sellerCharacterId == that.sellerCharacterId
                 && buyerCharacterId == that.buyerCharacterId
-                && Objects.equals(sellerFeePercent, that.sellerFeePercent)
+                && Objects.equals(sellerAppFeePercent, that.sellerAppFeePercent)
                 && Objects.equals(lines, that.lines)
                 && Objects.equals(deadline, that.deadline)
                 && Objects.equals(mailSender, that.mailSender)
@@ -184,7 +186,7 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
                 sellerCharacterId,
                 buyerCharacterId,
                 lines,
-                sellerFeePercent,
+                sellerAppFeePercent,
                 deadline,
                 mailSender,
                 mailSubject,
@@ -198,7 +200,7 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
         return "SellToPrivateStoreCommand[sellerCharacterId=" + sellerCharacterId
                 + ", buyerCharacterId=" + buyerCharacterId
                 + ", lines=" + lines
-                + ", sellerFeePercent=" + sellerFeePercent
+                + ", sellerAppFeePercent=" + sellerAppFeePercent
                 + ", deadline=" + deadline
                 + ", mailSender=" + mailSender
                 + ", mailSubject=" + mailSubject
@@ -210,7 +212,7 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
         private long sellerCharacterId;
         private long buyerCharacterId;
         private List<SellLine> lines;
-        private @Nullable Integer sellerFeePercent;
+        private @Nullable Integer sellerAppFeePercent;
         private Instant deadline;
         private String mailSender;
         private String mailSubject;
@@ -233,8 +235,8 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
             return this;
         }
 
-        public Builder sellerFeePercent(@Nullable Integer sellerFeePercent) {
-            this.sellerFeePercent = sellerFeePercent;
+        public Builder sellerAppFeePercent(@Nullable Integer sellerAppFeePercent) {
+            this.sellerAppFeePercent = sellerAppFeePercent;
             return this;
         }
 
@@ -273,7 +275,7 @@ public final class SellToPrivateStoreCommand implements OwnerVerified, NxCommand
                     sellerCharacterId,
                     buyerCharacterId,
                     lines,
-                    sellerFeePercent,
+                    sellerAppFeePercent,
                     deadline,
                     mailSender,
                     mailSubject,

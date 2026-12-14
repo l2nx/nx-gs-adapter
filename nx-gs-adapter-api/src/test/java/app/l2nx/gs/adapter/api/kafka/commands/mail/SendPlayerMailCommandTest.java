@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.l2nx.gs.adapter.api.domain.fee.Fee;
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.model.PlayerMailItem;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.model.SendPlayerMailRefusalReason;
@@ -162,12 +163,26 @@ class SendPlayerMailCommandTest {
 
     @Test
     void gsonRoundTrip_shouldKeepResult() {
-        SendPlayerMailResult result = new SendPlayerMailResult(10243L, 1100L);
+        SendPlayerMailResult result = SendPlayerMailResult.builder()
+                .mailId(10243L)
+                .gameFee(Fee.of(57, 1100L))
+                .appFee(Fee.of(57, 50_000L))
+                .build();
 
         assertEquals(result, GSON.fromJson(GSON.toJson(result), SendPlayerMailResult.class));
-        assertEquals("{\"mailId\":10243,\"feeAdena\":1100}", GSON.toJson(result));
-        assertEquals(10243L, result.getMailId());
-        assertEquals(1100L, result.getFeeAdena());
+        assertEquals(result, result.toBuilder().build());
+        assertEquals(
+                "{\"mailId\":10243,\"gameFee\":{\"itemTemplateId\":57,\"itemTemplateCount\":1100},"
+                        + "\"appFee\":{\"itemTemplateId\":57,\"itemTemplateCount\":50000}}",
+                GSON.toJson(result));
+    }
+
+    @Test
+    void gsonRoundTrip_shouldOmitFees_whenNoneTaken() {
+        SendPlayerMailResult result =
+                SendPlayerMailResult.builder().mailId(10243L).build();
+
+        assertEquals("{\"mailId\":10243}", GSON.toJson(result));
     }
 
     @Nested
@@ -211,8 +226,7 @@ class SendPlayerMailCommandTest {
         void extensionKeys_shouldBeTheWireNames() {
             assertEquals("reason", SendPlayerMailRefusal.REASON);
             assertEquals("itemId", SendPlayerMailRefusal.ITEM_ID);
-            assertEquals("itemTemplateId", SendPlayerMailRefusal.ITEM_TEMPLATE_ID);
-            assertEquals("itemTemplateCount", SendPlayerMailRefusal.ITEM_TEMPLATE_COUNT);
+            assertEquals("appFee", SendPlayerMailRefusal.APP_FEE);
         }
 
         private Set<String> names(Enum<?>[] values) {

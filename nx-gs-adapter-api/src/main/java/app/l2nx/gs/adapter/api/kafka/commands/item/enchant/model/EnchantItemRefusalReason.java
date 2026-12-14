@@ -44,7 +44,7 @@ public enum EnchantItemRefusalReason {
 
     /**
      * Embedded host: the character lacks the attempt fee on top of what the attempt itself spends of that item; the fee
-     * is under {@link EnchantItemRefusal#ITEM_TEMPLATE_ID} and {@link EnchantItemRefusal#ITEM_TEMPLATE_COUNT}.
+     * is under {@link EnchantItemRefusal#APP_FEE}.
      */
     INSUFFICIENT_FEE,
 

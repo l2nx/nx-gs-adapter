@@ -1,12 +1,10 @@
 package app.l2nx.gs.adapter.api.kafka.commands.mail.model;
 
-import app.l2nx.gs.adapter.api.kafka.commands.mail.SendPlayerMailCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.SendPlayerMailRefusal;
 
 /**
- * Wire value of {@link SendPlayerMailRefusal#REASON} on refusals of {@link SendPlayerMailCommand} is the constant name;
- * a consumer tolerates a token it does not know (an older api against a newer host). Malformed commands carry
- * {@code field} instead, {@code COMMAND_EXPIRED} neither.
+ * The constant name is the wire value of {@link SendPlayerMailRefusal#REASON}; consumers tolerate unknown tokens
+ * (older api, newer host). Malformed commands carry {@code field} instead, {@code COMMAND_EXPIRED} neither.
  *
  * <table>
  *   <caption>Status per reason</caption>
@@ -59,7 +57,7 @@ public enum SendPlayerMailRefusalReason {
 
     /**
      * The sender covers the mail but not the app's send fee on top; the fee asked for is under
-     * {@link SendPlayerMailRefusal#ITEM_TEMPLATE_ID} and {@link SendPlayerMailRefusal#ITEM_TEMPLATE_COUNT}.
+     * {@link SendPlayerMailRefusal#APP_FEE}.
      */
     INSUFFICIENT_FEE,
 

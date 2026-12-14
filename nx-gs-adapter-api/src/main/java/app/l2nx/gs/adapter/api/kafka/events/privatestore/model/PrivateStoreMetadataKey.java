@@ -21,22 +21,22 @@ public enum PrivateStoreMetadataKey implements Vocabularies.Keyed {
     SOURCE("source"),
 
     /**
-     * Burned buyer fee (decimal string), on platform buys and on fills of an app buy store with a buyer fee; not part
-     * of the seller's proceeds; omitted otherwise.
+     * Burned buyer app fee in adena (decimal string), on platform buys and on fills of an app buy store with a buyer
+     * fee; not part of the seller's proceeds; omitted otherwise.
      */
-    BUYER_FEE_ADENA("buyer_fee_adena"),
+    BUYER_APP_FEE_ADENA("buyer_app_fee_adena"),
 
-    /** Rate {@link #BUYER_FEE_ADENA} was computed at, in whole percent; omitted with it. */
-    BUYER_FEE_PERCENT("buyer_fee_percent"),
+    /** Rate {@link #BUYER_APP_FEE_ADENA} was computed at, in whole percent; omitted with it. */
+    BUYER_APP_FEE_PERCENT("buyer_app_fee_percent"),
 
     /**
-     * Fee withheld from the seller's proceeds and burned (decimal string), on every sale from a store with a seller fee,
-     * in-game included; omitted otherwise.
+     * App fee in adena withheld from the seller's proceeds and burned (decimal string), on every sale from a store with
+     * a seller fee, in-game included; omitted otherwise.
      */
-    SELLER_FEE_ADENA("seller_fee_adena"),
+    SELLER_APP_FEE_ADENA("seller_app_fee_adena"),
 
-    /** Rate {@link #SELLER_FEE_ADENA} was computed at, in whole percent; omitted with it. */
-    SELLER_FEE_PERCENT("seller_fee_percent");
+    /** Rate {@link #SELLER_APP_FEE_ADENA} was computed at, in whole percent; omitted with it. */
+    SELLER_APP_FEE_PERCENT("seller_app_fee_percent");
 
     private final String key;
 

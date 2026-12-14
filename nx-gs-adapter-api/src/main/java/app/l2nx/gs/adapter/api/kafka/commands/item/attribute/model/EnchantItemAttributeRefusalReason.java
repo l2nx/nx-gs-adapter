@@ -45,9 +45,9 @@ public enum EnchantItemAttributeRefusalReason {
     ITEM_LOCKED,
 
     /**
-     * Embedded host: the character cannot pay even one attempt's fee on top of what the attempt spends of that item;
-     * fee in {@link EnchantItemAttributeRefusal#ITEM_TEMPLATE_ID} and {@link EnchantItemAttributeRefusal#ITEM_TEMPLATE_COUNT}.
-     * A fee covering fewer attempts than the batch is no refusal: see {@link AttributeEnchantStopReason#INSUFFICIENT_FEE}.
+     * Embedded host: the character cannot pay one attempt's fee (under {@link EnchantItemAttributeRefusal#APP_FEE}) on
+     * top of what the attempt spends of that item. Fewer attempts than the batch is no refusal: see
+     * {@link AttributeEnchantStopReason#INSUFFICIENT_FEE}.
      */
     INSUFFICIENT_FEE,
 

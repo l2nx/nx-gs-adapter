@@ -93,8 +93,7 @@ new terms land in the nx-l2 public glossary in the delivery.
 
 - R1. `EnchantItemAttributeCommand` and `CheckEnchantItemAttributeCommand` MUST ship as `NxCommand`s in package
   `api.kafka.commands.item.attribute`, routed by their simple names, with result types `EnchantItemAttributeResult` and
-  `CheckEnchantItemAttributeResult`. `EnchantItemAttributeRefusal` (extension keys `REASON`, `ITEM_TEMPLATE_ID`,
-  `ITEM_TEMPLATE_COUNT`, as `EnchantItemRefusal`) sits in the same package; `AttributeEnchantEntry`,
+  `CheckEnchantItemAttributeResult`. `EnchantItemAttributeRefusal` (extension keys `REASON`, `APP_FEE`, as `EnchantItemRefusal`) sits in the same package; `AttributeEnchantEntry`,
   `EnchantItemAttributeRefusalReason` and `AttributeEnchantStopReason` in its `model/`. The attribute is the existing
   `api.domain.Attribute` (`FIRE`, `WATER`, `WIND`, `EARTH`, `HOLY`, `DARK`). `ReceivedItem` is now shared by two
   command families and moves from `item.enchant.model` to `api.domain.item` (Rollout). Both commands implement
@@ -134,6 +133,7 @@ new terms land in the nx-l2 public glossary in the delivery.
   | `items`          | `List<ItemDbDto>`            | The rows after the batch of every item it changed or created: the item, the stone remainder, the fee remainder |
   | `deletedItemIds` | `List<Long>`                 | Instances the batch deleted: an exhausted stone or fee stack; empty when none                                  |
   | `observedAt`     | `Instant`                    | Host time of the rows, so the platform orders them against the CDC rows of the same items (newest wins)        |
+  | `appFee`         | `Fee?`                       | The app's fee summed over every attempt of the batch (R16); `null` when none was taken. Shape: [`guide.md`](guide.md) § Fees |
 
   A failed attempt spends its stone (and its fee) and leaves the power as it is. The constructor rejects a negative
   power, count or `power < previousPower`, a zero total of attempts, and `null` lists. `items` and `deletedItemIds`
@@ -273,8 +273,7 @@ new terms land in the nx-l2 public glossary in the delivery.
   `itemTemplateId` for every attempt, whatever its outcome, charged right before the attempt's stone is spent in the
   same unit of work. Under the inventory lock (R10) the host counts how many attempts the character can pay, counting
   what the attempts themselves spend of the same template (the stone when the fee item is the stone): none is the
-  refusal `INSUFFICIENT_FEE` before the claim, nothing spent, with the extensions `itemTemplateId` and
-  `itemTemplateCount`; fewer than the batch would run is no refusal, the batch stops with `stopReason = INSUFFICIENT_FEE`
+  refusal `INSUFFICIENT_FEE` before the claim, nothing spent, with the extension `appFee` (a `Fee` object); fewer than the batch would run is no refusal, the batch stops with `stopReason = INSUFFICIENT_FEE`
   when the next attempt cannot be paid. A fee item the host does not know or that is not stackable refuses with
   `FEATURE_DISABLED` and one ERROR per rules version. `CheckEnchantItemAttributeCommand` charges nothing and does not
   refuse for the fee.
@@ -291,7 +290,7 @@ new terms land in the nx-l2 public glossary in the delivery.
 | `STORE_OR_TRADE_OPEN`  | Enchant | The engine refuses because a trade or a store of the character is open (embedded and headless host)                                                                                           | `INVALID_STATE`                 |
 | `ACTIONS_DISABLED`     | Enchant | The engine refuses because the character cannot act (logged out dead, stunned, asleep, paralysed)                                                                                             | `INVALID_STATE`                 |
 | `ITEM_LOCKED`          | Enchant | Reserved: a host whose engine checks the item lock on this path refuses an item under a device-bound lock when `ownerVerified` is `false`; not emitted today (R15)                            | `FORBIDDEN`                     |
-| `INSUFFICIENT_FEE`     | Enchant | Embedded host: the character cannot pay the fee of even one attempt (R16); extensions `itemTemplateId`, `itemTemplateCount`                                                                   | `INVALID_STATE`                 |
+| `INSUFFICIENT_FEE`     | Enchant | Embedded host: the character cannot pay the fee of even one attempt (R16); extension `appFee`                                                                                                  | `INVALID_STATE`                 |
 | `FEATURE_DISABLED`     | both    | Embedded host: `app.character.item-attribute.enabled = false`; on `EnchantItemAttributeCommand` also a fee item the host does not know or that is not stackable (R16)                         | `INVALID_STATE`                 |
 | `CHARACTER_BANNED`     | both    | Active in-game ban (R14)                                                                                                                                                                      | `FORBIDDEN`                     |
 | `CHARACTER_JAILED`     | both    | Jailed (R14)                                                                                                                                                                                  | `FORBIDDEN`                     |

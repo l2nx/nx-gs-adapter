@@ -49,8 +49,9 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   Limits that depend on host configuration (attachment count, maximum adena for `adena` and `codPrice`) are
   enforced by the host, not by the wire type.
 
-- [done] R3. `SendPlayerMailResult` MUST carry `mailId` (`long`, the created mail) and `feeAdena`
-  (`long`, adena the host charged the sender for sending).
+- [done] R3. `SendPlayerMailResult` MUST carry `mailId` (`long`, the created mail), `gameFee` (`Fee?`, the game's own
+  postage the host charged the sender; `null` when the game took none) and `appFee` (`Fee?`, the app's send fee of R13;
+  `null` when none was taken). Fee names and shape: [`guide.md`](guide.md) § Fees.
 - [done] R4. The command MUST be **all-or-nothing**: either the mail exists with every requested
   attachment and the fee charged, or nothing was taken from the sender and no mail exists. There are no
   partial mails and no `itemErrors` analogue.
@@ -63,7 +64,7 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   separate: every dispatch attempt has its own `correlationId`, while `idempotencyKey` is the business identity of
   the send and stays stable across retries of the same request. The host keeps durable per-command receipts
   keyed by `idempotencyKey` (not by `correlationId`, not the in-memory `CommandDedupStore`). A replay of a
-  completed send returns the stored full result (`mailId` and `feeAdena`); a replay while the first attempt is in
+  completed send returns the stored full result (`mailId`, `gameFee` and `appFee`); a replay while the first attempt is in
   flight reports an unknown outcome (`INTERNAL_ERROR` class with reason `OUTCOME_UNKNOWN`, not a business
   refusal) instead of executing again; the platform keeps its guard held and marks the reply `retrySafe = false`.
 - [done] R7. Every non-OK business reply MUST carry a stable machine-readable `reason` in
@@ -82,7 +83,7 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   allowlist is a malformed command (`VALIDATION_FAILED` with a `field` extension, not a host reason). Too many
   attachments (`TOO_MANY_ATTACHMENTS`) and too many body lines (`TOO_MANY_LINES`) are `VALIDATION_FAILED` reasons.
 - [done] R11. Adena travels only through `adena`. An `items` line that points at an adena stack is
-  `VALIDATION_FAILED`. The sender must hold `adena + fee` (one check); both are debited together and the
+  `VALIDATION_FAILED`. The sender must hold `adena + postage` (one check); both are debited together and the
   adena is then added to the attachments.
 
 - [done] R12. `SEND_PLAYER_MAIL` has no `offlineAllowed` field: an offline sender is always served (R9). The
@@ -90,17 +91,17 @@ Audience: platform mail-flow authors composing the command; host operators wirin
 
 - [todo] R13. **Send fee** ([`../038-app-offline-sessions.md`](../038-app-offline-sessions.md) R31). With
   `app.mail.send-fee.enabled = true` the host takes `itemTemplateCount` of `itemTemplateId` from the sender for every mail this
-  command sends, with or without attachments. It is a fee of the app path, separate from the game's own mail fee in adena
-  (`feeAdena`, `gamesettings.mail`), which stays as it is. The check counts what the command itself takes of the same
-  template (`adena` + `feeAdena` when the fee item is adena, an `items` line of that template); it runs after the
-  sender's own adena check (`NOT_ENOUGH_ADENA` for `adena + feeAdena`), so a sender who covers the mail but not the fee on
+  command sends, with or without attachments. It is a fee of the app path, the app fee (`appFee`), separate from the game's own postage in adena
+  (`gameFee`, `gamesettings.mail`), which stays as it is. The check counts what the command itself takes of the same
+  template (`adena` + the game fee when the fee item is adena, an `items` line of that template); it runs after the
+  sender's own adena check (`NOT_ENOUGH_ADENA` for `adena` + the game fee), so a sender who covers the mail but not the app fee on
   top gets `INSUFFICIENT_FEE` (`INVALID_STATE`) before anything is taken (the receipt closes `FAILED`). The refusal carries the fee it asked
-  for in the extensions `itemTemplateId` and `itemTemplateCount` (the price from the rules the command read, which may
+  for as the `Fee` object in the extension `appFee` (the price from the rules the command read, which may
   be newer than the app's snapshot). The fee is charged with the mail in the
   same all-or-nothing unit (R4), as a debit of its own right after the mail's rows move: the receipt records the fee
   stack before the charge, a rollback refunds the fee first, boot
   recovery proves it by the stack's delta and never charges twice. `SendMailCommand` (system mail) pays no fee.
-  `SendPlayerMailResult` does not carry it: the app knows it from the snapshot `mail.sendFee`. A fee item the host does
+  `SendPlayerMailResult` carries the fee taken as `appFee`, `null` when the fee is off. A fee item the host does
   not know or that is not stackable (038 R31) refuses every send of this command with `FEATURE_DISABLED`
   (`INVALID_STATE`) and one ERROR per rules version; the mail never goes out without the fee.
 
@@ -137,8 +138,8 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   **Recipient with an active game ban**: `RECIPIENT_BANNED`.
 - **Fee**: charged on top of attached adena; a sender who covers the attachment but not the fee gets
   `NOT_ENOUGH_ADENA`.
-- **Send fee of the app on** (R13): a sender who covers `adena + feeAdena` but not the send fee on top gets
-  `INSUFFICIENT_FEE` with `itemTemplateId` / `itemTemplateCount`; a text-only mail pays it too.
+- **Send fee of the app on** (R13): a sender who covers `adena` + the game fee but not the app fee on top gets
+  `INSUFFICIENT_FEE` with the extension `appFee`; a text-only mail pays it too.
 - **Send fee item unknown to the host or not stackable** (R13): `FEATURE_DISABLED`, nothing taken.
 
 ## Technical design
@@ -152,7 +153,7 @@ Same rail as other commands: key `longBytesBe(senderCharacterId)` is the produce
 Example reply value (success):
 
 ```json
-{ "status": "OK", "payload": { "mailId": 10243, "feeAdena": 1100 } }
+{ "status": "OK", "payload": { "mailId": 10243, "gameFee": { "itemTemplateId": 57, "itemTemplateCount": 1100 }, "appFee": { "itemTemplateId": 57, "itemTemplateCount": 50000 } } }
 ```
 
 Example reply value (refusal):
@@ -177,7 +178,7 @@ Same convention as the private-store buy reasons: the status classifies the refu
 | `NOT_FOUND`         | `RECIPIENT_NOT_FOUND` (also a recipient pending deletion)                                                                                                                                                                                                                                                                                          |
 | `FORBIDDEN`         | `CHARACTER_BANNED`, `RECIPIENT_BANNED` (recipient has an active game ban), `CHARACTER_JAILED`, `TRANSACTIONS_FORBIDDEN` (access level), `ITEM_LOCKED`, `RECIPIENT_BLOCKED_SENDER`, `RECIPIENT_GM_ONLY`                                                                                                                                             |
 | `VALIDATION_FAILED` | `SELF_SEND`, `TOO_MANY_ATTACHMENTS`, `TOO_MANY_LINES`, `ADENA_OVERFLOW`, `COD_REQUIRES_ITEMS`, `ITEM_NOT_TRANSFERABLE` (+ `itemId`); malformed command (null required field, id out of `int` range, bad count, duplicate `itemId`, adena stack in `items`, text outside the allowlist, title or body too long) carries a `field` extension instead |
-| `INVALID_STATE`     | every other business refusal: `NOT_ENOUGH_ADENA`, `INSUFFICIENT_FEE` (R13, + `itemTemplateId`, `itemTemplateCount`), `FEATURE_DISABLED` (R13), `RECIPIENT_INBOX_FULL`, `OUTBOX_FULL`, `CHARACTER_BUSY`, `NOT_IN_PEACE_ZONE`, `MAIL_DISABLED`, `ATTACHMENTS_DISABLED`, `LEVEL_TOO_LOW`, `RESTORE_IN_PROGRESS`                                       |
+| `INVALID_STATE`     | every other business refusal: `NOT_ENOUGH_ADENA`, `INSUFFICIENT_FEE` (R13, + `appFee`), `FEATURE_DISABLED` (R13), `RECIPIENT_INBOX_FULL`, `OUTBOX_FULL`, `CHARACTER_BUSY`, `NOT_IN_PEACE_ZONE`, `MAIL_DISABLED`, `ATTACHMENTS_DISABLED`, `LEVEL_TOO_LOW`, `RESTORE_IN_PROGRESS`                                       |
 | `COMMAND_EXPIRED`   | its own status (rail R23), no reason needed: the deadline passed, nothing changed                                                                                                                                                                                                                                                                  |
 | `INTERNAL_ERROR`    | `MAIL_DELIVERY_FAILED` (dirty rollback or persist failure, never a business refusal); `OUTCOME_UNKNOWN` for a replay that finds the first attempt still in flight (receipt `IN_FLIGHT`, `retrySafe = false`)                                                                                                                                       |
 
@@ -188,7 +189,7 @@ clients is platform-side.
 
 `SendPlayerMailRefusalReason` (api enum in `mail.model`, the wire value is the constant name) holds every reason of the
 table above; the extension keys are the constants of `SendPlayerMailRefusal`: `reason`, `itemId`
-(`ITEM_NOT_TRANSFERABLE`), `itemTemplateId` and `itemTemplateCount` (`INSUFFICIENT_FEE`). Both replace
+(`ITEM_NOT_TRANSFERABLE`), `appFee` (`INSUFFICIENT_FEE`, a `Fee` object). Both replace
 `WellKnownSendPlayerMailReasons` in api 0.160.0, the mail family being touched by the fee (the `WellKnown*` canon of
 the repo `CLAUDE.md`): the same tokens, no wire change. A consumer still tolerates a reason it does not know (an older
 api against a newer host).
@@ -201,7 +202,7 @@ that restores characters at boot may wrap it in its readiness gate (`RESTORE_IN_
 1. Deadline check (R5); once passed, only the read-only receipt lookup by `idempotencyKey` precedes the refusal.
 2. Wire validation (R10), stateless.
 3. Receipt lookup for the `idempotencyKey`: completed (`REPLAY_OK`) returns the stored full result
-   (`mailId`, `feeAdena`); in flight (`IN_FLIGHT`) is an unknown outcome; none continues.
+   (`mailId`, `gameFee`, `appFee`); in flight (`IN_FLIGHT`) is an unknown outcome; none continues.
 4. Read-only gates before the claim: restore readiness (`RESTORE_IN_PROGRESS` while offline traders are
    still being restored, the sender included); recipient checks (exists and not pending deletion, no active
    game ban, GM-only recipients for GM senders, recipient block list, inbox below its cap); sender gates
@@ -229,8 +230,8 @@ receipt is a clean restart: the claim reopens it by compare-and-set, so exactly 
   inventory rows, validate by template, move whole stacks or split partial ones, debit adena and fee,
   insert the mail row and the receipt together. Memory registration and recipient notification happen
   after commit.
-- Fee is host-defined (not wire configuration; adena counts as one attachment line), so `feeAdena` is never `0`
-  for an accepted mail. The app's send fee (R13) is on top of it, from the app settings file, checked with the other
+- The game's postage is host-defined (not wire configuration; adena counts as one attachment line), so `gameFee` is
+  `null` only when the game took none. The app's send fee (R13, `appFee`) is on top of it, from the app settings file, checked with the other
   host's checks before anything is taken and charged as its own debit in the same unit on both branches. COD expiry
   return is native.
 - Deliberate deviations from native mail: a jailed sender is always refused (native refuses only with
@@ -262,7 +263,7 @@ the host, then the platform (the platform is deployed after the host). Before th
 
 ## Open questions
 
-None. Resolved: `feeAdena` is the amount for this mail only and is never `0`; the sync side effect is
+None. Resolved: `gameFee` is the postage of this mail only, `null` when the game took none; the sync side effect is
 `requestNow` for the entity `character` with the sender and the recipient.
 
 ## Links

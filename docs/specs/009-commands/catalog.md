@@ -750,13 +750,14 @@ The three instance ids are pairwise distinct; a payload breaking it, or a suppor
 | `received`             | `List<ReceivedItem>`     | `{itemTemplateId, count}` the attempt gave (crystals); empty when none                          |
 | `items`                | `List<ItemDbDto>`        | Rows after the attempt of the items it changed or created (item, material remainders, crystals) |
 | `deletedItemIds`       | `List<Long>`             | Instances it deleted (the destroyed item, exhausted stacks)                                     |
+| `appFee`               | `Fee?`                   | The app's fee of the attempt; `null` when none was taken                                        |
 | `observedAt`           | `Instant`                | Host time of the rows, ordered against CDC rows (newest wins)                                   |
 
 **Errors.** A missing character is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
 (`EnchantItemRefusal.REASON`) from the closed enum `EnchantItemRefusalReason`: `ITEM_NOT_FOUND`,
 `MATERIAL_NOT_FOUND` are `NOT_FOUND`; `ITEM_CHANGED`, `SCROLL_NOT_APPLICABLE`, `CHARACTER_ONLINE`,
 `NO_HEADLESS_SESSION`, `STORE_OR_TRADE_OPEN`, `ACTIONS_DISABLED`, `INSUFFICIENT_FEE` (the attempt fee, embedded host;
-extensions `itemTemplateId`, `itemTemplateCount`), `FEATURE_DISABLED` (also an attempt fee whose item the host does not
+extension `appFee`), `FEATURE_DISABLED` (also an attempt fee whose item the host does not
 know or that is not stackable), `CHARACTER_BUSY` are `INVALID_STATE`;
 `ITEM_LOCKED`, `CHARACTER_BANNED`, `CHARACTER_JAILED` are `FORBIDDEN`; `OUTCOME_UNKNOWN` is `INTERNAL_ERROR` (a
 problem only, final, not retry-safe). A passed deadline is the rail's `COMMAND_EXPIRED`; a host without a handler, or a
@@ -838,14 +839,15 @@ headless host: the platform never resends a key).
 | `received`       | `List<ReceivedItem>`         | `{itemTemplateId, count}` the batch gave; normally empty                                  |
 | `items`          | `List<ItemDbDto>`            | Rows after the batch of the items it changed (item, stone remainder, fee remainder)       |
 | `deletedItemIds` | `List<Long>`                 | Instances it deleted (exhausted stone or fee stacks)                                      |
+| `appFee`         | `Fee?`                       | The app's fee summed over every attempt; `null` when none was taken                       |
 | `observedAt`     | `Instant`                    | Host time of the rows, ordered against CDC rows (newest wins)                             |
 
 **Errors.** A missing character is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
 (`EnchantItemAttributeRefusal.REASON`) from the closed enum `EnchantItemAttributeRefusalReason`: `ITEM_NOT_FOUND` (also
 a template other than `itemTemplateId`), `MATERIAL_NOT_FOUND` are `NOT_FOUND`; `STONE_NOT_APPLICABLE` (whatever the
 engine's check refuses, the cap already reached included), `CHARACTER_ONLINE`, `NO_HEADLESS_SESSION`,
-`STORE_OR_TRADE_OPEN`, `ACTIONS_DISABLED`, `INSUFFICIENT_FEE` (embedded host, not even one attempt paid; extensions
-`itemTemplateId`, `itemTemplateCount`), `FEATURE_DISABLED`, `CHARACTER_BUSY` are `INVALID_STATE`; `ITEM_LOCKED`
+`STORE_OR_TRADE_OPEN`, `ACTIONS_DISABLED`, `INSUFFICIENT_FEE` (embedded host, not even one attempt paid; extension
+`appFee`), `FEATURE_DISABLED`, `CHARACTER_BUSY` are `INVALID_STATE`; `ITEM_LOCKED`
 (reserved: not emitted until an engine checks the item lock on this path),
 `CHARACTER_BANNED`, `CHARACTER_JAILED` are `FORBIDDEN`; `OUTCOME_UNKNOWN` is `INTERNAL_ERROR` (a problem only, final).
 A passed deadline is the rail's `COMMAND_EXPIRED`; a host without a handler, or a headless client profile without the
@@ -931,8 +933,8 @@ A repeat of a completed correlation id replays the stored `createdMailIds`.
 of `SendMailCommand`): text, items taken from the sender's inventory, adena
 and cash on delivery (COD). The sender may be online or offline. One recipient
 per command. All-or-nothing: no partial mails. Idempotent per `idempotencyKey`
-through the host's durable receipts (each attempt has its own `correlationId`); a replay returns the stored `mailId`
-and `feeAdena`. There is no `offlineAllowed` field; the daily quota is
+through the host's durable receipts (each attempt has its own `correlationId`); a replay returns the stored `mailId`,
+`gameFee` and `appFee`. There is no `offlineAllowed` field; the daily quota is
 enforced on the platform, the host does not gate mail by quota. Full contract:
 [`send-player-mail.md`](send-player-mail.md).
 
@@ -956,7 +958,8 @@ enforced on the platform, the host does not gate mail by quota. Full contract:
 | Field      | Type   | Notes                                              |
 | ---------- | ------ | -------------------------------------------------- |
 | `mailId`   | `long` | Created mail                                       |
-| `feeAdena` | `long` | Adena the host charged (host-defined fee; never 0) |
+| `gameFee`  | `Fee?` | The game's own postage the host charged the sender; `null` when none |
+| `appFee`   | `Fee?` | The app's send fee taken with the mail; `null` when none             |
 
 **Errors** — `extensions.reason` per status (`SendPlayerMailRefusalReason`, extension keys `SendPlayerMailRefusal`;
 full table in the command spec):
@@ -966,7 +969,7 @@ full table in the command spec):
 | `NOT_FOUND`         | `RECIPIENT_NOT_FOUND` (also a recipient pending deletion)                                                                                                                                                                                                                                                                                                                                                                                        |
 | `FORBIDDEN`         | `CHARACTER_BANNED`, `RECIPIENT_BANNED`, `CHARACTER_JAILED`, `TRANSACTIONS_FORBIDDEN`, `ITEM_LOCKED`, `RECIPIENT_BLOCKED_SENDER`, `RECIPIENT_GM_ONLY`                                                                                                                                                                                                                                                                                             |
 | `VALIDATION_FAILED` | `SELF_SEND`, `TOO_MANY_ATTACHMENTS`, `TOO_MANY_LINES`, `ADENA_OVERFLOW`, `COD_REQUIRES_ITEMS`, `ITEM_NOT_TRANSFERABLE`; malformed command, carrying a `field` extension instead of a reason (null required field, id out of `int` range, bad count, duplicate `itemId`, adena stack in `items`, text outside the allowlist, title/body too long)                                                                                                 |
-| `INVALID_STATE`     | `NOT_ENOUGH_ADENA`, `INSUFFICIENT_FEE` (the app's send fee; + `itemTemplateId`, `itemTemplateCount`), `FEATURE_DISABLED` (the send fee's item unknown to the host or not stackable), `RECIPIENT_INBOX_FULL`, `OUTBOX_FULL`, `CHARACTER_BUSY`, `NOT_IN_PEACE_ZONE` (attachments while the sender, online or by its last known position, is outside a peace zone), `MAIL_DISABLED`, `ATTACHMENTS_DISABLED`, `LEVEL_TOO_LOW`, `RESTORE_IN_PROGRESS` |
+| `INVALID_STATE`     | `NOT_ENOUGH_ADENA`, `INSUFFICIENT_FEE` (the app's send fee; + `appFee`), `FEATURE_DISABLED` (the send fee's item unknown to the host or not stackable), `RECIPIENT_INBOX_FULL`, `OUTBOX_FULL`, `CHARACTER_BUSY`, `NOT_IN_PEACE_ZONE` (attachments while the sender, online or by its last known position, is outside a peace zone), `MAIL_DISABLED`, `ATTACHMENTS_DISABLED`, `LEVEL_TOO_LOW`, `RESTORE_IN_PROGRESS` |
 | `COMMAND_EXPIRED`   | its own status; `deadline` passed, nothing changed                                                                                                                                                                                                                                                                                                                                                                                               |
 | `INTERNAL_ERROR`    | `MAIL_DELIVERY_FAILED` (dirty rollback / persist failure); `OUTCOME_UNKNOWN` for a replay that finds the first attempt in flight (platform holds its guard, not retry-safe)                                                                                                                                                                                                                                                                      |
 
@@ -978,8 +981,8 @@ full table in the command spec):
 mail and pay its COD, for a receiver that may be online or offline. All-or-nothing: the mail is fully
 accepted or nothing is charged and nothing moves. Idempotent per `idempotencyKey` through the host's
 durable receipts, with the same unknown-outcome semantics as the send. The host MAY charge a receive
-fee; it refuses with `RECEIVE_FEE_REQUIRED` (fee amount in the extension) until the caller retries with
-`acceptedFeeAdena`. Refusing/returning and deleting a mail stay in the game client. Design only, not
+fee; it refuses with `RECEIVE_FEE_REQUIRED` (the fee in the extension `gameFee`) until the caller retries with
+`acceptedGameFee`. Refusing/returning and deleting a mail stay in the game client. Design only, not
 released. Full contract: [`accept-mail.md`](accept-mail.md).
 
 **Inputs**
@@ -990,7 +993,7 @@ released. Full contract: [`accept-mail.md`](accept-mail.md).
 | `mailId`                    | `Long`    | yes      | Mail to accept                                                                                          |
 | `expectedSenderCharacterId` | `Long`    | yes      | Sender the player saw; a different sender on the live mail is `MAIL_NOT_FOUND`                          |
 | `expectedCodAdena`          | `Long`    | yes      | COD the player saw, `0` without COD; a mismatch with the live mail is `MAIL_NOT_FOUND`, nothing charged |
-| `acceptedFeeAdena`          | `Long?`   | no       | Consent to the receive fee: the largest fee the player agreed to; `null` = no consent yet               |
+| `acceptedGameFee`           | `Fee?`    | no       | Consent to the receive fee: the largest fee the player agreed to; `null` = no consent yet               |
 | `ownerVerified`             | `boolean` | no       | See Cross-cutting › Owner verification; `true` bypasses the item lock                                   |
 | `idempotencyKey`            | `UUID`    | yes      | Business identity of the accept, stable across retries; non-null; host dedups and replays by it         |
 | `deadline`                  | `Instant` | yes      | Non-null; checked first, host replies `COMMAND_EXPIRED` before touching anything once passed            |
@@ -1002,7 +1005,8 @@ released. Full contract: [`accept-mail.md`](accept-mail.md).
 | `mailId`          | `long`                   | Accepted mail                                                             |
 | `items`           | `List<MailItemMovement>` | Moved items, the same type the `MailAccepted` event carries; may be empty |
 | `codPaidAdena`    | `long`                   | COD paid to the sender; `0` without COD                                   |
-| `receiveFeeAdena` | `long`                   | Receive fee the host charged; `0` when none                               |
+| `gameFee`         | `Fee?`                   | The game's receive fee the host charged; `null` when none                 |
+| `appFee`          | `Fee?`                   | The app's accept fee taken with the accept; `null` when none              |
 
 **Errors** — `extensions.reason` per status (`AcceptMailRefusalReason`, extension keys `AcceptMailRefusal`; full table
 in the command spec):
@@ -1011,7 +1015,7 @@ in the command spec):
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `NOT_FOUND`         | `MAIL_NOT_FOUND` (also a different recipient, sender or COD)                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `FORBIDDEN`         | `CHARACTER_BANNED`, `TRANSACTIONS_FORBIDDEN`, `ITEM_LOCKED`, `RECEIVE_FORBIDDEN`                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `INVALID_STATE`     | `NO_ATTACHMENTS`, `INVENTORY_FULL` (+ `requiredSlots`, `freeSlots`), `OVERWEIGHT` (+ `requiredWeight`, `freeWeight`), `NOT_ENOUGH_ADENA` (+ `requiredAdena`, `availableAdena`), `INSUFFICIENT_FEE` (the app's accept fee; + `itemTemplateId`, `itemTemplateCount`), `FEATURE_DISABLED` (the accept fee's item unknown to the host or not stackable), `ADENA_OVERFLOW`, `RECEIVE_FEE_REQUIRED` (+ `feeAdena`), `RECEIVER_DATA_UNAVAILABLE`, `CHARACTER_BUSY`, `STORE_OPEN`, `RESTORE_IN_PROGRESS` |
+| `INVALID_STATE`     | `NO_ATTACHMENTS`, `INVENTORY_FULL` (+ `requiredSlots`, `freeSlots`), `OVERWEIGHT` (+ `requiredWeight`, `freeWeight`), `NOT_ENOUGH_ADENA` (+ `requiredAdena`, `availableAdena`), `INSUFFICIENT_FEE` (the app's accept fee; + `appFee`), `FEATURE_DISABLED` (the accept fee's item unknown to the host or not stackable), `ADENA_OVERFLOW`, `RECEIVE_FEE_REQUIRED` (+ `gameFee`), `RECEIVER_DATA_UNAVAILABLE`, `CHARACTER_BUSY`, `STORE_OPEN`, `RESTORE_IN_PROGRESS` |
 | `VALIDATION_FAILED` | malformed command, carrying a `field` extension                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `COMMAND_EXPIRED`   | its own status; `deadline` passed, nothing changed                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `INTERNAL_ERROR`    | `OUTCOME_UNKNOWN` (replay finds the first attempt in flight, or the commit outcome is unknown; platform holds its guard, not retry-safe). A problem only, no payload: the caller treats an accept as done only on status `OK`                                                                                                                                                                                                                                                                    |
@@ -1200,7 +1204,7 @@ it (sell, package sell, buy); `StopPrivateStoreCommand` never waits for it.
 | `characterId`      | `int`            | yes      | Character to open the store for                                                                                                                                                                                                                                                                                                                                                                                      |
 | `title`            | `String?`        | no       | Store banner text shown above the seller, max 29 characters, host-sanitized. `null` falls back to the host's default                                                                                                                                                                                                                                                                                                 |
 | `lines`            | `List<SellLine>` | yes      | Offered stacks, non-empty. Each `SellLine`: `itemId` (`int`, inventory instance object-id), `count` (`long`, positive), `priceAdena` (`long`, non-negative on the wire, the host refuses what its store rules forbid; engine charges `count * priceAdena` for the whole stack)                                                                                                                                       |
-| `sellerFeePercent` | `Integer?`       | no       | Seller fee, whole percent, not negative; `null` = no fee. The platform decides the rate; the host rejects a negative percent and one above `100` (proceeds cannot go negative). Declared on the sell branch (the abstract class shared by `StartPrivateStoreSellCommand` and `StartPrivateStorePackageSellCommand`), not on the base `StartPrivateStoreCommand`: a buy store has no seller. See **Seller fee** below |
+| `sellerAppFeePercent` | `Integer?`       | no       | Seller fee, whole percent, not negative; `null` = no fee. The platform decides the rate; the host rejects a negative percent and one above `100` (proceeds cannot go negative). Declared on the sell branch (the abstract class shared by `StartPrivateStoreSellCommand` and `StartPrivateStorePackageSellCommand`), not on the base `StartPrivateStoreCommand`: a buy store has no seller. See **Seller fee** below |
 | `offlineAllowed`   | `Boolean`        | no       | Platform's verdict on the offline-store quota, taken before dispatch. `false`: the host refuses with `OFFLINE_QUOTA_EXCEEDED` (`INVALID_STATE`) before loading anything. `null` (older platform) reads as allowed                                                                                                                                                                                                    |
 | `ownerVerified`    | `boolean`        | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                                                                                                                                                                                                                                     |
 | `deadline`         | `Instant`        | yes      | Moment after which the host MUST refuse with `COMMAND_EXPIRED` instead of running the command; checked before anything is read or changed. `null` (older platform) reads as "no expiry"                                                                                                                                                                                                                              |
@@ -1269,7 +1273,7 @@ detail beyond that equivalence).
 | `characterId`      | `int`            | yes      | Character to open the store for                                                                                                                                                                         |
 | `title`            | `String?`        | no       | Store banner text shown above the seller, max 29 characters, host-sanitized. `null` falls back to the host's default                                                                                    |
 | `lines`            | `List<SellLine>` | yes      | Bundled stacks, non-empty, all-or-nothing at purchase time (same `SellLine` shape as `StartPrivateStoreSellCommand`)                                                                                    |
-| `sellerFeePercent` | `Integer?`       | no       | Same as on `StartPrivateStoreSellCommand`; `null` = no fee                                                                                                                                              |
+| `sellerAppFeePercent` | `Integer?`       | no       | Same as on `StartPrivateStoreSellCommand`; `null` = no fee                                                                                                                                              |
 | `offlineAllowed`   | `Boolean`        | no       | Same semantics as on `StartPrivateStoreSellCommand`: `false` refuses with `OFFLINE_QUOTA_EXCEEDED`; the start is offline-only too (`CHARACTER_ONLINE` / `RECENTLY_LOGGED_OUT`); `null` reads as allowed |
 | `ownerVerified`    | `boolean`        | no       | `true` only when the platform verified, against fresh user-portal data, that the acting user owns the character; absent reads as `false`. See Cross-cutting › Owner verification                        |
 | `deadline`         | `Instant`        | yes      | Moment after which the host MUST refuse with `COMMAND_EXPIRED` instead of running the command; checked before anything is read or changed. `null` (older platform) reads as "no expiry"                 |
@@ -1281,9 +1285,9 @@ detail beyond that equivalence).
 
 **Errors** — same as `StartPrivateStoreSellCommand`, above.
 
-**Seller fee (`sellerFeePercent`, both start commands).** When non-null and greater than `0`, the host
+**Seller fee (`sellerAppFeePercent`, both start commands).** When non-null and greater than `0`, the host
 remembers the rate with the store and, on EVERY sale from that store (a platform buy and an in-game
-purchase alike), withholds `ceilDiv(totalPrice * sellerFeePercent, 100)` from the seller's proceeds and
+purchase alike), withholds `ceilDiv(totalPrice * sellerAppFeePercent, 100)` from the seller's proceeds and
 burns it. The buyer pays the lot price only (plus the buyer fee on a platform buy, see
 `BuyFromPrivateStoreCommand`). Rounded up, so at a price of 1 adena the seller receives 0. The rate ends
 with the store, whatever ends it (close, sold out, logout, not restored): a store opened later in game
@@ -1315,7 +1319,7 @@ match a fill by anything but the template and the price.
 | `characterId`     | `int`              | yes      | Character to open the store for                                                                                       |
 | `title`           | `String?`          | no       | Store banner text, max 29 characters, host-sanitized. `null` falls back to the host's default                         |
 | `lines`           | `List<WantedLine>` | yes      | Wanted items, non-empty; the host's buy-store slot limit applies (`TOO_MANY_LINES`). See **WantedLine** below         |
-| `buyerFeePercent` | `Integer?`         | no       | Buyer fee, whole percent, not negative; `null` / `0` = no fee. The platform decides the rate. See **Buyer fee** below |
+| `buyerAppFeePercent` | `Integer?`         | no       | Buyer fee, whole percent, not negative; `null` / `0` = no fee. The platform decides the rate. See **Buyer fee** below |
 | `offlineAllowed`  | `Boolean`          | no       | Same as on `StartPrivateStoreSellCommand`                                                                             |
 | `ownerVerified`   | `boolean`          | no       | Same as on `StartPrivateStoreSellCommand`                                                                             |
 | `deadline`        | `Instant`          | yes      | Same as on `StartPrivateStoreSellCommand`                                                                             |
@@ -1339,9 +1343,9 @@ host's adena limit, otherwise `ADENA_OVERFLOW`.
 contract does not define more. `WantedLine` carries no enchant level, attributes or augmentation; adding them later is additive. A buy store has
 no package variant.
 
-**Buyer fee (`buyerFeePercent`).** The mirror of the seller fee: the fee is always borne by the owner of the app store. When
+**Buyer fee (`buyerAppFeePercent`).** The mirror of the seller fee: the fee is always borne by the owner of the app store. When
 non-null and greater than `0`, the host remembers the rate with the store and, on EVERY fill of it (a seller in the game
-or, later, one from the app), the owner pays `totalPrice + ceilDiv(totalPrice * buyerFeePercent, 100)`; the surcharge is
+or, later, one from the app), the owner pays `totalPrice + ceilDiv(totalPrice * buyerAppFeePercent, 100)`; the surcharge is
 burned and the seller receives exactly the listed price. The rate ends with the store, whatever ends it; stores opened in
 the game never carry a fee. A negative percent is `VALIDATION_FAILED`, never clamped; the rate is the platform's decision;
 deserialization bypasses the constructor check, so the host re-validates it. The rate lives in the session's `type_state`
@@ -1366,7 +1370,7 @@ the enum `DroppedLineReason` (lenient `fromToken`; the problem extension name is
 | `NOT_FOUND`         | `characterId` does not exist on this server                                                                                                                           |
 | `INVALID_STATE`     | `CHARACTER_ONLINE`, `RECENTLY_LOGGED_OUT` or `COOLDOWN` (both with `retryAt`), as for the sell starts                                                                 |
 | `INVALID_STATE`     | `NOT_ENOUGH_ADENA`: `Σ(count * priceAdena)` plus the buyer fee, plus the offline-mode price when that price is paid in adena, exceeds the owner's adena at start      |
-| `VALIDATION_FAILED` | `lines` missing/empty, a `WantedLine` is malformed, `buyerFeePercent` negative, `DUPLICATE_ITEM_TEMPLATE_ID`, or `LINES_REJECTED` with `dropped[]`                    |
+| `VALIDATION_FAILED` | `lines` missing/empty, a `WantedLine` is malformed, `buyerAppFeePercent` negative, `DUPLICATE_ITEM_TEMPLATE_ID`, or `LINES_REJECTED` with `dropped[]`                    |
 | `VALIDATION_FAILED` | The other start reasons, as for the sell starts: `TOO_MANY_LINES`, `ADENA_OVERFLOW`, `TITLE_TOO_LONG`                                                                 |
 | `INVALID_STATE`     | The character cannot open a store right now (in combat, already trading, dead, ...), `OFFLINE_QUOTA_EXCEEDED` (`offlineAllowed = false`), and the other start reasons |
 | `COMMAND_EXPIRED`   | `deadline` already passed when the host picked up the command; nothing changed                                                                                        |
@@ -1434,7 +1438,7 @@ verbatim — it composes no text of its own.
 | `buyerCharacterId`  | `int`           | yes      | Character paying for the goods. Need not be online — the host loads an offline character for the duration of the deal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `sellerCharacterId` | `int`           | yes      | Character whose open sell-store is being bought from. MUST be in the world (online or offline-trading) with a sell-store open. MUST differ from `buyerCharacterId`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `lines`             | `List<BuyLine>` | yes      | Lots to buy, non-empty, no duplicate `item.itemId`; more lines than the host's own delivery-mail attachment limit are refused with `TOO_MANY_LINES`. Each `BuyLine`: `item` (`ItemSnapshot`: `itemId` is the instance the buyer saw and the primary identity key, then `itemTemplateId`, `enchantLevel` (`0..127`, `null` if the offer carried none) and `attributes` (`null` or empty if the offer carried none: the two count as one, the host compares `attributesForMatch()`)), `count` (`long`, positive — host buys exactly this many or fails, never silently shrinks), `unitPriceAdena` (`long`, non-negative). Fields beyond `item.itemId` are an optimistic lock, not a search filter — a mismatch against the live lot fails the whole command rather than buying something else |
-| `buyerFeePercent`   | `Integer`       | yes      | Buyer-side fee in whole percent (`5` = 5%) charged on top of the lot price and burned: `ceilDiv(itemsTotal * pct, 100)`. A negative value is rejected with `VALIDATION_FAILED`, never clamped; the platform decides the rate. Fractional rates unsupported; `0` means no fee. `null` is `VALIDATION_FAILED` (absence is never read as `0`)                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `buyerAppFeePercent`   | `Integer`       | yes      | Buyer-side fee in whole percent (`5` = 5%) charged on top of the lot price and burned: `ceilDiv(itemsTotal * pct, 100)`. A negative value is rejected with `VALIDATION_FAILED`, never clamped; the platform decides the rate. Fractional rates unsupported; `0` means no fee. `null` is `VALIDATION_FAILED` (absence is never read as `0`)                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `deadline`          | `Instant`       | yes      | Moment after which the host MUST refuse to execute this command instead of running it — checked before resolving the seller or touching the seller's trade list. Guards against a command sitting in the Kafka backlog while the game-server was down                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `mailSender`        | `String`        | yes      | Author shown on the delivery mail, non-blank. Platform-authored, player-facing, already localized; written verbatim                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `mailSubject`       | `String`        | yes      | Subject of the delivery mail, non-blank. Same rules as `mailSender`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -1445,11 +1449,11 @@ verbatim — it composes no text of its own.
 
 | Field             | Type               | Notes                                                                                                                                                                                                |
 | ----------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `itemsTotalAdena` | `long`             | Lot price total the buyer pays for the items; the seller is credited this minus `sellerFeeAdena`                                                                                                     |
-| `buyerFeeAdena`   | `long`             | Buyer fee burned: debited from the buyer on top of the lots, credited to nobody                                                                                                                      |
-| `sellerFeeAdena`  | `long`             | Seller fee burned: withheld from `itemsTotalAdena` before the seller is credited; `0` when the store carries none. The seller receives `itemsTotalAdena - sellerFeeAdena`                            |
-| `paidTotalAdena`  | `long`             | Total debited from the buyer; always `itemsTotalAdena + buyerFeeAdena` (the seller fee is not paid by the buyer)                                                                                     |
-| `bought`          | `List<BoughtLine>` | The executed lots. Each `BoughtLine`: `item` (`ItemSnapshot`), `count`, `unitPriceAdena` (seller price only — the burned surcharge is not included per-line, it is reported once on `buyerFeeAdena`) |
+| `itemsTotalAdena` | `long`             | Lot price total the buyer pays for the items; the seller is credited this minus `sellerAppFee`                                                                                                       |
+| `buyerAppFee`     | `Fee?`             | Buyer fee burned (adena): debited from the buyer on top of the lots, credited to nobody; `null` when none                                                                                            |
+| `sellerAppFee`    | `Fee?`             | Seller fee burned (adena): withheld from `itemsTotalAdena` before the seller is credited; `null` when the store carries none. The seller receives `itemsTotalAdena - sellerAppFee`                   |
+| `paidTotalAdena`  | `long`             | Total debited from the buyer; always `itemsTotalAdena + buyerAppFee` (the seller fee is not paid by the buyer)                                                                                       |
+| `bought`          | `List<BoughtLine>` | The executed lots. Each `BoughtLine`: `item` (`ItemSnapshot`), `count`, `unitPriceAdena` (seller price only — the burned surcharge is not included per-line, it is reported once on `buyerAppFee`) |
 | `storeClosed`     | `boolean`          | `true` when this deal emptied the seller's store and the host closed it — the caller drops the whole store from its order book instead of decrementing the bought lots                               |
 | `mailId`          | `long`             | Id of the delivery mail carrying the bought items; eventual-consistent — resolving it via the mail-read API immediately after this reply may still 404 until mail-ingest catches up                  |
 
@@ -1457,7 +1461,7 @@ verbatim — it composes no text of its own.
 
 | Status              | When                                                                                                                                                                                    |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VALIDATION_FAILED` | Malformed `lines`, `TOO_MANY_LINES` (more lines than the host's delivery-mail attachment limit), blank mail text, `buyerFeePercent` missing, or buyer and seller are the same character |
+| `VALIDATION_FAILED` | Malformed `lines`, `TOO_MANY_LINES` (more lines than the host's delivery-mail attachment limit), blank mail text, `buyerAppFeePercent` missing, or buyer and seller are the same character |
 | `NOT_FOUND`         | The seller is not in the world or has no open sell-store                                                                                                                                |
 | `INVALID_STATE`     | The lot no longer matches the request, the store type is not served, or the buyer cannot receive the goods (adena, weight, slots, regulated combat, …)                                  |
 | `FORBIDDEN`         | The buyer is barred from trading at all (security lock, cursed weapon, restricted account)                                                                                              |
@@ -1485,7 +1489,7 @@ writes them verbatim.
 | `sellerCharacterId` | `int`            | yes      | Character giving the items and receiving the proceeds. Need not be online — the host loads an offline character for the duration of the deal                                                                                                                                                                                                     |
 | `buyerCharacterId`  | `int`            | yes      | Owner of the buy-store. MUST be in the world with a buy-store open. MUST differ from `sellerCharacterId`                                                                                                                                                                                                                                         |
 | `lines`             | `List<SellLine>` | yes      | Lots to sell, non-empty, no duplicate `itemId`; the platform caps the count. Each `SellLine`: `itemId` (`int`, the instance object-id in the seller's inventory), `count` (`long`, positive), `priceAdena` (`long`, the buy-store line's unit price the seller saw). The item template is taken from the instance                                |
-| `sellerFeePercent`  | `Integer`        | yes      | Seller-side fee in whole percent (`5` = 5%) withheld from the proceeds and burned: `ceilDiv(itemsTotal * pct, 100)`. Negative or above `100` (the proceeds would go negative) is rejected with `VALIDATION_FAILED`, never clamped; the platform decides the rate. `0` means no fee. `null` is `VALIDATION_FAILED` (absence is never read as `0`) |
+| `sellerAppFeePercent`  | `Integer`        | yes      | Seller-side fee in whole percent (`5` = 5%) withheld from the proceeds and burned: `ceilDiv(itemsTotal * pct, 100)`. Negative or above `100` (the proceeds would go negative) is rejected with `VALIDATION_FAILED`, never clamped; the platform decides the rate. `0` means no fee. `null` is `VALIDATION_FAILED` (absence is never read as `0`) |
 | `deadline`          | `Instant`        | yes      | Same as on `BuyFromPrivateStoreCommand`                                                                                                                                                                                                                                                                                                          |
 | `mailSender`        | `String`         | yes      | Author shown on the proceeds mail, non-blank. Platform-authored, already localized; written verbatim                                                                                                                                                                                                                                             |
 | `mailSubject`       | `String`         | yes      | Subject of the proceeds mail, non-blank. Same rules as `mailSender`                                                                                                                                                                                                                                                                              |
@@ -1505,8 +1509,8 @@ and not equipped (the game client never offers an equipped item; the app bypasse
 before anything moves; weight and slots of the owner are not checked, as in the native sale.
 
 **Fees.** Everyone who acts from the app pays. The seller fee is withheld from the proceeds: the mail carries
-`receivedTotal = itemsTotal - sellerFee`, `sellerFee = ceilDiv(itemsTotal * sellerFeePercent, 100)`. The owner of a store
-opened from the app also pays its buyer fee on top of the price, `ceilDiv(itemsTotal * buyerFeePercent, 100)` with the
+`receivedTotal = itemsTotal - sellerAppFee`, `sellerAppFee = ceilDiv(itemsTotal * sellerAppFeePercent, 100)`. The owner of a store
+opened from the app also pays its buyer fee on top of the price, `ceilDiv(itemsTotal * buyerAppFeePercent, 100)` with the
 rate of the store (see **Buyer fee** under `StartPrivateStoreBuyCommand`); a store opened in the game carries none. Both
 fees are burned.
 
@@ -1515,9 +1519,9 @@ fees are burned.
 | Field                | Type             | Notes                                                                                                                                                         |
 | -------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `itemsTotalAdena`    | `long`           | Lot price total the store owner pays for the items                                                                                                            |
-| `sellerFeeAdena`     | `long`           | Seller fee burned: withheld from `itemsTotalAdena` before the seller is credited; `0` at rate `0`. In `0..itemsTotalAdena`                                    |
-| `receivedTotalAdena` | `long`           | Credited to the seller by mail; always `itemsTotalAdena - sellerFeeAdena`                                                                                     |
-| `buyerFeeAdena`      | `long`           | The store owner's fee burned: debited from the owner on top of the lots; `0` for a store opened in the game. The owner pays `itemsTotalAdena + buyerFeeAdena` |
+| `sellerAppFee`       | `Fee?`           | Seller fee burned (adena): withheld from `itemsTotalAdena` before the seller is credited; `null` at rate `0`. At most `itemsTotalAdena` |
+| `receivedTotalAdena` | `long`           | Credited to the seller by mail; always `itemsTotalAdena - sellerAppFee`                                                                                     |
+| `buyerAppFee`        | `Fee?`           | The store owner's fee burned (adena): debited from the owner on top of the lots; `null` for a store opened in the game. The owner pays `itemsTotalAdena + buyerAppFee` |
 | `sold`               | `List<SoldLine>` | The executed lots. Each `SoldLine`: `item` (`ItemSnapshot`, the seller's instance), `count`, `unitPriceAdena` (the store price, no fee included)              |
 | `storeClosed`        | `boolean`        | `true` when this deal emptied the buy-store and the host closed it                                                                                            |
 | `mailId`             | `long`           | Id of the mail carrying the proceeds; eventual-consistent, as on `BuyFromPrivateStoreResult`                                                                  |
@@ -1526,7 +1530,7 @@ fees are burned.
 
 | Status              | When                                                                                                                                                                                                                           |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `VALIDATION_FAILED` | Malformed `lines`, a duplicate `itemId`, more than 36 lines (`TOO_MANY_LINES`), `sellerFeePercent` missing or out of range, blank mail text, or seller and store owner are the same character                                  |
+| `VALIDATION_FAILED` | Malformed `lines`, a duplicate `itemId`, more than 36 lines (`TOO_MANY_LINES`), `sellerAppFeePercent` missing or out of range, blank mail text, or seller and store owner are the same character                                  |
 | `NOT_FOUND`         | The store owner is not in the world or has no open buy-store (`STORE_CLOSED`)                                                                                                                                                  |
 | `INVALID_STATE`     | `OFFER_CHANGED` (with `changedLines`), `SELLER_ITEM_UNAVAILABLE` (with `itemIds`), `STORE_OWNER_INSUFFICIENT_ADENA`, `SELLER_BUSY` (trade, craft, own store), `SELLER_LOGIN_IN_PROGRESS` (race with a login), `ADENA_OVERFLOW` |
 | `FORBIDDEN`         | `SELLER_ACCESS_RESTRICTED`: the seller is barred from trading at all (ban, jail, restricted account); `SELLER_ITEM_LOCKED`: the character's item lock, unless `ownerVerified`                                                  |
@@ -1534,8 +1538,8 @@ fees are burned.
 | `COMMAND_EXPIRED`   | `deadline` has already passed when the host picked up the command; nothing moved                                                                                                                                               |
 
 **Event.** The deal is reported by the existing `PrivateStorePurchaseEvent` with `storeType = BID`, `source = APP`,
-`seller_fee_*` metadata when the rate is above `0` and `buyer_fee_*` for a store opened from the app; the event api is
-unchanged.
+`seller_app_fee_*` metadata when the rate is above `0` and `buyer_app_fee_*` for a store opened from the app
+(`PrivateStoreMetadataKey`).
 
 ---
 
@@ -1582,6 +1586,24 @@ without a reason when the host cannot end that kind of session.
 characters of the account missing from it as deleted.
 
 **Errors.** As `StartSessionCommand`, without `ALREADY_ACTIVE`.
+
+---
+
+## Shop commands
+
+### `BuyFromShopCommand`
+
+**Purpose.** Buy `count` times one entry of a shop of the game for `characterId` from the app, addressed by the
+`shop` catalog ids (`shopType`, `shopId`, `entryId`). Contract only: no host executes it yet, every host answers
+`UNSUPPORTED_COMMAND`. Full contract, reasons and host semantics: [`buy-from-shop.md`](buy-from-shop.md).
+
+**Inputs:** `characterId`, `shopType`, `shopId`, `entryId`, `count`, `expectedIngredients`, `appFeePercent`,
+`acceptedAppFee`, `ownerVerified`, `deadline`, `idempotencyKey` (R2).
+
+**Result** (`BuyFromShopResult`): `paid`, `appFee`, `received` (R4).
+
+**Errors:** `VALIDATION_FAILED`, `NOT_FOUND`, `INVALID_STATE`, `FORBIDDEN`, `COMMAND_EXPIRED`,
+`UNSUPPORTED_COMMAND`, each non-OK reply with a `ShopPurchaseRefusalReason` in `REASON` (R5).
 
 ---
 
@@ -1708,7 +1730,7 @@ Commands the platform sends on behalf of a player acting with their own characte
 `StopPrivateStoreCommand`, `BuyFromPrivateStoreCommand`, `SellToPrivateStoreCommand`, `SendPlayerMailCommand`, `AcceptMailCommand`, `StartOfflineFishingCommand`,
 `StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`,
 `TeleportCharacterCommand`, `CancelTeleportCommand`, `EnchantItemCommand`,
-`CheckEnchantItemCommand`, `EnchantItemAttributeCommand` and `CheckEnchantItemAttributeCommand`.
+`CheckEnchantItemCommand`, `EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand` and `BuyFromShopCommand`.
 
 - `true` means the platform verified, against fresh user-portal data, that the acting user owns
   the character. Everything else sends `false`: staff actions, socially linked characters, the
@@ -1971,3 +1993,16 @@ to players yet, so the contract is changed directly, with no deprecated fields a
   ([`enchant-item-attribute.md`](enchant-item-attribute.md) R6).
 - Rollout: release the api, then the platform, then the hosts; a host that has not restarted answers the enchant
   targets without `supportOptions`. The attribute host ships with this api, so `nextPower` has no old sender.
+
+### Changes of api `0.164.0` (fee standard)
+
+- **Breaking (source and wire):** every fee travels as `Fee { itemTemplateId, itemTemplateCount }` under the names of
+  [`guide.md`](guide.md) § Fees. Removed with no deprecated copy: `SendPlayerMailResult.feeAdena` (now `gameFee`,
+  `appFee`), `AcceptMailResult.receiveFeeAdena` (now `gameFee`, `appFee`), `AcceptMailCommand.acceptedFeeAdena` (now
+  `acceptedGameFee`), `BuyFromPrivateStoreResult` / `SellToPrivateStoreResult` `buyerFeeAdena` / `sellerFeeAdena` (now
+  `buyerAppFee` / `sellerAppFee`), the `*FeePercent` fields of the private store commands (now `buyerAppFeePercent` /
+  `sellerAppFeePercent`), the refusal keys `ITEM_TEMPLATE_ID` / `ITEM_TEMPLATE_COUNT` / `FEE_ADENA` (now `APP_FEE` /
+  `GAME_FEE`), the `PrivateStoreMetadataKey` fee keys (now `*_APP_FEE_ADENA` / `*_APP_FEE_PERCENT`) and `PrivateStoreFee`
+  (`PrivateStoreMetadata` reads `Fee` and percent instead).
+- Added: `Fee`; `appFee` on `EnchantItemResult` and `EnchantItemAttributeResult`.
+- Rollout: a host switches to the new api in one release, see the public migration page.

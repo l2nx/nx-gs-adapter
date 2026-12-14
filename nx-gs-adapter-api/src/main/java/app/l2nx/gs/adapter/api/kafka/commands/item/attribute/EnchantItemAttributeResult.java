@@ -1,6 +1,7 @@
 package app.l2nx.gs.adapter.api.kafka.commands.item.attribute;
 
 import app.l2nx.gs.adapter.api.domain.Attribute;
+import app.l2nx.gs.adapter.api.domain.fee.Fee;
 import app.l2nx.gs.adapter.api.domain.item.ReceivedItem;
 import app.l2nx.gs.adapter.api.kafka.commands.item.attribute.model.AttributeEnchantStopReason;
 import app.l2nx.gs.adapter.api.kafka.sync.db.item.ItemDbDto;
@@ -25,6 +26,7 @@ public final class EnchantItemAttributeResult {
     private final List<ItemDbDto> items;
     private final List<Long> deletedItemIds;
     private final Instant observedAt;
+    private final @Nullable Fee appFee;
 
     public EnchantItemAttributeResult(
             Attribute attribute,
@@ -36,7 +38,8 @@ public final class EnchantItemAttributeResult {
             List<ReceivedItem> received,
             List<ItemDbDto> items,
             List<Long> deletedItemIds,
-            Instant observedAt) {
+            Instant observedAt,
+            @Nullable Fee appFee) {
         if (previousPower < 0) {
             throw new IllegalArgumentException("previousPower must not be negative (got " + previousPower + ")");
         }
@@ -61,6 +64,7 @@ public final class EnchantItemAttributeResult {
         this.items = AttributeArguments.freeze(items, "items");
         this.deletedItemIds = AttributeArguments.freeze(deletedItemIds, "deletedItemIds");
         this.observedAt = Objects.requireNonNull(observedAt, "observedAt");
+        this.appFee = appFee;
     }
 
     /** The attribute the batch raised: on an armor the stone's opposite, as the engine decides. */
@@ -89,25 +93,26 @@ public final class EnchantItemAttributeResult {
         return stopReason;
     }
 
-    /** Items the batch gave the character; normally empty. */
     public List<ReceivedItem> getReceived() {
         return received;
     }
 
-    /**
-     * Post-batch rows of every item changed or created, the same rows db-sync publishes.
-     */
+    /** Post-batch rows of every item changed or created, the same rows db-sync publishes. */
     public List<ItemDbDto> getItems() {
         return items;
     }
 
-    /** Instances the batch deleted: an exhausted stone or fee stack. */
     public List<Long> getDeletedItemIds() {
         return deletedItemIds;
     }
 
     public Instant getObservedAt() {
         return observedAt;
+    }
+
+    /** The app's fee summed over every attempt of the batch; {@code null} when none was taken. */
+    public @Nullable Fee getAppFee() {
+        return appFee;
     }
 
     public Builder toBuilder() {
@@ -121,7 +126,8 @@ public final class EnchantItemAttributeResult {
                 .received(received)
                 .items(items)
                 .deletedItemIds(deletedItemIds)
-                .observedAt(observedAt);
+                .observedAt(observedAt)
+                .appFee(appFee);
     }
 
     public static Builder builder() {
@@ -142,7 +148,8 @@ public final class EnchantItemAttributeResult {
                 && Objects.equals(received, that.received)
                 && Objects.equals(items, that.items)
                 && Objects.equals(deletedItemIds, that.deletedItemIds)
-                && Objects.equals(observedAt, that.observedAt);
+                && Objects.equals(observedAt, that.observedAt)
+                && Objects.equals(appFee, that.appFee);
     }
 
     @Override
@@ -157,7 +164,8 @@ public final class EnchantItemAttributeResult {
                 received,
                 items,
                 deletedItemIds,
-                observedAt);
+                observedAt,
+                appFee);
     }
 
     @Override
@@ -171,7 +179,8 @@ public final class EnchantItemAttributeResult {
                 + ", received=" + received
                 + ", items=" + items
                 + ", deletedItemIds=" + deletedItemIds
-                + ", observedAt=" + observedAt + "]";
+                + ", observedAt=" + observedAt
+                + ", appFee=" + appFee + "]";
     }
 
     public static final class Builder {
@@ -185,6 +194,7 @@ public final class EnchantItemAttributeResult {
         private @Nullable List<ItemDbDto> items;
         private @Nullable List<Long> deletedItemIds;
         private @Nullable Instant observedAt;
+        private @Nullable Fee appFee;
 
         public Builder attribute(@Nullable Attribute attribute) {
             this.attribute = attribute;
@@ -236,6 +246,11 @@ public final class EnchantItemAttributeResult {
             return this;
         }
 
+        public Builder appFee(@Nullable Fee appFee) {
+            this.appFee = appFee;
+            return this;
+        }
+
         public EnchantItemAttributeResult build() {
             return new EnchantItemAttributeResult(
                     attribute,
@@ -247,7 +262,8 @@ public final class EnchantItemAttributeResult {
                     received,
                     items,
                     deletedItemIds,
-                    observedAt);
+                    observedAt,
+                    appFee);
         }
     }
 }

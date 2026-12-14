@@ -33,7 +33,7 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   | `mailId`                    | `Long`    | yes      | Mail to accept                                                                                                                                                                      |
   | `expectedSenderCharacterId` | `Long`    | yes      | Sender the player saw on the mail (from `MailSent`); a different sender on the live mail is `MAIL_NOT_FOUND`                                                                        |
   | `expectedCodAdena`          | `Long`    | yes      | COD the player saw when deciding; `0` for a mail without COD. A mismatch with the live mail is `MAIL_NOT_FOUND` and nothing is charged                                              |
-  | `acceptedFeeAdena`          | `Long?`   | no       | Consent to a receive fee (R6). `null` = no consent given yet. When present it is the largest fee the player agreed to pay                                                           |
+  | `acceptedGameFee`           | `Fee?`    | no       | Consent to the game's receive fee (R6). `null` = no consent given yet. When present it is the largest fee the player agreed to pay                                                           |
   | `ownerVerified`             | `boolean` | no       | See R28 in [`spec.md`](spec.md); absent reads as `false`                                                                                                                            |
   | `idempotencyKey`            | `UUID`    | yes      | Business identity of this accept, stable across retries of the same request; non-null; the host dedups and replays by it (R8), `correlationId` identifies one delivery attempt only |
   | `deadline`                  | `Instant` | yes      | Execution deadline, see R7; non-null, same type and name as in `SendPlayerMailCommand`                                                                                              |
@@ -52,8 +52,9 @@ Audience: platform mail-flow authors composing the command; host operators wirin
 
 - [todo] R3. `AcceptMailResult` MUST carry `mailId` (`long`), the moved items (`List<MailItemMovement>`,
   the same type the `MailAccepted` event carries, empty for a mail without item attachments),
-  `codPaidAdena` (`long`, `0` when the mail had no COD) and `receiveFeeAdena` (`long`, `0` when the host
-  charged no receive fee).
+  `codPaidAdena` (`long`, `0` when the mail had no COD; a payment to the sender, not a fee), `gameFee` (`Fee?`, the
+  game's receive fee the host charged; `null` when it charged none) and `appFee` (`Fee?`, the app's accept fee of R20;
+  `null` when none was taken). Fee names and shape: [`guide.md`](guide.md) § Fees.
 - [todo] R4. The command MUST be **all-or-nothing**: either every attachment of the mail moved to the
   receiver and every charge (COD, receive fee) was taken, or nothing was charged and nothing moved.
   There is no partial accept. A failure after the first mutation MUST restore the receiver fully (fee and
@@ -63,14 +64,14 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   `CommandProblem.extensions` (see Status mapping); the host never sends player-facing text.
 - [todo] R6. **Receive fee consent.** A host MAY charge a receive fee, for example when the receiver is
   outside a peace zone; the contract does not say when or how much, and the platform does not compute
-  it. When the fee applies and `acceptedFeeAdena` is `null` or lower than the fee, the host MUST refuse
-  with `RECEIVE_FEE_REQUIRED` before charging anything, and the reply carries the fee amount in the
-  `feeAdena` extension. The platform shows the amount to the player and retries with
-  `acceptedFeeAdena` set; the retry keeps the same `idempotencyKey` with a new `correlationId`: the first
+  it. When the fee applies and `acceptedGameFee` is `null` or lower than the fee, the host MUST refuse
+  with `RECEIVE_FEE_REQUIRED` before charging anything, and the reply carries the fee as the `Fee` object in the
+  `gameFee` extension. The platform shows the amount to the player and retries with
+  `acceptedGameFee` set; the retry keeps the same `idempotencyKey` with a new `correlationId`: the first
   attempt ended in a business refusal, so its `FAILED` receipt is reopened (R8). The consent amount is not
   part of the key's identity: a replay of a completed accept returns the stored result whatever
-  `acceptedFeeAdena` it carries. The host charges exactly the fee it computed, never the
-  larger `acceptedFeeAdena`. A host that does not allow receiving in the receiver's current state at all
+  `acceptedGameFee` it carries. The host charges exactly the fee it computed, never the
+  larger `acceptedGameFee`. A host that does not allow receiving in the receiver's current state at all
   (for example, outside a town without the required item, or under an active jail sanction regardless of
   location) refuses with `RECEIVE_FORBIDDEN`. For an offline receiver the location is its last known
   position.
@@ -93,7 +94,7 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   restarts cleanly.
 - [todo] R9. The host MUST validate the wire command itself before the receipt lookup: required fields
   present (including `expectedSenderCharacterId`); ids within the host id range (out of range is `VALIDATION_FAILED` with a `field` extension);
-  `expectedCodAdena` non-negative; `acceptedFeeAdena` non-negative when present.
+  `expectedCodAdena` non-negative; `acceptedGameFee` a valid `Fee` when present.
 - [todo] R10. Checks that are business refusals, not wire errors: mail exists with the recipient, sender and
   COD the player saw (`MAIL_NOT_FOUND`); mail has attachments or COD (`NO_ATTACHMENTS`); receiver has room for the
   items (`INVENTORY_FULL`) and weight (`OVERWEIGHT`: a player accept is refused when the attachments would
@@ -152,8 +153,8 @@ Audience: platform mail-flow authors composing the command; host operators wirin
 - [todo] R18. **Refusal numbers.** Refusals that depend on a quantity carry it in `CommandProblem.extensions`
   next to `reason`: `NOT_ENOUGH_ADENA` carries `requiredAdena` and `availableAdena`; `INVENTORY_FULL`
   carries `requiredSlots` and `freeSlots`; `OVERWEIGHT` carries `requiredWeight` and `freeWeight`;
-  `RECEIVE_FEE_REQUIRED` carries `feeAdena` (R6); `INSUFFICIENT_FEE` carries `itemTemplateId` and
-  `itemTemplateCount`, the accept fee the command asked for (R20). The host fills them from the plan it computed.
+  `RECEIVE_FEE_REQUIRED` carries `gameFee` (R6); `INSUFFICIENT_FEE` carries `appFee`,
+  the accept fee the command asked for (R20). The host fills them from the plan it computed.
 - [todo] R19. **Atomicity against the host's own mail paths.** An accept is atomic against the host's native
   in-game receive, cancel and expiry of the same mail: whichever path takes the receiver (and sender) lock
   first wins, the others find the mail already settled and refuse without any debit or item movement. After
@@ -164,15 +165,15 @@ Audience: platform mail-flow authors composing the command; host operators wirin
   `MAIL_NOT_FOUND`; so is a mail flagged with attachments that are empty in storage. This is an integrity requirement, not an implementation detail.
 - [todo] R20. **Accept fee** ([`../038-app-offline-sessions.md`](../038-app-offline-sessions.md) R31). With
   `app.mail.accept-fee.enabled = true` the host takes `itemTemplateCount` of `itemTemplateId` from the receiver for every accept
-  through this command. It is a fee of the app path, separate from the host's receive fee with consent (R6), which
+  through this command. It is the app fee (`appFee`), separate from the game's receive fee with consent (R6, `gameFee`), which
   stays as it is; it needs no consent: the app knows it from the snapshot `mail.acceptFee`. The check counts what the
   accept itself takes of the same template (COD and the receive fee when the fee item is adena) and runs under the
   accept's character locks, right after the receiver's own adena check (`NOT_ENOUGH_ADENA` for `COD + fee`, R10): a
   receiver who covers COD but not the accept fee on top gets `INSUFFICIENT_FEE` (`INVALID_STATE`, with
-  `itemTemplateId` / `itemTemplateCount`, R18) before the first mutation, nothing charged, and the receipt is closed
+  `appFee`, R18) before the first mutation, nothing charged, and the receipt is closed
   as failed. The fee is charged right after COD and the receive fee, before the attachments move, in the same
   all-or-nothing unit (R4): the receipt records the fee stack before the charge, a failure midway refunds the fee
-  first and then COD, boot recovery proves the charge by the stack's delta. `AcceptMailResult` does not carry it. A fee item the host does not know or
+  first and then COD, boot recovery proves the charge by the stack's delta. `AcceptMailResult` carries it as `appFee`. A fee item the host does not know or
   that is not stackable (038 R31) refuses every accept of this command with `FEATURE_DISABLED` (`INVALID_STATE`) and
   one ERROR per rules version; the attachments never move without the fee.
 
@@ -194,7 +195,7 @@ Audience: platform mail-flow authors composing the command; host operators wirin
 - **Retry after `TIMEOUT` on the platform side**: safe, same `idempotencyKey` replays the stored outcome.
 - **Mail already accepted, returned or deleted**: `MAIL_NOT_FOUND`.
 - **Fee changed between the refusal and the retry**: the host recomputes; if the new fee exceeds
-  `acceptedFeeAdena` the answer is `RECEIVE_FEE_REQUIRED` again with the new amount.
+  `acceptedGameFee` the answer is `RECEIVE_FEE_REQUIRED` again with the new amount.
 
 ## Technical design
 
@@ -220,7 +221,8 @@ Example reply value (success; the `items` element is a `MailItemMovement`, which
       }
     ],
     "codPaidAdena": 1000,
-    "receiveFeeAdena": 500
+    "gameFee": { "itemTemplateId": 57, "itemTemplateCount": 500 },
+    "appFee": { "itemTemplateId": 57, "itemTemplateCount": 50000 }
   }
 }
 ```
@@ -232,7 +234,7 @@ Example reply value (fee consent needed):
   "status": "INVALID_STATE",
   "problem": {
     "title": "Receive fee required",
-    "extensions": { "reason": "RECEIVE_FEE_REQUIRED", "feeAdena": 500 }
+    "extensions": { "reason": "RECEIVE_FEE_REQUIRED", "gameFee": { "itemTemplateId": 57, "itemTemplateCount": 500 } }
   }
 }
 ```
@@ -269,7 +271,7 @@ names it. The classification matches the send.
 `AcceptMailRefusalReason` (api enum in `mail.model`, the wire value is the constant name; consumers MUST still tolerate
 a token they do not know, an older api against a newer host). The extension keys of R6 and R18 are the constants of
 `AcceptMailRefusal` (`reason`, `requiredAdena`, `availableAdena`, `requiredSlots`, `freeSlots`, `requiredWeight`,
-`freeWeight`, `feeAdena`, `itemTemplateId`, `itemTemplateCount`). Both replace `WellKnownAcceptMailReasons` in api
+`freeWeight`, `gameFee`, `appFee`). Both replace `WellKnownAcceptMailReasons` in api
 0.160.0, the mail family being touched by the fee (the `WellKnown*` canon of the repo `CLAUDE.md`): the same tokens and
 keys, no wire change.
 
@@ -280,11 +282,11 @@ keys, no wire change.
 | `INVENTORY_FULL`            | The receiver has no room for the attachments; `requiredSlots` / `freeSlots` (R18)                                                                                  |
 | `OVERWEIGHT`                | The attachments would overload the receiver, as in game; `requiredWeight` / `freeWeight` (R18)                                                                     |
 | `NOT_ENOUGH_ADENA`          | The receiver cannot cover COD plus receive fee; `requiredAdena` / `availableAdena` (R18)                                                                           |
-| `INSUFFICIENT_FEE`          | The receiver covers COD and the receive fee but not the app's accept fee on top (R20); `itemTemplateId` / `itemTemplateCount` (R18)                                |
+| `INSUFFICIENT_FEE`          | The receiver covers COD and the receive fee but not the app's accept fee on top (R20); `appFee` (R18)                                |
 | `FEATURE_DISABLED`          | The host cannot charge the configured accept fee: its item is unknown to the host or not stackable (R20)                                                           |
 | `ADENA_OVERFLOW`            | The receiver's adena plus the attached adena would exceed the host's adena limit                                                                                   |
 | `STORE_OPEN`                | The receiver is at the keyboard with an open private store and must close it first                                                                                 |
-| `RECEIVE_FEE_REQUIRED`      | Host charges a receive fee and consent is missing or too low; the fee amount is in the extension (R6)                                                              |
+| `RECEIVE_FEE_REQUIRED`      | Host charges a receive fee and consent is missing or too low; the fee is in the extension `gameFee` (R6)                                                              |
 | `RECEIVE_FORBIDDEN`         | Receiving is not allowed in the receiver's current state (host-defined, e.g. outside a town without the required item, or an active jail sanction)                 |
 | `RECEIVER_DATA_UNAVAILABLE` | Offline receiver's capacity facts are unknown and the mail cannot be proven to fit (R13)                                                                           |
 | `ITEM_LOCKED`               | Receiver's items are locked and `ownerVerified` is not set (policy, R11)                                                                                           |
@@ -343,9 +345,9 @@ ascending by character id, so two locks cannot deadlock.
 | Offline trader with an open store accepts a delivery                   | Allowed under the character lock                                                   | R12            |
 | Player at the keyboard with an open store accepts                      | `STORE_OPEN`, nothing charged                                                      | R12            |
 | Player declined the fee, later accepts from a town                     | Nothing was charged; the later accept passes with the same key or a new one        | R6, R8         |
-| Consent given, receiver meanwhile entered a town (fee now 0)           | Accept succeeds with `receiveFeeAdena = 0`                                         | R6             |
-| `acceptedFeeAdena` far above the fee                                   | Exactly the computed fee is charged                                                | R6             |
-| Same key replayed after OK with a different `acceptedFeeAdena`         | The stored OK result is returned                                                   | R8             |
+| Consent given, receiver meanwhile entered a town (fee now 0)           | Accept succeeds with `gameFee = null`                                         | R6             |
+| `acceptedGameFee` far above the fee                                   | Exactly the computed fee is charged                                                | R6             |
+| Same key replayed after OK with a different `acceptedGameFee`         | The stored OK result is returned                                                   | R8             |
 | Native receive and app accept of one mail at once                      | One winner; the other refuses before any debit                                     | R19            |
 | Mail without COD expires during an offline accept                      | Either accept or return, never both, never loss                                    | R19            |
 | Sender cancels the mail during or after an offline accept              | Zero net change; cancel finds the mail settled                                     | R19            |

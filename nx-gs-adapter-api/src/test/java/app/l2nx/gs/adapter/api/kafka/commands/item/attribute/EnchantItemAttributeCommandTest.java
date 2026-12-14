@@ -3,6 +3,7 @@ package app.l2nx.gs.adapter.api.kafka.commands.item.attribute;
 import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.domain.Attribute;
+import app.l2nx.gs.adapter.api.domain.fee.Fee;
 import app.l2nx.gs.adapter.api.domain.item.ItemLocation;
 import app.l2nx.gs.adapter.api.domain.item.ReceivedItem;
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
@@ -78,7 +79,8 @@ class EnchantItemAttributeCommandTest {
                         .attributes(attributes)
                         .build()))
                 .deletedItemIds(Collections.singletonList(268_512_090L))
-                .observedAt(OBSERVED_AT);
+                .observedAt(OBSERVED_AT)
+                .appFee(Fee.of(57, 350_000L));
     }
 
     static Stream<Arguments> invalid() {
@@ -230,6 +232,7 @@ class EnchantItemAttributeCommandTest {
                     expected.getItems().get(0).getAttributes().get(Attribute.FIRE));
             assertEquals(Collections.singletonList(268_512_090L), expected.getDeletedItemIds());
             assertEquals(OBSERVED_AT, expected.getObservedAt());
+            assertEquals(Fee.of(57, 350_000L), expected.getAppFee());
             assertEquals(expected, expected.toBuilder().build());
             assertEquals(expected, GSON.fromJson(GSON.toJson(expected), EnchantItemAttributeResult.class));
         }
@@ -302,8 +305,7 @@ class EnchantItemAttributeCommandTest {
         @Test
         void extensionKeys_shouldBeTheWireNames() {
             assertEquals("reason", EnchantItemAttributeRefusal.REASON);
-            assertEquals("itemTemplateId", EnchantItemAttributeRefusal.ITEM_TEMPLATE_ID);
-            assertEquals("itemTemplateCount", EnchantItemAttributeRefusal.ITEM_TEMPLATE_COUNT);
+            assertEquals("appFee", EnchantItemAttributeRefusal.APP_FEE);
         }
     }
 }

@@ -205,8 +205,8 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   otherwise the whole file is rejected; a disabled fee may keep its values. The adapter carries the parameters only:
   the fee is charged by the host, inside the command, atomically with it, and its refusal is `INSUFFICIENT_FEE`
   ([`enchant-item`](009-commands/enchant-item.md) R16, [`send-player-mail`](009-commands/send-player-mail.md) R13,
-  [`accept-mail`](009-commands/accept-mail.md) R20), with the extensions `itemTemplateId` and `itemTemplateCount` (the
-  fee the command asked for). A fee is only for commands from the app: the client's own actions and system mail have
+  [`accept-mail`](009-commands/accept-mail.md) R20), with the extension `appFee` (the
+  fee the command asked for, a `Fee` object; names in [`009-commands/guide.md`](009-commands/guide.md) § Fees). A fee is only for commands from the app: the client's own actions and system mail have
   none. The fee item MUST be stackable (one stack, one row to debit and to verify in a receipt). The adapter does not
   know item templates and does not validate the item: the host does, when it applies the rules (at its first use of a
   rules version or from its own reaction to a reload). A fee whose template is unknown to the host or not stackable is
@@ -492,7 +492,7 @@ the game pay no fee, as before). The host keeps no separate per-character copy o
 - [done] R19. A buy store started from the app (`StartPrivateStoreBuyCommand`, see [`catalog.md`](009-commands/catalog.md))
   is an `OFFLINE_TRADE` session like the sell stores. Its `type_state` carries store kind `BUY`, the lots by
   template (`itemTemplateId`, `count`, `priceAdena`; a buy lot has no item instance) and
-  `buyerFeePercent`. The buyer fee lives in `type_state` for the same reason as the seller fee: the host's trade list
+  `buyerAppFeePercent`. The buyer fee lives in `type_state` for the same reason as the seller fee: the host's trade list
   asks the owner's session, so every fill pays it, a seller in the game included. `count` is
   what is still wanted. The session hooks branch on the store kind: a fill decrements the buy lots from the buy list, and
   the store is sold out when the buy list is empty after a fill (not "sell list empty"); the fee lookup, the `type_state`

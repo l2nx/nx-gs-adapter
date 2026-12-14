@@ -19,7 +19,7 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
     private final long buyerCharacterId;
     private final long sellerCharacterId;
     private final List<BuyLine> lines;
-    private final Integer buyerFeePercent;
+    private final Integer buyerAppFeePercent;
     private final Instant deadline;
     private final String mailSender;
     private final String mailSubject;
@@ -31,7 +31,7 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
             long buyerCharacterId,
             long sellerCharacterId,
             List<BuyLine> lines,
-            Integer buyerFeePercent,
+            Integer buyerAppFeePercent,
             Instant deadline,
             String mailSender,
             String mailSubject,
@@ -61,16 +61,17 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
                 throw new IllegalArgumentException("lines must not repeat itemId (duplicate " + itemId + ")");
             }
         }
-        if (buyerFeePercent == null) {
-            throw new IllegalArgumentException("buyerFeePercent is required");
+        if (buyerAppFeePercent == null) {
+            throw new IllegalArgumentException("buyerAppFeePercent is required");
         }
-        if (buyerFeePercent < 0) {
-            throw new IllegalArgumentException("buyerFeePercent must not be negative (got " + buyerFeePercent + ")");
+        if (buyerAppFeePercent < 0) {
+            throw new IllegalArgumentException(
+                    "buyerAppFeePercent must not be negative (got " + buyerAppFeePercent + ")");
         }
         this.buyerCharacterId = buyerCharacterId;
         this.sellerCharacterId = sellerCharacterId;
         this.lines = PrivateStoreLists.freeze(lines);
-        this.buyerFeePercent = buyerFeePercent;
+        this.buyerAppFeePercent = buyerAppFeePercent;
         this.deadline = Objects.requireNonNull(deadline, "deadline");
         this.mailSender = requireText(mailSender, "mailSender");
         this.mailSubject = requireText(mailSubject, "mailSubject");
@@ -104,8 +105,8 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
      * Whole percent burned on top of the lot price, {@code 0} = no fee. Missing (Gson bypasses the constructor) or
      * negative is {@code VALIDATION_FAILED}, never read as {@code 0}.
      */
-    public Integer getBuyerFeePercent() {
-        return buyerFeePercent;
+    public Integer getBuyerAppFeePercent() {
+        return buyerAppFeePercent;
     }
 
     /** Past this the host refuses with {@code COMMAND_EXPIRED}; guards against stale Kafka backlog (retention ~3h). */
@@ -141,7 +142,7 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
                 .buyerCharacterId(buyerCharacterId)
                 .sellerCharacterId(sellerCharacterId)
                 .lines(lines)
-                .buyerFeePercent(buyerFeePercent)
+                .buyerAppFeePercent(buyerAppFeePercent)
                 .deadline(deadline)
                 .mailSender(mailSender)
                 .mailSubject(mailSubject)
@@ -161,7 +162,7 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
         BuyFromPrivateStoreCommand that = (BuyFromPrivateStoreCommand) o;
         return buyerCharacterId == that.buyerCharacterId
                 && sellerCharacterId == that.sellerCharacterId
-                && Objects.equals(buyerFeePercent, that.buyerFeePercent)
+                && Objects.equals(buyerAppFeePercent, that.buyerAppFeePercent)
                 && Objects.equals(lines, that.lines)
                 && Objects.equals(deadline, that.deadline)
                 && Objects.equals(mailSender, that.mailSender)
@@ -177,7 +178,7 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
                 buyerCharacterId,
                 sellerCharacterId,
                 lines,
-                buyerFeePercent,
+                buyerAppFeePercent,
                 deadline,
                 mailSender,
                 mailSubject,
@@ -191,7 +192,7 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
         return "BuyFromPrivateStoreCommand[buyerCharacterId=" + buyerCharacterId
                 + ", sellerCharacterId=" + sellerCharacterId
                 + ", lines=" + lines
-                + ", buyerFeePercent=" + buyerFeePercent
+                + ", buyerAppFeePercent=" + buyerAppFeePercent
                 + ", deadline=" + deadline
                 + ", mailSender=" + mailSender
                 + ", mailSubject=" + mailSubject
@@ -203,7 +204,7 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
         private long buyerCharacterId;
         private long sellerCharacterId;
         private List<BuyLine> lines;
-        private Integer buyerFeePercent;
+        private Integer buyerAppFeePercent;
         private Instant deadline;
         private String mailSender;
         private String mailSubject;
@@ -226,8 +227,8 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
             return this;
         }
 
-        public Builder buyerFeePercent(Integer buyerFeePercent) {
-            this.buyerFeePercent = buyerFeePercent;
+        public Builder buyerAppFeePercent(Integer buyerAppFeePercent) {
+            this.buyerAppFeePercent = buyerAppFeePercent;
             return this;
         }
 
@@ -266,7 +267,7 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
                     buyerCharacterId,
                     sellerCharacterId,
                     lines,
-                    buyerFeePercent,
+                    buyerAppFeePercent,
                     deadline,
                     mailSender,
                     mailSubject,

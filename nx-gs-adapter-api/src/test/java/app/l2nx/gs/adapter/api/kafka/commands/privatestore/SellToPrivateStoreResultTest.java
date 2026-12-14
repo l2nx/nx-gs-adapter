@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.l2nx.gs.adapter.api.domain.fee.Fee;
 import app.l2nx.gs.adapter.api.domain.item.ItemSnapshot;
 import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.SoldLine;
+import com.google.gson.Gson;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -14,6 +16,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class SellToPrivateStoreResultTest {
+
+    private static final Gson GSON = new Gson();
 
     private static SoldLine soldLine() {
         return SoldLine.builder()
@@ -23,49 +27,69 @@ class SellToPrivateStoreResultTest {
                 .build();
     }
 
+    private static Fee adena(long count) {
+        return Fee.of(57, count);
+    }
+
     private static SellToPrivateStoreResult.Builder valid() {
         return SellToPrivateStoreResult.builder()
                 .itemsTotalAdena(100L)
-                .sellerFeeAdena(5L)
+                .sellerAppFee(adena(5L))
                 .receivedTotalAdena(95L)
-                .buyerFeeAdena(10L)
+                .buyerAppFee(adena(10L))
                 .sold(Collections.singletonList(soldLine()))
                 .storeClosed(false)
                 .mailId(42L);
     }
 
     @ParameterizedTest(name = "items={0}, sellerFee={1}, received={2}")
-    @CsvSource({"100, 5, 94", "100, 5, 96", "0, 0, 1"})
+    @CsvSource({"100, 5, 94", "100, 5, 96"})
     void constructor_shouldReject_whenReceivedTotalDoesNotEqualItemsMinusSellerFee(
             long items, long sellerFee, long received) {
         SellToPrivateStoreResult.Builder builder =
-                valid().itemsTotalAdena(items).sellerFeeAdena(sellerFee).receivedTotalAdena(received);
+                valid().itemsTotalAdena(items).sellerAppFee(adena(sellerFee)).receivedTotalAdena(received);
+        assertThrows(IllegalArgumentException.class, builder::build);
+    }
+
+    @Test
+    void constructor_shouldReject_whenNoSellerFeeButReceivedTotalDiffersFromItems() {
+        SellToPrivateStoreResult.Builder builder =
+                valid().itemsTotalAdena(0L).sellerAppFee(null).receivedTotalAdena(1L);
         assertThrows(IllegalArgumentException.class, builder::build);
     }
 
     @ParameterizedTest(name = "items={0}, sellerFee={1}")
-    @CsvSource({"100, 5", "0, 0", "1000000, 0", "100, 100"})
+    @CsvSource({"100, 5", "1000000, 1", "100, 100"})
     void constructor_shouldAccept_whenReceivedTotalEqualsItemsMinusSellerFee(long items, long sellerFee) {
         SellToPrivateStoreResult result = valid().itemsTotalAdena(items)
-                .sellerFeeAdena(sellerFee)
+                .sellerAppFee(adena(sellerFee))
                 .receivedTotalAdena(items - sellerFee)
                 .build();
         assertEquals(items - sellerFee, result.getReceivedTotalAdena());
     }
 
-    @ParameterizedTest(name = "sellerFee={0}, received={1}, buyerFee={2}")
-    @CsvSource({"-1, 101, 10", "101, -1, 10", "5, 95, -1"})
-    void constructor_shouldReject_whenAFeeIsOutOfRange(long sellerFee, long received, long buyerFee) {
+    @Test
+    void constructor_shouldAccept_whenNoFeeIsTaken() {
+        SellToPrivateStoreResult result = valid().sellerAppFee(null)
+                .buyerAppFee(null)
+                .receivedTotalAdena(100L)
+                .build();
+
+        assertEquals(100L, result.getReceivedTotalAdena());
+    }
+
+    @Test
+    void constructor_shouldReject_whenSellerFeeAboveItemsTotal() {
         SellToPrivateStoreResult.Builder builder =
-                valid().sellerFeeAdena(sellerFee).receivedTotalAdena(received).buyerFeeAdena(buyerFee);
+                valid().sellerAppFee(adena(101L)).receivedTotalAdena(-1L);
         assertThrows(IllegalArgumentException.class, builder::build);
     }
 
     @Test
     void constructor_shouldNotCountBuyerFeeIntoReceivedTotal() {
-        SellToPrivateStoreResult result = valid().buyerFeeAdena(40L).build();
+        SellToPrivateStoreResult result = valid().buyerAppFee(adena(40L)).build();
 
-        assertEquals(40L, result.getBuyerFeeAdena());
+        assertEquals(adena(40L), result.getBuyerAppFee());
         assertEquals(95L, result.getReceivedTotalAdena());
     }
 
@@ -73,9 +97,7 @@ class SellToPrivateStoreResultTest {
     void getSold_shouldReturnEmptyList_whenBuilderOmits() {
         SellToPrivateStoreResult result = SellToPrivateStoreResult.builder()
                 .itemsTotalAdena(0L)
-                .sellerFeeAdena(0L)
                 .receivedTotalAdena(0L)
-                .buyerFeeAdena(0L)
                 .storeClosed(false)
                 .mailId(0L)
                 .build();
@@ -99,8 +121,26 @@ class SellToPrivateStoreResultTest {
         assertEquals(original, copy);
         assertNotSame(original, copy);
         assertEquals(100L, original.getItemsTotalAdena());
-        assertEquals(5L, original.getSellerFeeAdena());
+        assertEquals(adena(5L), original.getSellerAppFee());
+        assertEquals(adena(10L), original.getBuyerAppFee());
         assertEquals(42L, original.getMailId());
+    }
+
+    @Test
+    void gson_shouldWriteFeesAsObjects() {
+        SellToPrivateStoreResult original =
+                valid().sold(Collections.<SoldLine>emptyList()).build();
+
+        String json = GSON.toJson(original);
+
+        assertEquals(
+                "{\"itemsTotalAdena\":100,"
+                        + "\"sellerAppFee\":{\"itemTemplateId\":57,\"itemTemplateCount\":5},"
+                        + "\"receivedTotalAdena\":95,"
+                        + "\"buyerAppFee\":{\"itemTemplateId\":57,\"itemTemplateCount\":10},"
+                        + "\"sold\":[],\"storeClosed\":false,\"mailId\":42}",
+                json);
+        assertEquals(original, GSON.fromJson(json, SellToPrivateStoreResult.class));
     }
 
     @Test

@@ -36,7 +36,7 @@ class SellToPrivateStoreCommandTest {
                 .sellerCharacterId(5_000_000_001L)
                 .buyerCharacterId(5_000_000_002L)
                 .lines(Collections.singletonList(line(1)))
-                .sellerFeePercent(5)
+                .sellerAppFeePercent(5)
                 .deadline(DEADLINE)
                 .mailSender(MAIL_SENDER)
                 .mailSubject(MAIL_SUBJECT)
@@ -77,7 +77,8 @@ class SellToPrivateStoreCommandTest {
                         "itemId repeats across lines",
                         valid().lines(Arrays.asList(line(1), line(1))),
                         IllegalArgumentException.class),
-                Arguments.of("sellerFeePercent null", valid().sellerFeePercent(null), IllegalArgumentException.class),
+                Arguments.of(
+                        "sellerAppFeePercent null", valid().sellerAppFeePercent(null), IllegalArgumentException.class),
                 Arguments.of("deadline null", valid().deadline(null), NullPointerException.class));
     }
 
@@ -98,19 +99,19 @@ class SellToPrivateStoreCommandTest {
         assertEquals(100, command.getLines().size());
     }
 
-    @ParameterizedTest(name = "sellerFeePercent={0}")
+    @ParameterizedTest(name = "sellerAppFeePercent={0}")
     @CsvSource({"-1", "-2147483648", "101", "2147483647"})
-    void constructor_shouldReject_whenSellerFeePercentOutOfRange(int sellerFeePercent) {
-        SellToPrivateStoreCommand.Builder builder = valid().sellerFeePercent(sellerFeePercent);
+    void constructor_shouldReject_whenSellerAppFeePercentOutOfRange(int sellerAppFeePercent) {
+        SellToPrivateStoreCommand.Builder builder = valid().sellerAppFeePercent(sellerAppFeePercent);
         assertThrows(IllegalArgumentException.class, builder::build);
     }
 
-    @ParameterizedTest(name = "sellerFeePercent={0}")
+    @ParameterizedTest(name = "sellerAppFeePercent={0}")
     @CsvSource({"0", "75", "100"})
-    void constructor_shouldAccept_whenSellerFeePercentInRange(int sellerFeePercent) {
+    void constructor_shouldAccept_whenSellerAppFeePercentInRange(int sellerAppFeePercent) {
         SellToPrivateStoreCommand command =
-                valid().sellerFeePercent(sellerFeePercent).build();
-        assertEquals(sellerFeePercent, command.getSellerFeePercent().intValue());
+                valid().sellerAppFeePercent(sellerAppFeePercent).build();
+        assertEquals(sellerAppFeePercent, command.getSellerAppFeePercent().intValue());
     }
 
     static Stream<Arguments> blankMailText() {

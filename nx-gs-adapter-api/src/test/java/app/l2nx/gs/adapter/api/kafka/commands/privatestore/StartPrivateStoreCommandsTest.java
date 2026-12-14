@@ -48,34 +48,34 @@ class StartPrivateStoreCommandsTest {
     }
 
     @Nested
-    class SellerFeePercent {
+    class SellerAppFeePercent {
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("app.l2nx.gs.adapter.api.kafka.commands.privatestore.StartPrivateStoreCommandsTest#constructors")
-        void getSellerFeePercent_shouldBeNull_whenAbsent(String name, Function<List<SellLine>, Object> constructor) {
+        void getSellerAppFeePercent_shouldBeNull_whenAbsent(String name, Function<List<SellLine>, Object> constructor) {
             StartPrivateStoreSellingCommand actual =
                     (StartPrivateStoreSellingCommand) constructor.apply(Collections.singletonList(LINE_1));
 
-            assertNull(actual.getSellerFeePercent());
+            assertNull(actual.getSellerAppFeePercent());
         }
 
         @Test
-        void constructor_shouldKeepSellerFeePercent_whenHundred() {
+        void constructor_shouldKeepSellerAppFeePercent_whenHundred() {
             StartPrivateStoreSellCommand actual = new StartPrivateStoreSellCommand(
                     1, null, Collections.singletonList(LINE_1), 100, null, false, null, KEY, TestInitiators.USER);
 
-            assertEquals(Integer.valueOf(100), actual.getSellerFeePercent());
+            assertEquals(Integer.valueOf(100), actual.getSellerAppFeePercent());
         }
 
-        @ParameterizedTest(name = "sellerFeePercent={0}")
+        @ParameterizedTest(name = "sellerAppFeePercent={0}")
         @ValueSource(ints = {-1, Integer.MIN_VALUE, 101, Integer.MAX_VALUE})
-        void constructor_shouldReject_whenSellerFeePercentOutOfRange(int sellerFeePercent) {
+        void constructor_shouldReject_whenSellerAppFeePercentOutOfRange(int sellerAppFeePercent) {
             List<SellLine> lines = Collections.singletonList(LINE_1);
 
             assertThrows(
                     IllegalArgumentException.class,
                     () -> new StartPrivateStorePackageSellCommand(
-                            1, null, lines, sellerFeePercent, null, false, null, KEY, TestInitiators.USER));
+                            1, null, lines, sellerAppFeePercent, null, false, null, KEY, TestInitiators.USER));
         }
     }
 
@@ -109,7 +109,7 @@ class StartPrivateStoreCommandsTest {
     class Wire {
 
         private static final String SELL_JSON = "{\"characterId\":1,\"title\":\"t\","
-                + "\"lines\":[{\"itemId\":1,\"count\":1,\"priceAdena\":100}],\"sellerFeePercent\":5,"
+                + "\"lines\":[{\"itemId\":1,\"count\":1,\"priceAdena\":100}],\"sellerAppFeePercent\":5,"
                 + "\"offlineAllowed\":true,\"ownerVerified\":true,\"deadline\":\"2026-08-11T12:00:00Z\","
                 + "\"idempotencyKey\":\"5b1f3c2e-0000-4000-8000-000000000001\",\"initiator\":"
                 + TestInitiators.USER_JSON + "}";

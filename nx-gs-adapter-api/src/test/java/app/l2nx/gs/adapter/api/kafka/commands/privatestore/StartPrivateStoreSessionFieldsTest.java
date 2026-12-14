@@ -53,7 +53,7 @@ class StartPrivateStoreSessionFieldsTest {
     void toBuilder_shouldRoundtripAllFields_forBothSubclasses() {
         StartPrivateStoreSellCommand minimal = sell().build();
         StartPrivateStoreSellCommand sell = sell().title("WTS")
-                .sellerFeePercent(5)
+                .sellerAppFeePercent(5)
                 .offlineAllowed(true)
                 .ownerVerified(true)
                 .deadline(DEADLINE)
@@ -62,7 +62,7 @@ class StartPrivateStoreSessionFieldsTest {
                 .characterId(5_000_000_000L)
                 .title("WTS")
                 .lines(Collections.singletonList(LINE))
-                .sellerFeePercent(5)
+                .sellerAppFeePercent(5)
                 .offlineAllowed(true)
                 .ownerVerified(true)
                 .deadline(DEADLINE)
@@ -83,14 +83,14 @@ class StartPrivateStoreSessionFieldsTest {
         assertEquals(5_000_000_000L, packageSell.getCharacterId());
         assertEquals("WTS", packageSell.getTitle());
         assertEquals(Collections.singletonList(LINE), packageSell.getLines());
-        assertEquals(5, packageSell.getSellerFeePercent());
+        assertEquals(5, packageSell.getSellerAppFeePercent());
         assertTrue(packageSell.getOfflineAllowed());
         assertTrue(packageSell.isOwnerVerified());
         assertEquals(DEADLINE, packageSell.getDeadline());
         assertEquals(KEY, packageSell.getIdempotencyKey());
         assertEquals("WTS", sell.getTitle());
         assertEquals(Collections.singletonList(LINE), sell.getLines());
-        assertEquals(5, sell.getSellerFeePercent());
+        assertEquals(5, sell.getSellerAppFeePercent());
     }
 
     @ParameterizedTest(name = "[{0}] -> {1}")

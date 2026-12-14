@@ -1,5 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.commands.mail;
 
+import app.l2nx.gs.adapter.api.domain.fee.Fee;
 import app.l2nx.gs.adapter.api.kafka.events.mail.MailItemMovement;
 import java.util.List;
 import java.util.Objects;
@@ -14,20 +15,23 @@ public final class AcceptMailResult {
     private final long mailId;
     private final List<MailItemMovement> items;
     private final long codPaidAdena;
-    private final long receiveFeeAdena;
+    private final @Nullable Fee gameFee;
+    private final @Nullable Fee appFee;
 
     public AcceptMailResult(
-            long mailId, @Nullable List<MailItemMovement> items, long codPaidAdena, long receiveFeeAdena) {
+            long mailId,
+            @Nullable List<MailItemMovement> items,
+            long codPaidAdena,
+            @Nullable Fee gameFee,
+            @Nullable Fee appFee) {
         if (codPaidAdena < 0) {
             throw new IllegalArgumentException("codPaidAdena must be >= 0 (got " + codPaidAdena + ")");
-        }
-        if (receiveFeeAdena < 0) {
-            throw new IllegalArgumentException("receiveFeeAdena must be >= 0 (got " + receiveFeeAdena + ")");
         }
         this.mailId = mailId;
         this.items = MailLists.freeze(items);
         this.codPaidAdena = codPaidAdena;
-        this.receiveFeeAdena = receiveFeeAdena;
+        this.gameFee = gameFee;
+        this.appFee = appFee;
     }
 
     public long getMailId() {
@@ -39,12 +43,19 @@ public final class AcceptMailResult {
         return items;
     }
 
+    /** Cash on delivery paid to the sender: a payment, not a fee. */
     public long getCodPaidAdena() {
         return codPaidAdena;
     }
 
-    public long getReceiveFeeAdena() {
-        return receiveFeeAdena;
+    /** The game's own receive fee the host charged; {@code null} when the game took none. */
+    public @Nullable Fee getGameFee() {
+        return gameFee;
+    }
+
+    /** The app's accept fee taken with this accept; {@code null} when none was taken. */
+    public @Nullable Fee getAppFee() {
+        return appFee;
     }
 
     public Builder toBuilder() {
@@ -52,7 +63,8 @@ public final class AcceptMailResult {
                 .mailId(mailId)
                 .items(items)
                 .codPaidAdena(codPaidAdena)
-                .receiveFeeAdena(receiveFeeAdena);
+                .gameFee(gameFee)
+                .appFee(appFee);
     }
 
     public static Builder builder() {
@@ -66,13 +78,14 @@ public final class AcceptMailResult {
         AcceptMailResult that = (AcceptMailResult) o;
         return mailId == that.mailId
                 && codPaidAdena == that.codPaidAdena
-                && receiveFeeAdena == that.receiveFeeAdena
-                && Objects.equals(items, that.items);
+                && Objects.equals(items, that.items)
+                && Objects.equals(gameFee, that.gameFee)
+                && Objects.equals(appFee, that.appFee);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mailId, items, codPaidAdena, receiveFeeAdena);
+        return Objects.hash(mailId, items, codPaidAdena, gameFee, appFee);
     }
 
     @Override
@@ -80,14 +93,16 @@ public final class AcceptMailResult {
         return "AcceptMailResult[mailId=" + mailId
                 + ", items=" + items
                 + ", codPaidAdena=" + codPaidAdena
-                + ", receiveFeeAdena=" + receiveFeeAdena + "]";
+                + ", gameFee=" + gameFee
+                + ", appFee=" + appFee + "]";
     }
 
     public static final class Builder {
         private long mailId;
         private @Nullable List<MailItemMovement> items;
         private long codPaidAdena;
-        private long receiveFeeAdena;
+        private @Nullable Fee gameFee;
+        private @Nullable Fee appFee;
 
         public Builder mailId(long mailId) {
             this.mailId = mailId;
@@ -104,13 +119,18 @@ public final class AcceptMailResult {
             return this;
         }
 
-        public Builder receiveFeeAdena(long receiveFeeAdena) {
-            this.receiveFeeAdena = receiveFeeAdena;
+        public Builder gameFee(@Nullable Fee gameFee) {
+            this.gameFee = gameFee;
+            return this;
+        }
+
+        public Builder appFee(@Nullable Fee appFee) {
+            this.appFee = appFee;
             return this;
         }
 
         public AcceptMailResult build() {
-            return new AcceptMailResult(mailId, items, codPaidAdena, receiveFeeAdena);
+            return new AcceptMailResult(mailId, items, codPaidAdena, gameFee, appFee);
         }
     }
 }

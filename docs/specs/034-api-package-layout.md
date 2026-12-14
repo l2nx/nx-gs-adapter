@@ -53,7 +53,7 @@ the slice's contract from its supporting types. The same smell exists inside cor
   | `kafka.commands.ban`           | `WellKnownBanSubjectTypes`, `WellKnownBanTypes`                                                                                                      |
   | `kafka.commands.mail`          | `ItemDeliveryError`, `MailItem`                                                                                                                      |
   | `kafka.commands.captcha` (new) | `CaptchaRoundResult`, `WellKnownCaptchaOutcomes`                                                                                                     |
-  | `kafka.events.privatestore`    | `SellStoreLine`, `BuyStoreLine`, `StoreState`, `TradeLine`, `PrivateStoreSide`, `PrivateStoreMetadataKey`, `PrivateStoreMetadata`, `PrivateStoreFee` |
+  | `kafka.events.privatestore`    | `SellStoreLine`, `BuyStoreLine`, `StoreState`, `TradeLine`, `PrivateStoreSide`, `PrivateStoreMetadataKey`, `PrivateStoreMetadata` |
   | `kafka.events.premiumpurchase` | `Payment`, `PurchaseItem`, `PurchaseService`, `PremiumService`                                                                                    |
   | `kafka.events.olympiad`        | `OlympiadGameType`, `OlympiadMatchReason`, `OlympiadMatchResult`                                                                                     |
   | `kafka.events.character`       | `KillerType` (later moved to `domain.world`, [`014`](014-events-npc.md)), `PvpKillType`, `PvpKillContext`, `LogoutReason`, `SessionSource` (lenient `fromToken`) |
