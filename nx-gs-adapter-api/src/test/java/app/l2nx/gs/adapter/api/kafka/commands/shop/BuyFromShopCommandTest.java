@@ -63,6 +63,7 @@ class BuyFromShopCommandTest {
                 .expectedIngredients(Collections.singletonList(ADENA))
                 .appFeePercent(5)
                 .acceptedAppFee(Fee.of(57, 1_200L))
+                .acceptedGameFee(Fee.of(57, 300L))
                 .ownerVerified(true)
                 .deadline(DEADLINE)
                 .idempotencyKey(KEY)
@@ -84,6 +85,7 @@ class BuyFromShopCommandTest {
                                 .count(10L)
                                 .build()))
                 .appFee(Fee.of(57, 1_200L))
+                .gameFee(Fee.of(57, 300L))
                 .received(Collections.singletonList(
                         ReceivedLine.builder().item(SWORD).count(2L).build()));
     }
@@ -159,11 +161,15 @@ class BuyFromShopCommandTest {
 
         @Test
         void build_shouldAccept_whenNoFeeWasShownOrCharged() {
-            BuyFromShopCommand actual =
-                    command().appFeePercent(0).acceptedAppFee(null).build();
+            BuyFromShopCommand actual = command()
+                    .appFeePercent(0)
+                    .acceptedAppFee(null)
+                    .acceptedGameFee(null)
+                    .build();
 
             assertEquals(Integer.valueOf(0), actual.getAppFeePercent());
             assertNull(actual.getAcceptedAppFee());
+            assertNull(actual.getAcceptedGameFee());
         }
 
         @Test
@@ -183,6 +189,7 @@ class BuyFromShopCommandTest {
             assertEquals(Collections.singletonList(ADENA), expected.getExpectedIngredients());
             assertEquals(Integer.valueOf(5), expected.getAppFeePercent());
             assertEquals(Fee.of(57, 1_200L), expected.getAcceptedAppFee());
+            assertEquals(Fee.of(57, 300L), expected.getAcceptedGameFee());
             assertTrue(expected.isOwnerVerified());
             assertTrue(expected.ownerScoped());
             assertEquals(DEADLINE, expected.getDeadline());
@@ -209,6 +216,7 @@ class BuyFromShopCommandTest {
             assertNull(expected.getPaid().get(1).getItem());
             assertEquals(PointsType.FAME, expected.getPaid().get(1).getPointsType());
             assertEquals(Fee.of(57, 1_200L), expected.getAppFee());
+            assertEquals(Fee.of(57, 300L), expected.getGameFee());
             assertEquals(SWORD, expected.getReceived().get(0).getItem());
             assertEquals(expected, expected.toBuilder().build());
             assertEquals(expected, GSON.fromJson(GSON.toJson(expected), BuyFromShopResult.class));
@@ -217,10 +225,12 @@ class BuyFromShopCommandTest {
         @Test
         void build_shouldAccept_whenNoFeeAndNothingRolled() {
             BuyFromShopResult actual = result().appFee(null)
+                    .gameFee(null)
                     .received(Collections.<ReceivedLine>emptyList())
                     .build();
 
             assertNull(actual.getAppFee());
+            assertNull(actual.getGameFee());
             assertEquals(Collections.emptyList(), actual.getReceived());
         }
 
@@ -265,6 +275,7 @@ class BuyFromShopCommandTest {
                     "ENTRY_NOT_FOUND",
                     "PRICE_CHANGED",
                     "INSUFFICIENT_FEE",
+                    "GAME_FEE_REQUIRED",
                     "NOT_ENOUGH_ADENA",
                     "NOT_ENOUGH_ITEMS",
                     "STOCK_EXHAUSTED",
@@ -289,6 +300,7 @@ class BuyFromShopCommandTest {
         void extensionKeys_shouldBeTheWireNames() {
             assertEquals("reason", BuyFromShopRefusal.REASON);
             assertEquals("appFee", BuyFromShopRefusal.APP_FEE);
+            assertEquals("gameFee", BuyFromShopRefusal.GAME_FEE);
         }
     }
 }

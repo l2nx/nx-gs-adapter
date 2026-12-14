@@ -11,4 +11,7 @@ public final class BuyFromShopRefusal {
 
     /** With {@code INSUFFICIENT_FEE}: the fee the purchase requires, a {@link Fee} object. */
     public static final String APP_FEE = "appFee";
+
+    /** With {@code GAME_FEE_REQUIRED}: the game tax the purchase requires, a {@link Fee} object. */
+    public static final String GAME_FEE = "gameFee";
 }

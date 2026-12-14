@@ -26,6 +26,7 @@ public final class BuyFromShopCommand implements OwnerVerified, NxCommand<BuyFro
     private final List<ShopIngredient> expectedIngredients;
     private final Integer appFeePercent;
     private final @Nullable Fee acceptedAppFee;
+    private final @Nullable Fee acceptedGameFee;
     private final boolean ownerVerified;
     private final Instant deadline;
     private final UUID idempotencyKey;
@@ -40,6 +41,7 @@ public final class BuyFromShopCommand implements OwnerVerified, NxCommand<BuyFro
             List<ShopIngredient> expectedIngredients,
             Integer appFeePercent,
             @Nullable Fee acceptedAppFee,
+            @Nullable Fee acceptedGameFee,
             boolean ownerVerified,
             Instant deadline,
             UUID idempotencyKey,
@@ -64,6 +66,7 @@ public final class BuyFromShopCommand implements OwnerVerified, NxCommand<BuyFro
         this.expectedIngredients = ShopArguments.freezeNonEmpty(expectedIngredients, "expectedIngredients");
         this.appFeePercent = appFeePercent;
         this.acceptedAppFee = acceptedAppFee;
+        this.acceptedGameFee = acceptedGameFee;
         this.ownerVerified = ownerVerified;
         this.deadline = Objects.requireNonNull(deadline, "deadline");
         this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
@@ -112,6 +115,14 @@ public final class BuyFromShopCommand implements OwnerVerified, NxCommand<BuyFro
         return acceptedAppFee;
     }
 
+    /**
+     * The most game tax the player consented to; null when the app showed none. A higher tax is refused with
+     * GAME_FEE_REQUIRED, never charged.
+     */
+    public @Nullable Fee getAcceptedGameFee() {
+        return acceptedGameFee;
+    }
+
     /** {@code true} relaxes only a lock on a paid item, as the rail allows. */
     @Override
     public boolean isOwnerVerified() {
@@ -143,6 +154,7 @@ public final class BuyFromShopCommand implements OwnerVerified, NxCommand<BuyFro
                 .expectedIngredients(expectedIngredients)
                 .appFeePercent(appFeePercent)
                 .acceptedAppFee(acceptedAppFee)
+                .acceptedGameFee(acceptedGameFee)
                 .ownerVerified(ownerVerified)
                 .deadline(deadline)
                 .idempotencyKey(idempotencyKey)
@@ -167,6 +179,7 @@ public final class BuyFromShopCommand implements OwnerVerified, NxCommand<BuyFro
                 && Objects.equals(expectedIngredients, that.expectedIngredients)
                 && Objects.equals(appFeePercent, that.appFeePercent)
                 && Objects.equals(acceptedAppFee, that.acceptedAppFee)
+                && Objects.equals(acceptedGameFee, that.acceptedGameFee)
                 && Objects.equals(deadline, that.deadline)
                 && Objects.equals(idempotencyKey, that.idempotencyKey)
                 && Objects.equals(initiator, that.initiator);
@@ -183,6 +196,7 @@ public final class BuyFromShopCommand implements OwnerVerified, NxCommand<BuyFro
                 expectedIngredients,
                 appFeePercent,
                 acceptedAppFee,
+                acceptedGameFee,
                 ownerVerified,
                 deadline,
                 idempotencyKey,
@@ -199,6 +213,7 @@ public final class BuyFromShopCommand implements OwnerVerified, NxCommand<BuyFro
                 + ", expectedIngredients=" + expectedIngredients
                 + ", appFeePercent=" + appFeePercent
                 + ", acceptedAppFee=" + acceptedAppFee
+                + ", acceptedGameFee=" + acceptedGameFee
                 + ", ownerVerified=" + ownerVerified
                 + ", deadline=" + deadline
                 + ", idempotencyKey=" + idempotencyKey
@@ -214,6 +229,7 @@ public final class BuyFromShopCommand implements OwnerVerified, NxCommand<BuyFro
         private @Nullable List<ShopIngredient> expectedIngredients;
         private @Nullable Integer appFeePercent;
         private @Nullable Fee acceptedAppFee;
+        private @Nullable Fee acceptedGameFee;
         private boolean ownerVerified;
         private @Nullable Instant deadline;
         private @Nullable UUID idempotencyKey;
@@ -259,6 +275,11 @@ public final class BuyFromShopCommand implements OwnerVerified, NxCommand<BuyFro
             return this;
         }
 
+        public Builder acceptedGameFee(@Nullable Fee acceptedGameFee) {
+            this.acceptedGameFee = acceptedGameFee;
+            return this;
+        }
+
         public Builder ownerVerified(boolean ownerVerified) {
             this.ownerVerified = ownerVerified;
             return this;
@@ -289,6 +310,7 @@ public final class BuyFromShopCommand implements OwnerVerified, NxCommand<BuyFro
                     expectedIngredients,
                     appFeePercent,
                     acceptedAppFee,
+                    acceptedGameFee,
                     ownerVerified,
                     deadline,
                     idempotencyKey,

@@ -1598,9 +1598,9 @@ characters of the account missing from it as deleted.
 `UNSUPPORTED_COMMAND`. Full contract, reasons and host semantics: [`buy-from-shop.md`](buy-from-shop.md).
 
 **Inputs:** `characterId`, `shopType`, `shopId`, `entryId`, `count`, `expectedIngredients`, `appFeePercent`,
-`acceptedAppFee`, `ownerVerified`, `deadline`, `idempotencyKey` (R2).
+`acceptedAppFee`, `acceptedGameFee`, `ownerVerified`, `deadline`, `idempotencyKey` (R2).
 
-**Result** (`BuyFromShopResult`): `paid`, `appFee`, `received` (R4).
+**Result** (`BuyFromShopResult`): `paid`, `appFee`, `gameFee`, `received` (R4).
 
 **Errors:** `VALIDATION_FAILED`, `NOT_FOUND`, `INVALID_STATE`, `FORBIDDEN`, `COMMAND_EXPIRED`,
 `UNSUPPORTED_COMMAND`, each non-OK reply with a `ShopPurchaseRefusalReason` in `REASON` (R5).

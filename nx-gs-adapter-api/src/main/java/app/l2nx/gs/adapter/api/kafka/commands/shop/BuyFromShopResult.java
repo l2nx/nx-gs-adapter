@@ -12,15 +12,18 @@ public final class BuyFromShopResult {
 
     private final List<PaidLine> paid;
     private final @Nullable Fee appFee;
+    private final @Nullable Fee gameFee;
     private final List<ReceivedLine> received;
 
-    public BuyFromShopResult(List<PaidLine> paid, @Nullable Fee appFee, List<ReceivedLine> received) {
+    public BuyFromShopResult(
+            List<PaidLine> paid, @Nullable Fee appFee, @Nullable Fee gameFee, List<ReceivedLine> received) {
         this.paid = ShopArguments.freeze(paid, "paid");
         this.appFee = appFee;
+        this.gameFee = gameFee;
         this.received = ShopArguments.freeze(received, "received");
     }
 
-    /** Fee excluded; empty when every ingredient is only held. */
+    /** Game tax and app fee excluded; empty when every ingredient is only held. */
     public List<PaidLine> getPaid() {
         return paid;
     }
@@ -30,13 +33,18 @@ public final class BuyFromShopResult {
         return appFee;
     }
 
+    /** Every tax the game charged on the purchase, as in its own window; null when none. */
+    public @Nullable Fee getGameFee() {
+        return gameFee;
+    }
+
     /** A product with a chance appears only when it was rolled. */
     public List<ReceivedLine> getReceived() {
         return received;
     }
 
     public Builder toBuilder() {
-        return new Builder().paid(paid).appFee(appFee).received(received);
+        return new Builder().paid(paid).appFee(appFee).gameFee(gameFee).received(received);
     }
 
     public static Builder builder() {
@@ -50,22 +58,25 @@ public final class BuyFromShopResult {
         BuyFromShopResult that = (BuyFromShopResult) o;
         return Objects.equals(paid, that.paid)
                 && Objects.equals(appFee, that.appFee)
+                && Objects.equals(gameFee, that.gameFee)
                 && Objects.equals(received, that.received);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(paid, appFee, received);
+        return Objects.hash(paid, appFee, gameFee, received);
     }
 
     @Override
     public String toString() {
-        return "BuyFromShopResult[paid=" + paid + ", appFee=" + appFee + ", received=" + received + "]";
+        return "BuyFromShopResult[paid=" + paid + ", appFee=" + appFee + ", gameFee=" + gameFee + ", received="
+                + received + "]";
     }
 
     public static final class Builder {
         private @Nullable List<PaidLine> paid;
         private @Nullable Fee appFee;
+        private @Nullable Fee gameFee;
         private @Nullable List<ReceivedLine> received;
 
         public Builder paid(@Nullable List<PaidLine> paid) {
@@ -78,13 +89,18 @@ public final class BuyFromShopResult {
             return this;
         }
 
+        public Builder gameFee(@Nullable Fee gameFee) {
+            this.gameFee = gameFee;
+            return this;
+        }
+
         public Builder received(@Nullable List<ReceivedLine> received) {
             this.received = received;
             return this;
         }
 
         public BuyFromShopResult build() {
-            return new BuyFromShopResult(paid, appFee, received);
+            return new BuyFromShopResult(paid, appFee, gameFee, received);
         }
     }
 }

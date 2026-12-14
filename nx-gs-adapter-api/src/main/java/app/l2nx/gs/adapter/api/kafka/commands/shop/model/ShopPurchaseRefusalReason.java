@@ -48,6 +48,9 @@ public enum ShopPurchaseRefusalReason {
     /** The required fee exceeds {@code acceptedAppFee}; a {@code null} accepts no fee. */
     INSUFFICIENT_FEE,
 
+    /** Consent to the game's tax is missing or below it; the tax is under {@link BuyFromShopRefusal#GAME_FEE}. */
+    GAME_FEE_REQUIRED,
+
     NOT_ENOUGH_ADENA,
 
     NOT_ENOUGH_ITEMS,
