@@ -95,6 +95,7 @@ its snapshot accessor and primary-key extractor, so adding an entity is one regi
 | `enchantscroll`           | `EnchantScrollProvider`           | `scroll.itemTemplateId`                |
 | `enchantsupportitem`      | `EnchantSupportItemProvider`      | `supportItem.itemTemplateId`           |
 | `attributestone`          | `AttributeStoneProvider`          | `stone.itemTemplateId`                 |
+| `shop`                    | `ShopProvider`                    | `type` and `id` as `TYPE:id`           |
 
 The `location` entity (world places: tree, levels, marker, pieces as polygon rings with a Z slice, keyed by the
 writer's source keys) is specified in [`location-contract.md`](location-contract.md); the platform applies its snapshot
@@ -690,6 +691,7 @@ None.
   [`enchant-contract.md`](enchant-contract.md)
 - Attribute stone registry contract (`attributestone`, the `ATTRIBUTE_STONE` subtype rule):
   [`attribute-stone-contract.md`](attribute-stone-contract.md)
+- Shop catalog contract (`shop`: multisell, buy list, limit shop, openers): [`shop-contract.md`](shop-contract.md)
 - Issue: [l2nx/nx-gs-adapter#8](https://github.com/l2nx/nx-gs-adapter/issues/8)
 - `docs/specs/023-platform-sync-fixes-2026-06.md` — Fix ③, the gear-score deploy gap that first
   shipped the `gearscore` entity (`gd-sync/v0.10.0`); a version-skew incident, not a design record.
