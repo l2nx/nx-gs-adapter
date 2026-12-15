@@ -7,7 +7,7 @@
 > `UNSUPPORTED_COMMAND`). The embedded host's handler, the platform endpoint, its sale rule and the app screen are the
 > next delivery of the epic.
 >
-> Counterparts: `nx-gamedata/docs/specs/036-shops.md` (the catalog the app shows),
+> Counterparts: `nx-gamedata/openspec/specs/shops/spec.md` (the catalog the app shows),
 > [`../030-gamedata-sync/shop-contract.md`](../030-gamedata-sync/shop-contract.md) (the `shop` entity and the shared
 > `domain.shop` types), `nx-pulse/docs/specs/001-headless-sessions/` (the headless executor).
 >
