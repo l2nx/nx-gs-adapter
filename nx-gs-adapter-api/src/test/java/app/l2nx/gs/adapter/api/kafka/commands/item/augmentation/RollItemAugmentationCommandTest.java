@@ -33,6 +33,7 @@ class RollItemAugmentationCommandTest {
 
     private static final Instant DEADLINE = Instant.parse("2026-12-17T12:00:30Z");
     private static final Instant OBSERVED_AT = Instant.parse("2026-12-17T12:00:01Z");
+    private static final Instant EXPIRES_AT = Instant.parse("2026-12-17T12:05:01Z");
     private static final UUID KEY = UUID.fromString("7c2e5a1b-3d4f-4a6b-9c8d-2e3f4a5b6c7d");
     private static final ItemAugmentation PREVIOUS = new ItemAugmentation(16_001, 16_500);
     private static final ItemAugmentation DRAWN = new ItemAugmentation(16_002, null);
@@ -74,7 +75,8 @@ class RollItemAugmentationCommandTest {
                         .build()))
                 .deletedItemIds(Collections.singletonList(268_512_090L))
                 .received(Collections.<ReceivedItem>emptyList())
-                .observedAt(OBSERVED_AT);
+                .observedAt(OBSERVED_AT)
+                .candidateExpiresAt(EXPIRES_AT);
     }
 
     static Stream<Arguments> invalid() {
@@ -142,7 +144,15 @@ class RollItemAugmentationCommandTest {
                 invalid(
                         "null observedAt",
                         NullPointerException.class,
-                        () -> result().observedAt(null).build()));
+                        () -> result().observedAt(null).build()),
+                invalid(
+                        "CANDIDATE without candidateExpiresAt",
+                        IllegalArgumentException.class,
+                        () -> result().candidateExpiresAt(null).build()),
+                invalid(
+                        "APPLIED with candidateExpiresAt",
+                        IllegalArgumentException.class,
+                        () -> result().outcome(AugmentationRollOutcome.APPLIED).build()));
     }
 
     private static Arguments invalid(String name, Class<? extends Exception> expected, Executable build) {
@@ -207,6 +217,7 @@ class RollItemAugmentationCommandTest {
             assertEquals(Collections.singletonList(268_512_090L), expected.getDeletedItemIds());
             assertEquals(Collections.emptyList(), expected.getReceived());
             assertEquals(OBSERVED_AT, expected.getObservedAt());
+            assertEquals(EXPIRES_AT, expected.getCandidateExpiresAt());
             assertEquals(expected, expected.toBuilder().build());
             assertEquals(expected, GSON.fromJson(GSON.toJson(expected), RollItemAugmentationResult.class));
         }
@@ -217,11 +228,13 @@ class RollItemAugmentationCommandTest {
                     .previousAugmentation(null)
                     .appFee(null)
                     .gameFee(null)
+                    .candidateExpiresAt(null)
                     .build();
 
             assertNull(actual.getPreviousAugmentation());
             assertNull(actual.getAppFee());
             assertNull(actual.getGameFee());
+            assertNull(actual.getCandidateExpiresAt());
         }
 
         @Test

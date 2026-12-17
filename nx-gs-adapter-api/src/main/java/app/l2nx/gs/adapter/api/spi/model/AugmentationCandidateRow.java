@@ -1,6 +1,8 @@
 package app.l2nx.gs.adapter.api.spi.model;
 
 import app.l2nx.gs.adapter.api.domain.item.ItemAugmentation;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -17,6 +19,7 @@ public final class AugmentationCandidateRow {
     private final @Nullable ItemAugmentation previousAugmentation;
     private final ItemAugmentation augmentation;
     private final String rollKey;
+    private final Instant rolledAt;
 
     private AugmentationCandidateRow(Builder b) {
         this.characterId = requirePositive(b.characterId, "characterId");
@@ -29,6 +32,7 @@ public final class AugmentationCandidateRow {
         if (rollKey.trim().isEmpty()) {
             throw new IllegalArgumentException("rollKey must not be blank");
         }
+        this.rolledAt = Objects.requireNonNull(b.rolledAt, "rolledAt").truncatedTo(ChronoUnit.SECONDS);
     }
 
     private static long requirePositive(long value, String field) {
@@ -71,6 +75,14 @@ public final class AugmentationCandidateRow {
         return rollKey;
     }
 
+    /**
+     * The host's clock at the roll, truncated to whole seconds: the MySQL family column keeps no fraction, and
+     * {@code find} must return what was written.
+     */
+    public Instant getRolledAt() {
+        return rolledAt;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -82,7 +94,8 @@ public final class AugmentationCandidateRow {
                 && lifeStoneItemTemplateId == that.lifeStoneItemTemplateId
                 && Objects.equals(previousAugmentation, that.previousAugmentation)
                 && augmentation.equals(that.augmentation)
-                && rollKey.equals(that.rollKey);
+                && rollKey.equals(that.rollKey)
+                && rolledAt.equals(that.rolledAt);
     }
 
     @Override
@@ -94,7 +107,8 @@ public final class AugmentationCandidateRow {
                 lifeStoneItemTemplateId,
                 previousAugmentation,
                 augmentation,
-                rollKey);
+                rollKey,
+                rolledAt);
     }
 
     @Override
@@ -105,7 +119,8 @@ public final class AugmentationCandidateRow {
                 + ", lifeStoneItemTemplateId=" + lifeStoneItemTemplateId
                 + ", previousAugmentation=" + previousAugmentation
                 + ", augmentation=" + augmentation
-                + ", rollKey=" + rollKey + "]";
+                + ", rollKey=" + rollKey
+                + ", rolledAt=" + rolledAt + "]";
     }
 
     public static final class Builder {
@@ -116,6 +131,7 @@ public final class AugmentationCandidateRow {
         private @Nullable ItemAugmentation previousAugmentation;
         private @Nullable ItemAugmentation augmentation;
         private @Nullable String rollKey;
+        private @Nullable Instant rolledAt;
 
         private Builder() {}
 
@@ -151,6 +167,11 @@ public final class AugmentationCandidateRow {
 
         public Builder rollKey(@Nullable String rollKey) {
             this.rollKey = rollKey;
+            return this;
+        }
+
+        public Builder rolledAt(@Nullable Instant rolledAt) {
+            this.rolledAt = rolledAt;
             return this;
         }
 

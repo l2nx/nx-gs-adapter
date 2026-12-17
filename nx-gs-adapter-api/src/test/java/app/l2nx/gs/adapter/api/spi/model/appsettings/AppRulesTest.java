@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.l2nx.gs.adapter.api.kafka.events.chat.model.ChatChannel;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -91,6 +92,12 @@ class AppRulesTest {
                         "attribute attempt fee enabled without values",
                         b -> b.character(c -> c.itemAttribute(ia -> ia.attemptFee(f -> f.enabled(true))))),
                 invalid(
+                        "augmentation candidate ttl 29 seconds",
+                        b -> b.character(c -> c.itemAugmentation(ia -> ia.candidateTtlSeconds(29)))),
+                invalid(
+                        "augmentation candidate ttl 3601 seconds",
+                        b -> b.character(c -> c.itemAugmentation(ia -> ia.candidateTtlSeconds(3601)))),
+                invalid(
                         "augmentation roll fee enabled without values",
                         b -> b.character(c -> c.itemAugmentation(ia -> ia.rollFee(f -> f.enabled(true))))),
                 invalid(
@@ -159,6 +166,9 @@ class AppRulesTest {
             assertDisabledFee(actual.character().itemAttribute().attemptFee());
             assertFalse(actual.character().itemAugmentation().enabled());
             assertDisabledFee(actual.character().itemAugmentation().rollFee());
+            assertEquals(
+                    Duration.ofSeconds(300),
+                    actual.character().itemAugmentation().candidateTtl());
             assertFalse(actual.chat().enabled());
             assertEquals(
                     EnumSet.of(ChatChannel.CLAN, ChatChannel.ALLIANCE, ChatChannel.PARTY, ChatChannel.WHISPER),
@@ -316,6 +326,12 @@ class AppRulesTest {
                                     .batchPauseMillis(RestoreRules.BATCH_PAUSE_MILLIS.min()))
                             .shutdown(sh -> sh.resultMillisPerSession(ShutdownRules.RESULT_MILLIS_PER_SESSION.min()))
                             .history(h -> h.retentionDays(HistoryRules.RETENTION_DAYS.min())))
+                    .character(c -> c.itemAugmentation(
+                            ia -> ia.candidateTtlSeconds(ItemAugmentationRules.CANDIDATE_TTL_SECONDS.min())))
+                    .build();
+            AppRules.builder()
+                    .character(c -> c.itemAugmentation(
+                            ia -> ia.candidateTtlSeconds(ItemAugmentationRules.CANDIDATE_TTL_SECONDS.max())))
                     .build();
         }
 
@@ -361,7 +377,8 @@ class AppRulesTest {
                                             f.enabled(true).itemTemplateId(57L).itemTemplateCount(10_000L)))
                             .itemAugmentation(ia -> ia.enabled(true)
                                     .rollFee(f ->
-                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(20_000L))))
+                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(20_000L))
+                                    .candidateTtlSeconds(120)))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.PARTY))
                             .offlineSendChannels(EnumSet.of(ChatChannel.WHISPER)))
@@ -419,6 +436,9 @@ class AppRulesTest {
             assertTrue(rollFee.enabled());
             assertEquals(Long.valueOf(57L), rollFee.itemTemplateId());
             assertEquals(Long.valueOf(20_000L), rollFee.itemTemplateCount());
+            assertEquals(
+                    Duration.ofSeconds(120),
+                    actual.character().itemAugmentation().candidateTtl());
             FeeRules sendFee = actual.mail().sendFee();
             assertTrue(sendFee.enabled());
             assertEquals(Long.valueOf(4037L), sendFee.itemTemplateId());

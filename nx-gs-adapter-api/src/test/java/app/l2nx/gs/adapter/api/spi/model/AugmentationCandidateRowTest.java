@@ -1,8 +1,10 @@
 package app.l2nx.gs.adapter.api.spi.model;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import app.l2nx.gs.adapter.api.domain.item.ItemAugmentation;
+import java.time.Instant;
 import java.util.stream.Stream;
 import nl.jqno.equalsverifier.EqualsVerifier;
 import nl.jqno.equalsverifier.Warning;
@@ -20,7 +22,8 @@ class AugmentationCandidateRowTest {
                 .itemTemplateId(81L)
                 .lifeStoneItemTemplateId(8_762L)
                 .augmentation(new ItemAugmentation(16_002, null))
-                .rollKey("7c2e5a1b-3d4f-4a6b-9c8d-2e3f4a5b6c7d");
+                .rollKey("7c2e5a1b-3d4f-4a6b-9c8d-2e3f4a5b6c7d")
+                .rolledAt(Instant.parse("2026-12-17T12:00:00Z"));
     }
 
     static Stream<Arguments> invalidRows() {
@@ -32,7 +35,8 @@ class AugmentationCandidateRowTest {
                         "lifeStoneItemTemplateId 0", IllegalArgumentException.class, row().lifeStoneItemTemplateId(0)),
                 Arguments.of("null augmentation", NullPointerException.class, row().augmentation(null)),
                 Arguments.of("null rollKey", NullPointerException.class, row().rollKey(null)),
-                Arguments.of("blank rollKey", IllegalArgumentException.class, row().rollKey("  ")));
+                Arguments.of("blank rollKey", IllegalArgumentException.class, row().rollKey("  ")),
+                Arguments.of("null rolledAt", NullPointerException.class, row().rolledAt(null)));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -40,6 +44,14 @@ class AugmentationCandidateRowTest {
     void build_shouldReject_whenTheRowIsInvalid(
             String name, Class<? extends Exception> expected, AugmentationCandidateRow.Builder builder) {
         assertThrows(expected, builder::build);
+    }
+
+    @Test
+    void build_shouldKeepWholeSecondsOfRolledAt() {
+        AugmentationCandidateRow actual =
+                row().rolledAt(Instant.parse("2026-12-17T12:00:00.987654321Z")).build();
+
+        assertEquals(Instant.parse("2026-12-17T12:00:00Z"), actual.getRolledAt());
     }
 
     @Test

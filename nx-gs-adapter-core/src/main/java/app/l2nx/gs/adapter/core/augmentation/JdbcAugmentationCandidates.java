@@ -15,6 +15,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,16 +54,15 @@ public final class JdbcAugmentationCandidates implements NxAugmentationCandidate
     @Override
     public void put(Connection con, AugmentationCandidateRow candidate) throws SQLException {
         sources.get();
-        Instant rolledAt = clock.instant();
         try (PreparedStatement ps = con.prepareStatement(postgres(con) ? UPSERT_POSTGRESQL : UPSERT_MYSQL_FAMILY)) {
             ps.setLong(1, candidate.getCharacterId());
-            bindValues(ps, 2, candidate, rolledAt);
-            bindValues(ps, 11, candidate, rolledAt);
+            bindValues(ps, 2, candidate);
+            bindValues(ps, 11, candidate);
             ps.executeUpdate();
         }
     }
 
-    private static void bindValues(PreparedStatement ps, int from, AugmentationCandidateRow candidate, Instant rolledAt)
+    private static void bindValues(PreparedStatement ps, int from, AugmentationCandidateRow candidate)
             throws SQLException {
         ItemAugmentation previous = candidate.getPreviousAugmentation();
         ps.setLong(from, candidate.getItemId());
@@ -73,7 +73,7 @@ public final class JdbcAugmentationCandidates implements NxAugmentationCandidate
         ps.setInt(from + 5, candidate.getAugmentation().getOption1Id());
         JdbcValues.setNullableInt(ps, from + 6, candidate.getAugmentation().getOption2Id());
         ps.setString(from + 7, candidate.getRollKey());
-        JdbcValues.setInstant(ps, from + 8, rolledAt);
+        JdbcValues.setInstant(ps, from + 8, candidate.getRolledAt());
     }
 
     private static boolean postgres(Connection con) throws SQLException {
@@ -86,7 +86,7 @@ public final class JdbcAugmentationCandidates implements NxAugmentationCandidate
         return JdbcTransactions.inOwnTx(sources.get(), con -> {
             try (PreparedStatement ps = con.prepareStatement("SELECT item_id, item_template_id,"
                     + " life_stone_item_template_id, previous_option1_id, previous_option2_id, option1_id, option2_id,"
-                    + " roll_key FROM " + TABLE + " WHERE character_id=?")) {
+                    + " roll_key, rolled_at FROM " + TABLE + " WHERE character_id=?")) {
                 ps.setLong(1, characterId);
                 try (ResultSet rs = ps.executeQuery()) {
                     return rs.next() ? row(characterId, rs) : null;
@@ -110,6 +110,7 @@ public final class JdbcAugmentationCandidates implements NxAugmentationCandidate
                 .augmentation(
                         new ItemAugmentation(rs.getInt("option1_id"), JdbcValues.getNullableInt(rs, "option2_id")))
                 .rollKey(rs.getString("roll_key"))
+                .rolledAt(JdbcValues.getInstant(rs, "rolled_at"))
                 .build();
     }
 
@@ -134,8 +135,8 @@ public final class JdbcAugmentationCandidates implements NxAugmentationCandidate
     }
 
     @Override
-    public int pruneOld() throws SQLException {
-        Instant cutoff = clock.instant().minus(RETENTION);
+    public int pruneOld(Duration age) throws SQLException {
+        Instant cutoff = clock.instant().minus(age);
         int pruned = JdbcTransactions.inOwnTx(sources.get(), con -> {
             List<String> openKeys = openReceiptKeys(con);
             StringBuilder sql = new StringBuilder("DELETE FROM " + TABLE + " WHERE rolled_at < ?");
@@ -155,7 +156,7 @@ public final class JdbcAugmentationCandidates implements NxAugmentationCandidate
             }
         });
         if (pruned > 0) {
-            log.info("pruned {} augmentation candidate(s) older than {} days", pruned, RETENTION.toDays());
+            log.info("pruned {} augmentation candidate(s) older than {} s", pruned, age.getSeconds());
         }
         return pruned;
     }

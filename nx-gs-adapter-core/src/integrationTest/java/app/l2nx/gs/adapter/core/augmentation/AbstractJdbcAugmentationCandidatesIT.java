@@ -31,6 +31,9 @@ abstract class AbstractJdbcAugmentationCandidatesIT {
 
     private static final Instant T0 = Instant.parse("2026-12-17T12:00:00Z");
     private static final long CHARACTER = 268_481_234L;
+    private static final Instant ROLLED_AT = T0.minusSeconds(42);
+
+    private static final Duration AGE = Duration.ofMinutes(5);
 
     private final Clock clock = Clock.fixed(T0, ZoneOffset.UTC);
     private JdbcConnectionSource source;
@@ -60,7 +63,8 @@ abstract class AbstractJdbcAugmentationCandidatesIT {
                 .lifeStoneItemTemplateId(8_762L)
                 .previousAugmentation(new ItemAugmentation(16_001, 16_500))
                 .augmentation(new ItemAugmentation(16_002, null))
-                .rollKey(rollKey);
+                .rollKey(rollKey)
+                .rolledAt(ROLLED_AT);
     }
 
     private void put(AugmentationCandidateRow row) throws SQLException {
@@ -115,6 +119,7 @@ abstract class AbstractJdbcAugmentationCandidatesIT {
                     .lifeStoneItemTemplateId(8_763L)
                     .previousAugmentation(new ItemAugmentation(16_003, null))
                     .augmentation(new ItemAugmentation(16_004, 16_600))
+                    .rolledAt(ROLLED_AT.plusSeconds(30))
                     .build();
 
             put(expected);
@@ -172,26 +177,24 @@ abstract class AbstractJdbcAugmentationCandidatesIT {
     @Nested
     class Prune {
 
-        private void rolledWithReceipt(JdbcAugmentationCandidates store, long characterId, boolean settled)
-                throws SQLException {
+        private void rolledWithReceipt(long characterId, Instant rolledAt, boolean settled) throws SQLException {
             String key = freshKey();
             receipts.claim(key, "RollItemAugmentationCommand", ReceiptClaim.ofClaimJson("{}"));
             if (settled) {
                 receipts.markOkOwnTx(key, 0L, "{}");
             }
-            inTx(con -> store.put(con, candidate(key).characterId(characterId).build()));
+            put(candidate(key).characterId(characterId).rolledAt(rolledAt).build());
         }
 
         @Test
-        void pruneOld_shouldDeleteOnlyOldRowsWhoseRollReceiptIsNotOpen() throws SQLException {
-            JdbcAugmentationCandidates late =
-                    new JdbcAugmentationCandidates(() -> source, Clock.offset(clock, Duration.ofDays(31)));
-            rolledWithReceipt(candidates, 1L, true);
-            rolledWithReceipt(candidates, 2L, false);
-            put(candidate(freshKey()).characterId(3L).build());
-            rolledWithReceipt(late, 4L, true);
+        void pruneOld_shouldDeleteOnlyRowsOlderThanTheAgeWhoseRollReceiptIsNotOpen() throws SQLException {
+            Instant older = T0.minus(AGE).minusSeconds(1);
+            rolledWithReceipt(1L, older, true);
+            rolledWithReceipt(2L, older, false);
+            put(candidate(freshKey()).characterId(3L).rolledAt(older).build());
+            rolledWithReceipt(4L, T0.minus(AGE).plusSeconds(1), true);
 
-            assertEquals(2, late.pruneOld());
+            assertEquals(2, candidates.pruneOld(AGE));
 
             assertNull(candidates.find(1L));
             assertEquals(2L, candidates.find(2L).getCharacterId());
@@ -216,11 +219,11 @@ abstract class AbstractJdbcAugmentationCandidatesIT {
                         + " NOT NULL");
             }
             try {
-                JdbcAugmentationCandidates late =
-                        new JdbcAugmentationCandidates(() -> source, Clock.offset(clock, Duration.ofDays(31)));
-                put(candidate(freshKey()).build());
+                put(candidate(freshKey())
+                        .rolledAt(T0.minus(AGE).minusSeconds(1))
+                        .build());
 
-                assertEquals(1, late.pruneOld());
+                assertEquals(1, candidates.pruneOld(AGE));
             } finally {
                 // The container is shared by the other tests: put the table's own collation back.
                 try (Connection con = source.getConnection();

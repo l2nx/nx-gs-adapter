@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class CheckRollItemAugmentationCommandTest {
 
     private static final Instant DEADLINE = Instant.parse("2026-12-17T12:00:30Z");
+    private static final Instant EXPIRES_AT = Instant.parse("2026-12-17T12:05:00Z");
     private static final ItemAugmentation CURRENT = new ItemAugmentation(16_001, 16_500);
     private static final ItemAugmentation PENDING = new ItemAugmentation(16_002, null);
     private static final Gson GSON = new GsonBuilder()
@@ -67,7 +68,8 @@ class CheckRollItemAugmentationCommandTest {
                 .itemId(268_512_001L)
                 .itemTemplateId(81L)
                 .previousAugmentation(CURRENT)
-                .augmentation(PENDING);
+                .augmentation(PENDING)
+                .expiresAt(EXPIRES_AT);
     }
 
     static Stream<Arguments> invalid() {
@@ -171,6 +173,10 @@ class CheckRollItemAugmentationCommandTest {
                         NullPointerException.class,
                         () -> candidate().augmentation(null).build()),
                 invalid(
+                        "candidate null expiresAt",
+                        NullPointerException.class,
+                        () -> candidate().expiresAt(null).build()),
+                invalid(
                         "material itemTemplateId 0",
                         IllegalArgumentException.class,
                         () -> new AugmentationMaterial(0L, 20L)),
@@ -253,6 +259,7 @@ class CheckRollItemAugmentationCommandTest {
             assertEquals(81L, actualCandidate.getItemTemplateId());
             assertEquals(CURRENT, actualCandidate.getPreviousAugmentation());
             assertEquals(PENDING, actualCandidate.getAugmentation());
+            assertEquals(EXPIRES_AT, actualCandidate.getExpiresAt());
             assertEquals(actualCandidate, actualCandidate.toBuilder().build());
             assertEquals(expected, GSON.fromJson(GSON.toJson(expected), CheckRollItemAugmentationResult.class));
         }

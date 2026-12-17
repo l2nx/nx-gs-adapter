@@ -1,6 +1,7 @@
 package app.l2nx.gs.adapter.api.kafka.commands.item.augmentation.model;
 
 import app.l2nx.gs.adapter.api.domain.item.ItemAugmentation;
+import java.time.Instant;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -11,18 +12,21 @@ public final class AugmentationCandidate {
     private final long itemTemplateId;
     private final @Nullable ItemAugmentation previousAugmentation;
     private final ItemAugmentation augmentation;
+    private final Instant expiresAt;
 
     public AugmentationCandidate(
             long itemId,
             long itemTemplateId,
             @Nullable ItemAugmentation previousAugmentation,
-            ItemAugmentation augmentation) {
+            ItemAugmentation augmentation,
+            Instant expiresAt) {
         requirePositive(itemId, "itemId");
         requirePositive(itemTemplateId, "itemTemplateId");
         this.itemId = itemId;
         this.itemTemplateId = itemTemplateId;
         this.previousAugmentation = previousAugmentation;
         this.augmentation = Objects.requireNonNull(augmentation, "augmentation");
+        this.expiresAt = Objects.requireNonNull(expiresAt, "expiresAt");
     }
 
     private static void requirePositive(long value, String field) {
@@ -49,12 +53,20 @@ public final class AugmentationCandidate {
         return augmentation;
     }
 
+    /**
+     * Roll time plus the candidate lifetime, by the host's clock.
+     */
+    public Instant getExpiresAt() {
+        return expiresAt;
+    }
+
     public Builder toBuilder() {
         return new Builder()
                 .itemId(itemId)
                 .itemTemplateId(itemTemplateId)
                 .previousAugmentation(previousAugmentation)
-                .augmentation(augmentation);
+                .augmentation(augmentation)
+                .expiresAt(expiresAt);
     }
 
     public static Builder builder() {
@@ -69,12 +81,13 @@ public final class AugmentationCandidate {
         return itemId == that.itemId
                 && itemTemplateId == that.itemTemplateId
                 && Objects.equals(previousAugmentation, that.previousAugmentation)
-                && Objects.equals(augmentation, that.augmentation);
+                && Objects.equals(augmentation, that.augmentation)
+                && Objects.equals(expiresAt, that.expiresAt);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(itemId, itemTemplateId, previousAugmentation, augmentation);
+        return Objects.hash(itemId, itemTemplateId, previousAugmentation, augmentation, expiresAt);
     }
 
     @Override
@@ -82,7 +95,8 @@ public final class AugmentationCandidate {
         return "AugmentationCandidate[itemId=" + itemId
                 + ", itemTemplateId=" + itemTemplateId
                 + ", previousAugmentation=" + previousAugmentation
-                + ", augmentation=" + augmentation + "]";
+                + ", augmentation=" + augmentation
+                + ", expiresAt=" + expiresAt + "]";
     }
 
     public static final class Builder {
@@ -90,6 +104,7 @@ public final class AugmentationCandidate {
         private long itemTemplateId;
         private @Nullable ItemAugmentation previousAugmentation;
         private @Nullable ItemAugmentation augmentation;
+        private @Nullable Instant expiresAt;
 
         public Builder itemId(long itemId) {
             this.itemId = itemId;
@@ -111,8 +126,13 @@ public final class AugmentationCandidate {
             return this;
         }
 
+        public Builder expiresAt(@Nullable Instant expiresAt) {
+            this.expiresAt = expiresAt;
+            return this;
+        }
+
         public AugmentationCandidate build() {
-            return new AugmentationCandidate(itemId, itemTemplateId, previousAugmentation, augmentation);
+            return new AugmentationCandidate(itemId, itemTemplateId, previousAugmentation, augmentation, expiresAt);
         }
     }
 }

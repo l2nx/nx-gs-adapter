@@ -25,6 +25,7 @@ public final class RollItemAugmentationResult {
     private final List<Long> deletedItemIds;
     private final List<ReceivedItem> received;
     private final Instant observedAt;
+    private final @Nullable Instant candidateExpiresAt;
 
     public RollItemAugmentationResult(
             AugmentationRollOutcome outcome,
@@ -35,7 +36,8 @@ public final class RollItemAugmentationResult {
             List<ItemDbDto> items,
             List<Long> deletedItemIds,
             List<ReceivedItem> received,
-            Instant observedAt) {
+            Instant observedAt,
+            @Nullable Instant candidateExpiresAt) {
         this.outcome = Objects.requireNonNull(outcome, "outcome");
         this.previousAugmentation = previousAugmentation;
         this.augmentation = Objects.requireNonNull(augmentation, "augmentation");
@@ -45,6 +47,11 @@ public final class RollItemAugmentationResult {
         this.deletedItemIds = AugmentationArguments.freeze(deletedItemIds, "deletedItemIds");
         this.received = AugmentationArguments.freeze(received, "received");
         this.observedAt = Objects.requireNonNull(observedAt, "observedAt");
+        if ((outcome == AugmentationRollOutcome.CANDIDATE) != (candidateExpiresAt != null)) {
+            throw new IllegalArgumentException(
+                    "candidateExpiresAt is set exactly with outcome CANDIDATE (outcome " + outcome + ")");
+        }
+        this.candidateExpiresAt = candidateExpiresAt;
     }
 
     public AugmentationRollOutcome getOutcome() {
@@ -91,6 +98,13 @@ public final class RollItemAugmentationResult {
         return observedAt;
     }
 
+    /**
+     * Roll time plus the candidate lifetime, by the host's clock; set exactly with {@code CANDIDATE}.
+     */
+    public @Nullable Instant getCandidateExpiresAt() {
+        return candidateExpiresAt;
+    }
+
     public Builder toBuilder() {
         return new Builder()
                 .outcome(outcome)
@@ -101,7 +115,8 @@ public final class RollItemAugmentationResult {
                 .items(items)
                 .deletedItemIds(deletedItemIds)
                 .received(received)
-                .observedAt(observedAt);
+                .observedAt(observedAt)
+                .candidateExpiresAt(candidateExpiresAt);
     }
 
     public static Builder builder() {
@@ -121,7 +136,8 @@ public final class RollItemAugmentationResult {
                 && Objects.equals(items, that.items)
                 && Objects.equals(deletedItemIds, that.deletedItemIds)
                 && Objects.equals(received, that.received)
-                && Objects.equals(observedAt, that.observedAt);
+                && Objects.equals(observedAt, that.observedAt)
+                && Objects.equals(candidateExpiresAt, that.candidateExpiresAt);
     }
 
     @Override
@@ -135,7 +151,8 @@ public final class RollItemAugmentationResult {
                 items,
                 deletedItemIds,
                 received,
-                observedAt);
+                observedAt,
+                candidateExpiresAt);
     }
 
     @Override
@@ -148,7 +165,8 @@ public final class RollItemAugmentationResult {
                 + ", items=" + items
                 + ", deletedItemIds=" + deletedItemIds
                 + ", received=" + received
-                + ", observedAt=" + observedAt + "]";
+                + ", observedAt=" + observedAt
+                + ", candidateExpiresAt=" + candidateExpiresAt + "]";
     }
 
     public static final class Builder {
@@ -161,6 +179,7 @@ public final class RollItemAugmentationResult {
         private @Nullable List<Long> deletedItemIds;
         private @Nullable List<ReceivedItem> received;
         private @Nullable Instant observedAt;
+        private @Nullable Instant candidateExpiresAt;
 
         public Builder outcome(@Nullable AugmentationRollOutcome outcome) {
             this.outcome = outcome;
@@ -207,6 +226,11 @@ public final class RollItemAugmentationResult {
             return this;
         }
 
+        public Builder candidateExpiresAt(@Nullable Instant candidateExpiresAt) {
+            this.candidateExpiresAt = candidateExpiresAt;
+            return this;
+        }
+
         public RollItemAugmentationResult build() {
             return new RollItemAugmentationResult(
                     outcome,
@@ -217,7 +241,8 @@ public final class RollItemAugmentationResult {
                     items,
                     deletedItemIds,
                     received,
-                    observedAt);
+                    observedAt,
+                    candidateExpiresAt);
         }
     }
 }

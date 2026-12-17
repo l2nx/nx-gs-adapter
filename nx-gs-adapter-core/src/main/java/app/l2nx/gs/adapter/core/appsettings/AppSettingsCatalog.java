@@ -7,6 +7,7 @@ import app.l2nx.gs.adapter.api.spi.model.appsettings.AppSessionRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.FeeRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.FishingSessionRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.HistoryRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.ItemAugmentationRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.PhantomRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.RestoreRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.ReviveTownMode;
@@ -55,6 +56,8 @@ final class AppSettingsCatalog {
     static final String ITEM_ENCHANT_ENABLED = "app.character.item-enchant.enabled";
     static final String ITEM_ATTRIBUTE_ENABLED = "app.character.item-attribute.enabled";
     static final String ITEM_AUGMENTATION_ENABLED = "app.character.item-augmentation.enabled";
+    static final String ITEM_AUGMENTATION_CANDIDATE_TTL_SECONDS =
+            "app.character.item-augmentation.candidate-ttl-seconds";
     static final String CHAT_ENABLED = "app.chat.enabled";
     static final String CHAT_ONLINE_SEND_CHANNELS = "app.chat.online-send-channels";
     static final String CHAT_OFFLINE_SEND_CHANNELS = "app.chat.offline-send-channels";
@@ -334,6 +337,13 @@ final class AppSettingsCatalog {
                 ITEM_AUGMENTATION_ENABLED,
                 r -> String.valueOf(r.character().itemAugmentation().enabled()),
                 (raw, b) -> b.character(c -> c.itemAugmentation(ia -> ia.enabled(bool(raw)))));
+        put(
+                keys,
+                ITEM_AUGMENTATION_CANDIDATE_TTL_SECONDS,
+                r -> String.valueOf(
+                        r.character().itemAugmentation().candidateTtl().getSeconds()),
+                (raw, b) -> b.character(c -> c.itemAugmentation(
+                        ia -> ia.candidateTtlSeconds(intIn(raw, ItemAugmentationRules.CANDIDATE_TTL_SECONDS)))));
         ITEM_AUGMENTATION_ROLL_FEE.putKeys(keys);
         put(keys, CHAT_ENABLED, r -> String.valueOf(r.chat().enabled()), (raw, b) -> b.chat(c -> c.enabled(bool(raw))));
         put(

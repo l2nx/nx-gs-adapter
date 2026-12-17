@@ -250,7 +250,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   `ItemAugmentationRefusalReason` name; status per reason on the enum) and `appFee` / `gameFee` where the reason defines
   them. `ItemAugmentation` is compacted in engine order: no option is `null`, never `option1Id = 0`.
 - **`NxAugmentationCandidates` is the host's only door to the candidate table**: one row per character, `put` upserts,
-  `deleteIfRollKey` removes only the row of that roll, `pruneOld` (30 days) keeps rows whose roll receipt is open. Same
+  `deleteIfRollKey` removes only the row of that roll, `pruneOld(age)` (hosts pass `candidateTtl()`) keeps rows whose roll receipt is open. Same
   rules as the receipts store: `Connection` methods join the host's transaction, every call throws until the schema
   is migrated. The row holds no game rule; validity is the host's.
 - **`LIFE_STONE` comes only from the life stone registry record** (`LifeStone.etcItemType()`, derived, not on the

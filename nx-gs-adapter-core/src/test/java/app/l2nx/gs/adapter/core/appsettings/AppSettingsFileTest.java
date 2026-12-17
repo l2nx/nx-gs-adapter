@@ -79,6 +79,7 @@ class AppSettingsFileTest {
                     + "app.character.item-attribute.attempt-fee.item-template-id=57\n"
                     + "app.character.item-attribute.attempt-fee.item-template-count=10000\n"
                     + "app.character.item-augmentation.enabled=true\n"
+                    + "app.character.item-augmentation.candidate-ttl-seconds=120\n"
                     + "app.character.item-augmentation.roll-fee.enabled=true\n"
                     + "app.character.item-augmentation.roll-fee.item-template-id=57\n"
                     + "app.character.item-augmentation.roll-fee.item-template-count=20000\n"
@@ -123,6 +124,7 @@ class AppSettingsFileTest {
                                     .attemptFee(f ->
                                             f.enabled(true).itemTemplateId(57L).itemTemplateCount(10_000L)))
                             .itemAugmentation(ia -> ia.enabled(true)
+                                    .candidateTtlSeconds(120)
                                     .rollFee(f ->
                                             f.enabled(true).itemTemplateId(57L).itemTemplateCount(20_000L))))
                     .chat(c -> c.enabled(true)
@@ -289,6 +291,10 @@ class AppSettingsFileTest {
                     "app.session.restore.batch-size|0|app.session.restore.batch-size: less than 1: 0",
                     "app.session.restore.batch-pause-millis|-5|app.session.restore.batch-pause-millis: less than 0: -5",
                     "app.session.history.retention-days|6|app.session.history.retention-days: less than 7: 6",
+                    "app.character.item-augmentation.candidate-ttl-seconds|10|app.character.item-augmentation"
+                            + ".candidate-ttl-seconds: out of range 30..3600: 10",
+                    "app.character.item-augmentation.candidate-ttl-seconds|3601|app.character.item-augmentation"
+                            + ".candidate-ttl-seconds: out of range 30..3600: 3601",
                     "app.character.item-enchant.attempt-fee.enabled|yes|app.character.item-enchant.attempt-fee.enabled:"
                             + " expected true or false, got 'yes'",
                     "app.character.item-enchant.attempt-fee.item-template-id|0|app.character.item-enchant.attempt-fee"
@@ -503,7 +509,7 @@ class AppSettingsFileTest {
                                     .attemptFee(f ->
                                             f.enabled(true).itemTemplateId(57L).itemTemplateCount(50_000L)))
                             .itemAttribute(ia -> ia.enabled(true))
-                            .itemAugmentation(ia -> ia.enabled(true)))
+                            .itemAugmentation(ia -> ia.enabled(true).candidateTtlSeconds(120)))
                     .chat(c -> c.enabled(true).offlineSendChannels(EnumSet.noneOf(ChatChannel.class)))
                     .mail(m -> m.acceptFee(f -> f.itemTemplateCount(2L)))
                     .build();
@@ -525,6 +531,7 @@ class AppSettingsFileTest {
                             "app.character.item-enchant.attempt-fee.item-template-count: <unset> -> 50000",
                             "app.character.item-attribute.enabled: false -> true",
                             "app.character.item-augmentation.enabled: false -> true",
+                            "app.character.item-augmentation.candidate-ttl-seconds: 300 -> 120",
                             "app.chat.enabled: false -> true",
                             "app.chat.offline-send-channels: WHISPER,CLAN,ALLIANCE -> <none>",
                             "app.mail.accept-fee.item-template-count: <unset> -> 2"),

@@ -9,6 +9,7 @@ import app.l2nx.gs.adapter.api.spi.capability.NxAugmentationCandidates;
 import app.l2nx.gs.adapter.api.spi.model.AugmentationCandidateRow;
 import java.sql.Connection;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.stream.Stream;
@@ -40,13 +41,14 @@ class JdbcAugmentationCandidatesTest {
                     .lifeStoneItemTemplateId(8_762L)
                     .augmentation(new ItemAugmentation(16_002, null))
                     .rollKey("k")
+                    .rolledAt(Instant.parse("2026-12-17T11:59:00Z"))
                     .build();
             return Stream.of(
                     Arguments.of("put", (Executable) () -> unmigrated.put(con, row)),
                     Arguments.of("find", (Executable) () -> unmigrated.find(1L)),
                     Arguments.of("delete", (Executable) () -> unmigrated.delete(con, 1L)),
                     Arguments.of("deleteIfRollKey", (Executable) () -> unmigrated.deleteIfRollKey(con, 1L, "k")),
-                    Arguments.of("pruneOld", (Executable) unmigrated::pruneOld));
+                    Arguments.of("pruneOld", (Executable) () -> unmigrated.pruneOld(Duration.ofMinutes(5))));
         }
 
         @ParameterizedTest(name = "{0}")
