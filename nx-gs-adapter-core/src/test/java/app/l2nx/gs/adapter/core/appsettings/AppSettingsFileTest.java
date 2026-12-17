@@ -78,6 +78,10 @@ class AppSettingsFileTest {
                     + "app.character.item-attribute.attempt-fee.enabled=true\n"
                     + "app.character.item-attribute.attempt-fee.item-template-id=57\n"
                     + "app.character.item-attribute.attempt-fee.item-template-count=10000\n"
+                    + "app.character.item-augmentation.enabled=true\n"
+                    + "app.character.item-augmentation.roll-fee.enabled=true\n"
+                    + "app.character.item-augmentation.roll-fee.item-template-id=57\n"
+                    + "app.character.item-augmentation.roll-fee.item-template-count=20000\n"
                     + "app.mail.send-fee.enabled=true\n"
                     + "app.mail.send-fee.item-template-id=4037\n"
                     + "app.mail.send-fee.item-template-count=1\n"
@@ -117,7 +121,10 @@ class AppSettingsFileTest {
                                             f.enabled(true).itemTemplateId(57L).itemTemplateCount(50_000L)))
                             .itemAttribute(ia -> ia.enabled(true)
                                     .attemptFee(f ->
-                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(10_000L))))
+                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(10_000L)))
+                            .itemAugmentation(ia -> ia.enabled(true)
+                                    .rollFee(f ->
+                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(20_000L))))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.PARTY, ChatChannel.WHISPER))
                             .offlineSendChannels(EnumSet.of(ChatChannel.CLAN)))
@@ -142,6 +149,7 @@ class AppSettingsFileTest {
             "app.session.fishing.spot-pool, ''",
             "app.character.item-enchant.attempt-fee.item-template-id, ''",
             "app.character.item-attribute.attempt-fee.item-template-count, ''",
+            "app.character.item-augmentation.roll-fee.item-template-id, ''",
             "app.mail.send-fee.item-template-count, '  '",
             "app.mail.accept-fee.item-template-id, ''"
         })
@@ -161,6 +169,8 @@ class AppSettingsFileTest {
                     return rules.character().itemEnchant().attemptFee().itemTemplateId();
                 case "app.character.item-attribute.attempt-fee.item-template-count":
                     return rules.character().itemAttribute().attemptFee().itemTemplateCount();
+                case "app.character.item-augmentation.roll-fee.item-template-id":
+                    return rules.character().itemAugmentation().rollFee().itemTemplateId();
                 case "app.mail.send-fee.item-template-count":
                     return rules.mail().sendFee().itemTemplateCount();
                 case "app.mail.accept-fee.item-template-id":
@@ -366,6 +376,7 @@ class AppSettingsFileTest {
                 value = {
                     "app.character.item-enchant.attempt-fee|",
                     "app.character.item-attribute.attempt-fee|app.character.item-attribute.attempt-fee.item-template-id=57",
+                    "app.character.item-augmentation.roll-fee|app.character.item-augmentation.roll-fee.item-template-count=1",
                     "app.mail.send-fee|app.mail.send-fee.item-template-id=57",
                     "app.mail.accept-fee|app.mail.accept-fee.item-template-count=1"
                 })
@@ -491,7 +502,8 @@ class AppSettingsFileTest {
                             .itemEnchant(ie -> ie.enabled(true)
                                     .attemptFee(f ->
                                             f.enabled(true).itemTemplateId(57L).itemTemplateCount(50_000L)))
-                            .itemAttribute(ia -> ia.enabled(true)))
+                            .itemAttribute(ia -> ia.enabled(true))
+                            .itemAugmentation(ia -> ia.enabled(true)))
                     .chat(c -> c.enabled(true).offlineSendChannels(EnumSet.noneOf(ChatChannel.class)))
                     .mail(m -> m.acceptFee(f -> f.itemTemplateCount(2L)))
                     .build();
@@ -512,6 +524,7 @@ class AppSettingsFileTest {
                             "app.character.item-enchant.attempt-fee.item-template-id: <unset> -> 57",
                             "app.character.item-enchant.attempt-fee.item-template-count: <unset> -> 50000",
                             "app.character.item-attribute.enabled: false -> true",
+                            "app.character.item-augmentation.enabled: false -> true",
                             "app.chat.enabled: false -> true",
                             "app.chat.offline-send-channels: WHISPER,CLAN,ALLIANCE -> <none>",
                             "app.mail.accept-fee.item-template-count: <unset> -> 2"),

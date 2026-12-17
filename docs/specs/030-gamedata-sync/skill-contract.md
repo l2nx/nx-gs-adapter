@@ -236,7 +236,7 @@ Complete field list in 0.101:
 ### 2.6 `StatModifier` (package `gd`)
 
 Named `SkillStatModifier` in package `gd.skill.effect` until 0.116.0, when it moved to the gd root to be shared with
-item options ([`augmentation-contract.md`](augmentation-contract.md)); the JSON shape did not change. Complete field
+item options ([`augmentation-catalog`](../../../openspec/specs/augmentation-catalog/spec.md)); the JSON shape did not change. Complete field
 list:
 
 | field           | type                 | null     | semantics                                                                                                                                                                                    |

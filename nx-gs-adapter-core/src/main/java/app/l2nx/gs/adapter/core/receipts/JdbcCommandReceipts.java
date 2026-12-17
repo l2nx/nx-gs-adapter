@@ -7,6 +7,7 @@ import app.l2nx.gs.adapter.api.spi.model.receipt.ReceiptClaim;
 import app.l2nx.gs.adapter.api.spi.model.receipt.ReceiptRow;
 import app.l2nx.gs.adapter.api.spi.model.receipt.ReceiptStatus;
 import app.l2nx.gs.adapter.api.spi.provider.JdbcConnectionSource;
+import app.l2nx.gs.adapter.core.jdbc.JdbcTransactions;
 import app.l2nx.gs.adapter.core.jdbc.JdbcValues;
 import app.l2nx.gs.log.NxLog;
 import app.l2nx.gs.log.NxLogFactory;
@@ -29,7 +30,7 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
 
     private static final NxLog log = NxLogFactory.getLogger(JdbcCommandReceipts.class);
 
-    static final String TABLE = "l2nx_command_receipts";
+    public static final String TABLE = "l2nx_command_receipts";
 
     private static final String STARTED = ReceiptStatus.STARTED.name();
     private static final String CHARGED = ReceiptStatus.CHARGED.name();
@@ -64,11 +65,6 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
     }
 
     @FunctionalInterface
-    private interface Work<T> {
-        T run(Connection con) throws SQLException;
-    }
-
-    @FunctionalInterface
     private interface RowMapper<T> {
         T map(ResultSet rs) throws SQLException;
     }
@@ -91,11 +87,11 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
     public ClaimOutcome claim(String key, String command, ReceiptClaim claim) throws SQLException {
         JdbcConnectionSource source = sources.get();
         Instant now = clock.instant();
-        if (inOwnTx(source, con -> reopenFailed(con, key, claim, now))) {
+        if (JdbcTransactions.inOwnTx(source, con -> reopenFailed(con, key, claim, now))) {
             return ClaimOutcome.claimed();
         }
         try {
-            inOwnTx(source, con -> insertStarted(con, key, command, claim, now));
+            JdbcTransactions.inOwnTx(source, con -> insertStarted(con, key, command, claim, now));
             return ClaimOutcome.claimed();
         } catch (SQLException e) {
             if (!isIntegrityViolation(e)) {
@@ -103,14 +99,14 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
             }
         }
         // on PostgreSQL the failed insert aborted its transaction, so the row is read in a fresh one
-        StoredRow existing = inOwnTx(source, con -> readRow(con, key));
+        StoredRow existing = JdbcTransactions.inOwnTx(source, con -> readRow(con, key));
         if (existing != null && FAILED.equals(existing.status)) {
             // the concurrent claim that won the insert has already failed; nothing runs, so this retry may take it
-            if (inOwnTx(source, con -> reopenFailed(con, key, claim, now))) {
+            if (JdbcTransactions.inOwnTx(source, con -> reopenFailed(con, key, claim, now))) {
                 return ClaimOutcome.claimed();
             }
             // another retry reopened it first and may have completed it since
-            existing = inOwnTx(source, con -> readRow(con, key));
+            existing = JdbcTransactions.inOwnTx(source, con -> readRow(con, key));
         }
         if (existing == null) {
             // duplicate key yet no row: refuse rather than guess
@@ -152,7 +148,7 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
 
     @Override
     public @Nullable ClaimOutcome lookup(String key) throws SQLException {
-        StoredRow existing = inOwnTx(sources.get(), con -> readRow(con, key));
+        StoredRow existing = JdbcTransactions.inOwnTx(sources.get(), con -> readRow(con, key));
         return existing == null ? null : outcomeForLookup(existing.status, existing.resultJson);
     }
 
@@ -354,7 +350,7 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
     @Override
     public boolean failStale(String key) throws SQLException {
         Instant now = clock.instant();
-        return inOwnTx(
+        return JdbcTransactions.inOwnTx(
                 sources.get(),
                 con -> cas(
                         con,
@@ -368,7 +364,7 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
     @Override
     public void insertCompleted(String key, String command, int mailId, String claimJson) throws SQLException {
         Instant now = clock.instant();
-        inOwnTx(sources.get(), con -> {
+        JdbcTransactions.inOwnTx(sources.get(), con -> {
             try (PreparedStatement ps = con.prepareStatement("INSERT INTO " + TABLE
                     + " (correlation_id, command, status, mail_id, claim_json, created_at, completed_at)"
                     + " VALUES (?, ?, '" + OK + "', ?, ?, ?, ?)")) {
@@ -391,7 +387,7 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
                 : " AND NOT (status='" + OK + "' AND steps_done_at IS NULL AND command IN ("
                         + String.join(", ", Collections.nCopies(stepTracked.size(), "?")) + "))";
         Instant cutoff = clock.instant().minus(RETENTION);
-        int pruned = inOwnTx(sources.get(), con -> {
+        int pruned = JdbcTransactions.inOwnTx(sources.get(), con -> {
             try (PreparedStatement ps = con.prepareStatement("DELETE FROM " + TABLE + " WHERE created_at < ? AND"
                     + " status IN ('" + OK + "', '" + FAILED + "')" + keepOpenSteps)) {
                 JdbcValues.setInstant(ps, 1, cutoff);
@@ -492,10 +488,10 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
         return "receipt row missing or already settled for key " + key;
     }
 
-    private boolean ownTx(String action, String key, Work<Boolean> work) {
+    private boolean ownTx(String action, String key, JdbcTransactions.Work<Boolean> work) {
         JdbcConnectionSource source = sources.get();
         try {
-            return inOwnTx(source, work);
+            return JdbcTransactions.inOwnTx(source, work);
         } catch (SQLException e) {
             log.warn("could not {} (key={})", action, key, e);
             return false;
@@ -508,7 +504,7 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
     }
 
     private <T> List<T> query(String sql, Binder binder, RowMapper<T> mapper) throws SQLException {
-        return inOwnTx(sources.get(), con -> {
+        return JdbcTransactions.inOwnTx(sources.get(), con -> {
             List<T> rows = new ArrayList<>();
             try (PreparedStatement ps = con.prepareStatement(sql)) {
                 binder.bind(ps);
@@ -520,73 +516,6 @@ public final class JdbcCommandReceipts implements NxCommandReceipts {
             }
             return rows;
         });
-    }
-
-    /**
-     * After the commit, a failure to restore the lent modes or return the connection is logged, not reported as a
-     * failed write; on a failed write those errors ride as suppressed.
-     */
-    private static <T> T inOwnTx(JdbcConnectionSource source, Work<T> work) throws SQLException {
-        Connection con = source.getConnection();
-        boolean lentReadOnly = false;
-        boolean lentAutoCommit = false;
-        T result;
-        try {
-            lentReadOnly = con.isReadOnly();
-            lentAutoCommit = con.getAutoCommit();
-            if (lentReadOnly) {
-                con.setReadOnly(false);
-            }
-            if (lentAutoCommit) {
-                con.setAutoCommit(false);
-            }
-            result = work.run(con);
-            con.commit();
-        } catch (SQLException | RuntimeException e) {
-            rollbackQuietly(con, e);
-            Exception secondary = restoreAndClose(con, lentReadOnly, lentAutoCommit);
-            if (secondary != null) {
-                e.addSuppressed(secondary);
-            }
-            throw e;
-        }
-        Exception secondary = restoreAndClose(con, lentReadOnly, lentAutoCommit);
-        if (secondary != null) {
-            log.warn("receipt write committed, but handing the connection back failed: {}", secondary.getMessage());
-        }
-        return result;
-    }
-
-    private static @Nullable Exception restoreAndClose(Connection con, boolean lentReadOnly, boolean lentAutoCommit) {
-        Exception failure = null;
-        try {
-            if (lentAutoCommit) {
-                con.setAutoCommit(true);
-            }
-            if (lentReadOnly) {
-                con.setReadOnly(true);
-            }
-        } catch (SQLException | RuntimeException e) {
-            failure = e;
-        }
-        try {
-            con.close();
-        } catch (SQLException | RuntimeException e) {
-            if (failure == null) {
-                failure = e;
-            } else {
-                failure.addSuppressed(e);
-            }
-        }
-        return failure;
-    }
-
-    private static void rollbackQuietly(Connection con, Exception cause) {
-        try {
-            con.rollback();
-        } catch (SQLException e) {
-            cause.addSuppressed(e);
-        }
     }
 
     /**

@@ -1,9 +1,9 @@
 package app.l2nx.gs.adapter.api.domain.item;
 
 /**
- * Etc-item type of an {@link ItemType#ETC} item; {@code null} on the wire when the source type has no counterpart.
- * {@code ENCHANT_*} and {@link #ATTRIBUTE_STONE} mark only items in the server's enchant or attribute stone registry;
- * others are {@link #SCROLL} or {@link #NONE}.
+ * {@code null} on the wire when the source type has no counterpart. {@code ENCHANT_*} and {@link #ATTRIBUTE_STONE} mark
+ * only items in the server's enchant or attribute stone registry; others are {@link #SCROLL} or {@link #NONE}.
+ * {@link #LIFE_STONE} marks only items in the life stone registry; others keep the host-mapped engine subtype.
  */
 public enum EtcItemType {
     ARROW,
@@ -22,6 +22,7 @@ public enum EtcItemType {
     ENSOUL_STONE,
     HARVEST,
     HERB,
+    LIFE_STONE,
     LOTTO,
     LURE,
     MATERIAL,

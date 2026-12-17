@@ -9,16 +9,19 @@ public final class CharacterSettings {
     private final @Nullable ClassChangeSettings classChange;
     private final @Nullable ItemEnchantSettings itemEnchant;
     private final @Nullable ItemAttributeSettings itemAttribute;
+    private final @Nullable ItemAugmentationSettings itemAugmentation;
 
     public CharacterSettings(
             ReviveSettings revive,
             @Nullable ClassChangeSettings classChange,
             @Nullable ItemEnchantSettings itemEnchant,
-            @Nullable ItemAttributeSettings itemAttribute) {
+            @Nullable ItemAttributeSettings itemAttribute,
+            @Nullable ItemAugmentationSettings itemAugmentation) {
         this.revive = Objects.requireNonNull(revive, "CharacterSettings.revive is required");
         this.classChange = classChange;
         this.itemEnchant = itemEnchant;
         this.itemAttribute = itemAttribute;
+        this.itemAugmentation = itemAugmentation;
     }
 
     public ReviveSettings getRevive() {
@@ -46,12 +49,20 @@ public final class CharacterSettings {
         return itemAttribute;
     }
 
+    /**
+     * {@code null}: the host adapter predates this group; read as no item augmentation from the app on this server.
+     */
+    public @Nullable ItemAugmentationSettings getItemAugmentation() {
+        return itemAugmentation;
+    }
+
     public Builder toBuilder() {
         return new Builder()
                 .revive(revive)
                 .classChange(classChange)
                 .itemEnchant(itemEnchant)
-                .itemAttribute(itemAttribute);
+                .itemAttribute(itemAttribute)
+                .itemAugmentation(itemAugmentation);
     }
 
     public static Builder builder() {
@@ -66,18 +77,19 @@ public final class CharacterSettings {
         return Objects.equals(revive, that.revive)
                 && Objects.equals(classChange, that.classChange)
                 && Objects.equals(itemEnchant, that.itemEnchant)
-                && Objects.equals(itemAttribute, that.itemAttribute);
+                && Objects.equals(itemAttribute, that.itemAttribute)
+                && Objects.equals(itemAugmentation, that.itemAugmentation);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(revive, classChange, itemEnchant, itemAttribute);
+        return Objects.hash(revive, classChange, itemEnchant, itemAttribute, itemAugmentation);
     }
 
     @Override
     public String toString() {
         return "CharacterSettings[revive=" + revive + ", classChange=" + classChange + ", itemEnchant=" + itemEnchant
-                + ", itemAttribute=" + itemAttribute + "]";
+                + ", itemAttribute=" + itemAttribute + ", itemAugmentation=" + itemAugmentation + "]";
     }
 
     public static final class Builder {
@@ -85,6 +97,7 @@ public final class CharacterSettings {
         private @Nullable ClassChangeSettings classChange;
         private @Nullable ItemEnchantSettings itemEnchant;
         private @Nullable ItemAttributeSettings itemAttribute;
+        private @Nullable ItemAugmentationSettings itemAugmentation;
 
         public Builder revive(ReviveSettings revive) {
             this.revive = revive;
@@ -106,8 +119,13 @@ public final class CharacterSettings {
             return this;
         }
 
+        public Builder itemAugmentation(@Nullable ItemAugmentationSettings itemAugmentation) {
+            this.itemAugmentation = itemAugmentation;
+            return this;
+        }
+
         public CharacterSettings build() {
-            return new CharacterSettings(revive, classChange, itemEnchant, itemAttribute);
+            return new CharacterSettings(revive, classChange, itemEnchant, itemAttribute, itemAugmentation);
         }
     }
 }

@@ -11,6 +11,12 @@ author's guide; a new command or command family adds a `<command>.md` there (no 
 catalog entry. A feature that also ships events keeps its event spec at the top level and links
 across.
 
+**OpenSpec capabilities** live in [`../openspec/specs/`](../openspec/specs/) (changes in `../openspec/changes/`):
+`item-augmentation-commands` (life stone augmentation from the app: roll, check, apply, the candidate store, settings)
+and `augmentation-catalog` (gd-sync `itemoption` / `lifestone` / `augmentationtargetgroup`, subtype `LIFE_STONE`;
+migrated from `030-gamedata-sync/augmentation-contract.md`). A legacy spec below migrates when a task touches its
+feature.
+
 Any spec change (new spec, rename, re-scope, deletion) updates this table in the same pass. Deferred
 work lives in [`TODO.md`](TODO.md). Retired specs: [`archive/`](archive/).
 
@@ -72,8 +78,9 @@ Companion docs of the folder-form specs:
 - `003-db-sync/module-discovery.md` — Tier-2 `DbSchemaProvider` discovery for schema authors.
 - `005-cdc-engine/flow.md` — block diagrams of the two-phase cycle.
 - `020-stats/tokens.md` — every `Stat` token by meaning, shared stats first.
-- `030-gamedata-sync/skill-contract.md`, `030-gamedata-sync/augmentation-contract.md` — living wire contracts of the
-  `skill` entity and of the augmentation catalog (`itemoption`, `lifestone`, `augmentationtargetgroup`); the item-skill
+- `030-gamedata-sync/skill-contract.md` — living wire contract of the `skill` entity; the augmentation catalog
+  (`itemoption`, `lifestone`, `augmentationtargetgroup`, subtype `LIFE_STONE`) moved to the OpenSpec capability
+  [`augmentation-catalog`](../openspec/specs/augmentation-catalog/spec.md); the item-skill
   type and the `soulcrystal` entity are in `030-gamedata-sync/spec.md` §8;
   `030-gamedata-sync/fishing-gear-contract.md` — contract of the fishing gear catalog (`fishingbait`,
   `fishingrod`, `fishingshot`); `030-gamedata-sync/location-contract.md` — contract of the world places entity

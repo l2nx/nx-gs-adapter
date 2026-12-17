@@ -120,6 +120,7 @@ class SettingsModuleTest {
                         new ReviveSettings(false),
                         new ClassChangeSettings(false),
                         new ItemEnchantSettings(false, null),
+                        null,
                         null))
                 .chat(ChatSettings.builder().build())
                 .updatedAt(builtAt)

@@ -64,7 +64,9 @@ class AppSettingsTest {
                         new ReviveSettings(true),
                         new ClassChangeSettings(false),
                         new ItemEnchantSettings(true, fee().build()),
-                        new ItemAttributeSettings(true, noFee())))
+                        new ItemAttributeSettings(true, noFee()),
+                        new ItemAugmentationSettings(
+                                true, fee().itemTemplateCount(10_000L).build())))
                 .chat(new ChatSettings(
                         true, Arrays.asList("WHISPER", "PARTY", "CLAN", "ALLIANCE"), Arrays.asList("WHISPER", "CLAN")))
                 .mail(new AppMailSettings(fee().build(), noFee()))
@@ -118,7 +120,7 @@ class AppSettingsTest {
                 invalid(
                         "null character.revive",
                         NullPointerException.class,
-                        () -> new CharacterSettings(null, null, null, null)),
+                        () -> new CharacterSettings(null, null, null, null, null)),
                 invalid(
                         "null character",
                         NullPointerException.class,
@@ -152,7 +154,11 @@ class AppSettingsTest {
                 invalid(
                         "null itemAttribute.attemptFee",
                         NullPointerException.class,
-                        () -> new ItemAttributeSettings(true, null)));
+                        () -> new ItemAttributeSettings(true, null)),
+                invalid(
+                        "null itemAugmentation.rollFee",
+                        NullPointerException.class,
+                        () -> new ItemAugmentationSettings(true, null)));
     }
 
     private static Arguments invalid(String name, Class<? extends Exception> expected, Executable build) {
@@ -171,7 +177,9 @@ class AppSettingsTest {
                         + "\"character\":{\"revive\":{\"enabled\":true},\"classChange\":{\"enabled\":false},"
                         + "\"itemEnchant\":{\"enabled\":true,\"attemptFee\":{\"enabled\":true,\"itemTemplateId\":57,"
                         + "\"itemTemplateCount\":50000}},"
-                        + "\"itemAttribute\":{\"enabled\":true,\"attemptFee\":{\"enabled\":false}}},"
+                        + "\"itemAttribute\":{\"enabled\":true,\"attemptFee\":{\"enabled\":false}},"
+                        + "\"itemAugmentation\":{\"enabled\":true,\"rollFee\":{\"enabled\":true,"
+                        + "\"itemTemplateId\":57,\"itemTemplateCount\":10000}}},"
                         + "\"chat\":{\"enabled\":true,\"onlineSendChannels\":[\"WHISPER\",\"PARTY\",\"CLAN\","
                         + "\"ALLIANCE\"],\"offlineSendChannels\":[\"WHISPER\",\"CLAN\"]},"
                         + "\"mail\":{\"sendFee\":{\"enabled\":true,\"itemTemplateId\":57,\"itemTemplateCount\":50000},"
@@ -181,9 +189,10 @@ class AppSettingsTest {
     }
 
     @Test
-    void gson_shouldReadNoClassChangeItemEnchantOrItemAttribute_whenTheHostPredatesTheGroups() {
-        String json = GSON.toJson(valid().character(new CharacterSettings(new ReviveSettings(true), null, null, null))
-                .build());
+    void gson_shouldReadNoCharacterFeatureGroup_whenTheHostPredatesTheGroups() {
+        String json =
+                GSON.toJson(valid().character(new CharacterSettings(new ReviveSettings(true), null, null, null, null))
+                        .build());
 
         AppSettings actual = GSON.fromJson(json, AppSettings.class);
 
@@ -193,13 +202,15 @@ class AppSettingsTest {
         assertNull(actual.getCharacter().getItemEnchant());
         assertFalse(json.contains("itemAttribute"), json);
         assertNull(actual.getCharacter().getItemAttribute());
+        assertFalse(json.contains("itemAugmentation"), json);
+        assertNull(actual.getCharacter().getItemAugmentation());
         assertEquals(new ReviveSettings(true), actual.getCharacter().getRevive());
     }
 
     @Test
     void gson_shouldReadNoFees_whenTheHostPredatesThem() {
         String json = GSON.toJson(valid().character(new CharacterSettings(
-                        new ReviveSettings(true), null, new ItemEnchantSettings(true, null), null))
+                        new ReviveSettings(true), null, new ItemEnchantSettings(true, null), null, null))
                 .mail(null)
                 .build());
 
@@ -313,6 +324,7 @@ class AppSettingsTest {
                 ClassChangeSettings.class,
                 ItemEnchantSettings.class,
                 ItemAttributeSettings.class,
+                ItemAugmentationSettings.class,
                 FeeSettings.class,
                 ChatSettings.class,
                 AppMailSettings.class

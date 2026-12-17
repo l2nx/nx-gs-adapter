@@ -89,7 +89,7 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
 
 - [done] R8. The canonical term for neck, ear and finger equipment is `jewelry`. The same api release renames
   `LifeStoneGrade.ACCESSORY` to `JEWELRY` (no deprecated copy); a host switches in its release, and the platform reads
-  `ACCESSORY` from a not-yet-restarted host with its own legacy mapping (`nx-gamedata/docs/specs/025-augmentation-via-adapter.md`).
+  `ACCESSORY` from a not-yet-restarted host with its own legacy mapping (`nx-gamedata/openspec/specs/augmentation-catalog/spec.md`).
 
 - R9. `AppSettings` MUST carry the server's chat settings in a `chat` group (`ChatSettings`), built from the
   `app.chat.*` keys of the app settings file ([`send-chat-message`](009-commands/send-chat-message.md) R33):
@@ -123,6 +123,11 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
   predates it and reads as "no item attribute enchant on this server". Inside the group `attemptFee` is always present
   (the group and its fee ship in one release). The adapter's own publisher always fills it. The host reads it as
   `ItemAttributeRules` on `CharacterRules.itemAttribute()` (`attemptFee()` as `FeeRules`).
+- R13. `CharacterSettings` MUST carry the nullable item augmentation group `itemAugmentation`
+  (`ItemAugmentationSettings`: `enabled`, `rollFee` as `FeeSettings` of R11), built from
+  `app.character.item-augmentation.enabled` and the `app.character.item-augmentation.roll-fee.*` triple; `null` from a
+  host whose adapter predates it, `rollFee` always present inside it. Host: `ItemAugmentationRules` on
+  `CharacterRules.itemAugmentation()`. Contract: OpenSpec capability `item-augmentation-commands`.
 
 **Non-goals:**
 

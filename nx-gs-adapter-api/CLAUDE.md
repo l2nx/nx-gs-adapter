@@ -53,7 +53,7 @@ assuming):
   `mail`, `npc`, `olympiad`, `premiumpurchase`, `privatestore`, `privatetrade`, `schedule`,
   `server.online` (family key `serveronline`), `sync`; `push` — facts published by platform services (not the host) to
   `<tenant>.push.events` for nx-social pushes
-- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.teleport` (`TeleportCharacterCommand`, `CancelTeleportCommand`), `character.autohunt` (`StartAutoHuntCommand`, `StopAutoHuntCommand`, `UpdateAutoHuntSettingsCommand`), `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `clan.division`, `gd`, `item`, `item.enchant` (`EnchantItemCommand`, `CheckEnchantItemCommand`), `item.attribute` (`EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand`), `shop` (`BuyFromShopCommand`),
+- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.teleport` (`TeleportCharacterCommand`, `CancelTeleportCommand`), `character.autohunt` (`StartAutoHuntCommand`, `StopAutoHuntCommand`, `UpdateAutoHuntSettingsCommand`), `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `clan.division`, `gd`, `item`, `item.enchant` (`EnchantItemCommand`, `CheckEnchantItemCommand`), `item.attribute` (`EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand`), `item.augmentation` (`RollItemAugmentationCommand`, `CheckRollItemAugmentationCommand`, `ApplyItemAugmentationCommand`), `shop` (`BuyFromShopCommand`),
   `mail`, `offline.fishing`, `privatestore`, `session` (shared app-session refusal vocabulary, `AppSessionCheckResult`, and the session commands
   `StartSession` / `StopSession` / `SyncAccountCharacters` with `SessionCredential`, spec 009 `session.md`),
   `sync`, `telegram`
@@ -93,10 +93,11 @@ in its root and splits effect / condition / learn / produced types into sub-pack
   channel sets typed by the event vocabulary `ChatChannel`; the live `l2nx-app.properties` values, also
   the static `NxAdapter.appRules()`, spec 038 R20),
   `NxCommandReceipts` (+ `spi.model.receipt`; via `CommandContext` and the static `NxAdapter.commandReceipts()`, spec
-  040), `NxRuntimeSync` (the runtime-sync start gate; via `ConnectContext` and the static `NxAdapter.runtimeSync()`,
+  040), `NxAugmentationCandidates` (+ `spi.model.AugmentationCandidateRow`; only the static
+  `NxAdapter.augmentationCandidates()`, OpenSpec capability `item-augmentation-commands`), `NxRuntimeSync` (the runtime-sync start gate; via `ConnectContext` and the static `NxAdapter.runtimeSync()`,
   spec 006 R14). Each ships a `NoOp*` fallback so a context wired without that runtime never returns null; the receipts
   fallback throws instead of doing nothing, since a dropped receipt write loses money, and the runtime-sync one never
-  fires, so a module on it gets no ticks.
+  fires, so a module on it gets no ticks. The candidate store is on no context, so it has no fallback.
 
 They all live here so a host provider depends on the contracts artifact alone.
 
@@ -121,7 +122,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   spec 005 R12; runtime-sync-core 0.7.0+, spec 006 R5 SC1): consumers order the sync streams against command replies
   stamped with the host time of a change (`BanResult.observedAt`) by it, on one host clock.
 - **Closed vocabularies are enums, constant name on the wire.** `ActivityType`, `CharacterLockType` (`domain.character`),
-  `SessionSource`, `LogoutReason`, `KillerType`, `NpcRespawnStatus`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`, `TeleportRefusalReason`, `AutoHuntRefusalReason`, `EnchantItemRefusalReason`, `EnchantItemAttributeRefusalReason`, `AttributeEnchantStopReason`, `ShopPurchaseRefusalReason`, `ShopType`, `ShopOpenerType`, `ShopLimitScope`, `PointsType`, `SendPlayerMailRefusalReason`, `AcceptMailRefusalReason`, `ReadMailRefusalReason`, `AutoHuntTargetMode`, `AutoHuntRangePreset`, `AutoHuntAoeMode`,
+  `SessionSource`, `LogoutReason`, `KillerType`, `NpcRespawnStatus`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`, `TeleportRefusalReason`, `AutoHuntRefusalReason`, `EnchantItemRefusalReason`, `EnchantItemAttributeRefusalReason`, `AttributeEnchantStopReason`, `ItemAugmentationRefusalReason`, `AugmentationRollOutcome`, `ShopPurchaseRefusalReason`, `ShopType`, `ShopOpenerType`, `ShopLimitScope`, `PointsType`, `SendPlayerMailRefusalReason`, `AcceptMailRefusalReason`, `ReadMailRefusalReason`, `AutoHuntTargetMode`, `AutoHuntRangePreset`, `AutoHuntAoeMode`,
   `SendChatMessageRefusalReason`, `ItemSource`, `ExperienceSource`, `ClanSubunitType`, `Chronicle` (identity only, no behaviour: the names
   are the platform's stored `game_servers.chronicle` values, chronicle-dependent player wording is platform data), `ItemSkillType` (item-template and item-option
   skills: the pairing of `chancePercent` / `minEnchantLevel` with the type is checked by the builders only, spec 030
@@ -212,7 +213,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   (`appSession`, `character`, `chat`, `mail`) and `updatedAt`; a domain holds shared fields and feature groups; a feature group
   holds every field of the feature, `enabled` included; the key, the snapshot field and the `AppRules` getter share one
   path. Never a root field, a flag list or a feature prefix in a field name; only a group added after the canon is
-  nullable (`character.classChange`, `character.itemEnchant`, `character.itemEnchant.attemptFee`, `character.itemAttribute`, the `mail` domain), plus the `appSession` domain: `null` from a host that runs no app sessions, read
+  nullable (`character.classChange`, `character.itemEnchant`, `character.itemEnchant.attemptFee`, `character.itemAttribute`, `character.itemAugmentation`, the `mail` domain), plus the `appSession` domain: `null` from a host that runs no app sessions, read
   as "no app sessions on this server" (038 R29), so consumers null-check it.
 - **Revive refusals** carry `reason` (`ReviveRefusal.REASON`, a `ReviveRefusalReason` name), a separate vocabulary from
   the app-session one; `ReviveCharacterCommand.restartPoint` stays a `String` (open `RestartPoint`), so an older host
@@ -241,12 +242,25 @@ They all live here so a host provider depends on the contracts artifact alone.
   (`EnchantItemAttributeRefusal.REASON`, an `EnchantItemAttributeRefusalReason` name), a vocabulary of its own. The
   check answers flat `entries` of item and stone pairs the engine accepts now, `power < nextPower <= maxPower` (spec
   `009-commands/enchant-item-attribute.md`).
+- **Augmentation is a roll, then an apply** (OpenSpec capability `item-augmentation-commands`).
+  `RollItemAugmentationCommand` answers `APPLIED` (nothing to compare, the augmentation is on the item) or `CANDIDATE`
+  (the item keeps `previousAugmentation`, the candidate waits); `ApplyItemAugmentationCommand` carries the candidate it
+  expects, so an apply never puts on what the player did not see. The check answers flat `entries` of stone and item
+  pairs and the pending `candidate`. Refusals carry `reason` (`ItemAugmentationRefusal.REASON`, an
+  `ItemAugmentationRefusalReason` name; status per reason on the enum) and `appFee` / `gameFee` where the reason defines
+  them. `ItemAugmentation` is compacted in engine order: no option is `null`, never `option1Id = 0`.
+- **`NxAugmentationCandidates` is the host's only door to the candidate table**: one row per character, `put` upserts,
+  `deleteIfRollKey` removes only the row of that roll, `pruneOld` (30 days) keeps rows whose roll receipt is open. Same
+  rules as the receipts store: `Connection` methods join the host's transaction, every call throws until the schema
+  is migrated. The row holds no game rule; validity is the host's.
+- **`LIFE_STONE` comes only from the life stone registry record** (`LifeStone.etcItemType()`, derived, not on the
+  wire), the same rule as the attribute stones. Contract: OpenSpec capability `augmentation-catalog`.
 - **Mail refusals** carry `reason` (`SendPlayerMailRefusal.REASON` / `AcceptMailRefusal.REASON`, a
   `SendPlayerMailRefusalReason` / `AcceptMailRefusalReason` name) and the numbers under the constants of the same
   classes; the enums replaced the `WellKnown*` string classes, the wire tokens are unchanged, a reader tolerates an
   unknown one.
 - **App fees** (`FeeRules` / `FeeSettings`: `character.itemEnchant.attemptFee`, `character.itemAttribute.attemptFee`,
-  `mail.sendFee`, `mail.acceptFee`) are
+  `character.itemAugmentation.rollFee`, `mail.sendFee`, `mail.acceptFee`) are
   taken by the host inside the command, in the same unit of work as the action and its receipt; a character that cannot
   pay is refused with `INSUFFICIENT_FEE` (the `appFee` extension, a `Fee`) before anything is taken,
   an unknown or non-stackable fee item refuses the paid command with `FEATURE_DISABLED`, never runs it free. The api
@@ -312,7 +326,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   read it there; the same file also holds the `Message-Type` value used for polymorphic dispatch.
 - **Augmentation chances are the host's own roll, not a model to replay.** `AugmentationOutcome.chancePercent` is the
   final marginal of one slot; slot marginals are not combinable, and `LifeStone` rejects outcomes of unlisted groups,
-  repeats and slot sums over 100. Contract: `docs/specs/030-gamedata-sync/augmentation-contract.md`.
+  repeats and slot sums over 100. Contract: OpenSpec capability `augmentation-catalog`.
 - **An `ENCHANT_*` item subtype comes only from the enchant registry record.** `EnchantScroll.etcItemType()` /
   `EnchantSupportItem.etcItemType()` is the one mapping (derived, not on the wire); the host's item-template provider
   reads the same registry object and never computes the value itself. The records validate in the constructor with

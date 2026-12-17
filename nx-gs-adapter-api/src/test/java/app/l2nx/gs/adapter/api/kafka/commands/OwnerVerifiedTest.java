@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClass;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
+import app.l2nx.gs.adapter.api.domain.item.ItemAugmentation;
 import app.l2nx.gs.adapter.api.domain.item.ItemSnapshot;
 import app.l2nx.gs.adapter.api.domain.shop.ShopIngredient;
 import app.l2nx.gs.adapter.api.domain.shop.ShopType;
@@ -25,6 +26,9 @@ import app.l2nx.gs.adapter.api.kafka.commands.chat.SendChatMessageCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.chat.model.ChatAudience;
 import app.l2nx.gs.adapter.api.kafka.commands.item.attribute.CheckEnchantItemAttributeCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.item.attribute.EnchantItemAttributeCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.item.augmentation.ApplyItemAugmentationCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.item.augmentation.CheckRollItemAugmentationCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.item.augmentation.RollItemAugmentationCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.CheckEnchantItemCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.EnchantItemCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.AcceptMailCommand;
@@ -256,6 +260,35 @@ class OwnerVerifiedTest {
                         .stoneItemTemplateId(9546L)
                         .ownerVerified(true)
                         .deadline(Instant.parse("2026-12-12T12:00:30Z"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
+                Arguments.of(RollItemAugmentationCommand.builder()
+                        .characterId(5)
+                        .itemId(10)
+                        .itemTemplateId(81)
+                        .lifeStoneItemId(12)
+                        .lifeStoneItemTemplateId(8762)
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-12-17T12:00:30Z"))
+                        .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000071"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
+                Arguments.of(CheckRollItemAugmentationCommand.builder()
+                        .characterId(5)
+                        .itemId(10L)
+                        .itemTemplateId(81L)
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-12-17T12:00:30Z"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
+                Arguments.of(ApplyItemAugmentationCommand.builder()
+                        .characterId(5)
+                        .itemId(10)
+                        .itemTemplateId(81)
+                        .candidate(new ItemAugmentation(16002, null))
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-12-17T12:00:30Z"))
+                        .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000072"))
                         .initiator(TestInitiators.USER)
                         .build()),
                 Arguments.of(StartOfflineFishingCommand.builder()

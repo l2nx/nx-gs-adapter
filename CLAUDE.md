@@ -31,7 +31,8 @@ own, fill this".
 - **The gd contracts are living docs.** Any change to the `Stat` enum updates `docs/specs/020-stats/` (`tokens.md` for
   a constant); any change to the `gd.skill` DTOs or the skill vocabulary enums updates
   `docs/specs/030-gamedata-sync/skill-contract.md`, and any change to the `gd.itemoption` / `gd.augmentation` DTOs or
-  their enums updates `docs/specs/030-gamedata-sync/augmentation-contract.md`, and any change to the `gd.fishing*` DTOs
+  their enums, or `EtcItemType.LIFE_STONE`, updates the OpenSpec capability `augmentation-catalog`
+  (`openspec/specs/augmentation-catalog/spec.md`, through a change), and any change to the `gd.fishing*` DTOs
   updates `docs/specs/030-gamedata-sync/fishing-gear-contract.md`, and any change to the `gd.location` DTOs updates
   `docs/specs/030-gamedata-sync/location-contract.md`, and any change to the `gd.enchant` DTOs, `ItemType` or the
   enchant constants of `EtcItemType` updates `docs/specs/030-gamedata-sync/enchant-contract.md`, and any change to
@@ -79,7 +80,7 @@ when a feature carries companion docs). `NNN` is a zero-padded sequential id; th
 | `:nx-gs-adapter-api`            | `app.l2nx.gs.adapter.api`               | wire contracts (REST + Kafka DTOs) and the SPI tiers. Zero runtime deps.                                                                                                                                    | see `nx-gs-adapter-api/CLAUDE.md`      |
 | `:nx-gs-commons`                | `app.l2nx.gs.commons`                   | shared utilities for adapter modules and tenant providers                                                                                                                                                   | —                                      |
 | `:nx-gs-kafka`                  | `app.l2nx.gs.kafka`                     | lightweight Kafka client facade (producer/consumer, static headers)                                                                                                                                         | 008-messaging                          |
-| `:nx-gs-adapter-core`           | `app.l2nx.gs.adapter.core`              | runtime: config, `/connect`, heartbeat, module discovery, events, commands, the app-session engine (built-in module `app-sessions`), settings sync (built-in module `settings`), the command-receipts store | 001, 002, 008, 009, 011, 038, 040, 041 |
+| `:nx-gs-adapter-core`           | `app.l2nx.gs.adapter.core`              | runtime: config, `/connect`, heartbeat, module discovery, events, commands, the app-session engine (built-in module `app-sessions`), settings sync (built-in module `settings`), the command-receipts and augmentation-candidate stores | 001, 002, 008, 009, 011, 038, 040, 041 |
 | `:nx-gs-db-sync-core`           | `app.l2nx.gs.db.sync`                   | DB-sync module: CRC32 two-phase CDC engine over the Tier-2 schema SPI                                                                                                                                       | 003, 004, 005, 007, 012, 021           |
 | `:nx-gs-runtime-sync-core`      | `app.l2nx.gs.runtime.sync`              | runtime-sync module: in-memory snapshot+diff over the Tier-2 state SPI                                                                                                                                      | 006-runtime-sync                       |
 | `:nx-gs-gd-sync-core`           | `app.l2nx.gs.gd.sync`                   | gd-sync module: static game-data catalog snapshots                                                                                                                                                          | 030-gamedata-sync                      |
@@ -148,7 +149,9 @@ Things that cost time to learn and are not visible from the code you are editing
   history tables or the tables it creates, and never reuses an adapter table name. See 037 R10.
 - **The host never touches an adapter-owned `l2nx_*` table itself.** Command receipts go through
   `NxAdapter.commandReceipts()` (`NxCommandReceipts`): no SQL and no table names in the host. Operations taking a `Connection` join the host's
-  transaction; every call throws until `migrateSchema()` has succeeded, never a silent no-op. See 040.
+  transaction; every call throws until `migrateSchema()` has succeeded, never a silent no-op. See 040. Augmentation
+  candidates follow the same rules through `NxAdapter.augmentationCandidates()` (`NxAugmentationCandidates`, OpenSpec
+  capability `item-augmentation-commands`); the host prunes them next to the receipts.
 - **The app-session engine boots before the platform connect.** Right after the schema migration, on the connect thread,
   so `NxAdapter.appSessions().onClientLogin(...)` finds a character's open session even while the platform is down;
   presence events of that window are buffered until the `app-sessions` module connects. The restore runs only once the
@@ -352,9 +355,14 @@ shipped before this rule: `docs/specs/029-character-class-state-sync.md` (`subcl
 - `docs/specs/NNN-<feature>.md` — one living spec per feature; iterations update the existing spec
   rather than adding a new number. A feature that grows companion docs becomes
   `docs/specs/NNN-<feature>/spec.md` + siblings. Populated by the `spec-authoring` skill.
-- **Commands are the exception to "one feature, one `NNN`":** every command spec lives in
+- **Commands are the exception to "one feature, one `NNN`":** every legacy command spec lives in
   `docs/specs/009-commands/<command>.md` (no number) next to the rail `spec.md`, `catalog.md` and
   `guide.md`. Never open a top-level `NNN` for a command.
+- **OpenSpec (since 2026-12-17).** New behaviour is specified as native OpenSpec: living capabilities in
+  `openspec/specs/<capability>/spec.md`, one change per task in `openspec/changes/<id>/` (skill `spec-authoring`). A
+  new command family is its own capability (first: `item-augmentation-commands`) with a pointer entry in
+  `009-commands/catalog.md`; a legacy `docs/specs` spec migrates into a capability when a task touches its feature
+  (first: `augmentation-catalog`, from `030-gamedata-sync/augmentation-contract.md`).
 - `docs/public/{en,ru}/` — source of the l2nx.dev «Adapter» section (except `changelog.mdx`, owned by the portal),
   published by `publish.yml` on every module release. Public content: no internal hosts, topics or tenant names.
   English source + full Russian translation in the same commit. `DocsCoverageTest` (core) keeps the

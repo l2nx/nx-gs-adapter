@@ -2,6 +2,7 @@ package app.l2nx.gs.adapter.api.kafka.sync.gd.augmentation.lifestone;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -86,6 +87,7 @@ class LifeStoneTest {
             assertEquals(2, outcome.get("slot").getAsInt());
             assertEquals(16500, outcome.get("itemOptionId").getAsInt());
             assertEquals(0.25, outcome.get("chancePercent").getAsDouble());
+            assertFalse(actual.has("etcItemType"), "etcItemType is derived, not a wire field");
         }
 
         @Test

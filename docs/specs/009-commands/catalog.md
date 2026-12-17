@@ -879,6 +879,14 @@ successChancePercent?}`; `power < nextPower <= maxPower` (`nextPower`: after one
 `NO_HEADLESS_SESSION`, `FEATURE_DISABLED`, `CHARACTER_BANNED`, `CHARACTER_JAILED`, `CHARACTER_BUSY` and the rail's
 `COMMAND_EXPIRED`, `VALIDATION_FAILED`, `UNSUPPORTED_COMMAND`. A pair that does not fit, a missing item or an item whose template is not `itemTemplateId` is an empty `entries`.
 
+### `RollItemAugmentationCommand`, `CheckRollItemAugmentationCommand`, `ApplyItemAugmentationCommand`
+
+Package `item.augmentation`. Life stone augmentation from the app: the check of item and life stone pairs (materials,
+`gameFee`, roll outcome, current augmentation, the character's pending candidate), one roll (`AugmentationRollOutcome` `APPLIED` or
+`CANDIDATE`), the apply of the pending candidate. Payloads, results, `ItemAugmentationRefusalReason` and host
+semantics live in the OpenSpec capability
+[`item-augmentation-commands`](../../../openspec/specs/item-augmentation-commands/spec.md).
+
 ---
 
 ## Mail commands
@@ -1730,7 +1738,8 @@ Commands the platform sends on behalf of a player acting with their own characte
 `StopPrivateStoreCommand`, `BuyFromPrivateStoreCommand`, `SellToPrivateStoreCommand`, `SendPlayerMailCommand`, `AcceptMailCommand`, `StartOfflineFishingCommand`,
 `StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`,
 `TeleportCharacterCommand`, `CancelTeleportCommand`, `EnchantItemCommand`,
-`CheckEnchantItemCommand`, `EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand` and `BuyFromShopCommand`.
+`CheckEnchantItemCommand`, `EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand`, `BuyFromShopCommand`,
+`RollItemAugmentationCommand`, `CheckRollItemAugmentationCommand` and `ApplyItemAugmentationCommand`.
 
 - `true` means the platform verified, against fresh user-portal data, that the acting user owns
   the character. Everything else sends `false`: staff actions, socially linked characters, the
@@ -1773,6 +1782,8 @@ Mapping:
 | `TelegramCharacterLinkCommand`      | none                                                      |
 | `EnchantItemCommand`                | `item` (every changed or deleted instance), `character`   |
 | `EnchantItemAttributeCommand`       | `item` (every changed or deleted instance), `character`   |
+| `RollItemAugmentationCommand`       | `item` (every changed or deleted instance), `character`   |
+| `ApplyItemAugmentationCommand`      | `item` (the augmented instance), `character`              |
 
 > The remaining commands added to this catalog (`announcement`, `ban`,
 > `UpsertCharacterLockCommand`, `gd`, `privatestore`, `sync`) do not state
@@ -2006,3 +2017,21 @@ to players yet, so the contract is changed directly, with no deprecated fields a
   (`PrivateStoreMetadata` reads `Fee` and percent instead).
 - Added: `Fee`; `appFee` on `EnchantItemResult` and `EnchantItemAttributeResult`.
 - Rollout: a host switches to the new api in one release, see the public migration page.
+
+### Changes of the api release with item augmentation
+
+- Added (additive): `RollItemAugmentationCommand`, `CheckRollItemAugmentationCommand`, `ApplyItemAugmentationCommand`
+  (wire type = class name, `OwnerVerified`), their results, `ItemAugmentationRefusal` and the package
+  `item.augmentation.model` (`AugmentationRollOutcome`, `ItemAugmentationRefusalReason`, `AugmentationRollEntry`,
+  `AugmentationCandidate`, `AugmentationMaterial`); `ItemAugmentationSettings` as the nullable
+  `character.itemAugmentation` group of `AppSettings` (`ItemAugmentationRules` for the host) and the keys
+  `app.character.item-augmentation.enabled`, `app.character.item-augmentation.roll-fee.*`; the host capability
+  `NxAugmentationCandidates` (`NxAdapter.augmentationCandidates()`, core) over the new adapter table
+  `l2nx_augmentation_candidates` (db-migrations). Contract: OpenSpec capability `item-augmentation-commands`.
+- Added (wire, closed vocabulary): `EtcItemType.LIFE_STONE`, decided by the life stone registry
+  (`LifeStone.etcItemType()`); OpenSpec capability `augmentation-catalog`.
+- Changed (Java source and binary, not the wire): the `CharacterSettings` constructor takes the new
+  `itemAugmentation` argument; a host that builds it must be recompiled.
+- Rollout: release the api, core and db-migrations together, then the platform (its `EtcItemType` CHECK knows
+  `LIFE_STONE`), then the hosts; a host that has not restarted answers `UNSUPPORTED_COMMAND` for the new commands and
+  publishes no `character.itemAugmentation` group.

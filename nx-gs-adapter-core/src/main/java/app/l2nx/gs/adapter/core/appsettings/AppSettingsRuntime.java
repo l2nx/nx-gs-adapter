@@ -9,6 +9,7 @@ import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ClassChangeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FeeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FishingSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemAttributeSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemAugmentationSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemEnchantSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ReviveSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.TradeSessionSettings;
@@ -171,7 +172,10 @@ public final class AppSettingsRuntime implements NxAppRules {
                                 toSettings(rules.character().itemEnchant().attemptFee())),
                         new ItemAttributeSettings(
                                 rules.character().itemAttribute().enabled(),
-                                toSettings(rules.character().itemAttribute().attemptFee()))))
+                                toSettings(rules.character().itemAttribute().attemptFee())),
+                        new ItemAugmentationSettings(
+                                rules.character().itemAugmentation().enabled(),
+                                toSettings(rules.character().itemAugmentation().rollFee()))))
                 .chat(new ChatSettings(
                         rules.chat().enabled(),
                         AppSettingsCatalog.channelNames(rules.chat().onlineSendChannels()),

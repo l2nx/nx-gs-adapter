@@ -617,6 +617,7 @@ abstract class AbstractJdbcCommandReceiptsIT {
             try (Connection con = source.getConnection();
                     Statement st = con.createStatement()) {
                 for (String table : new String[] {
+                    "l2nx_augmentation_candidates",
                     "l2nx_offline_sessions",
                     JdbcCommandReceipts.TABLE,
                     "l2nx_databasechangelog",

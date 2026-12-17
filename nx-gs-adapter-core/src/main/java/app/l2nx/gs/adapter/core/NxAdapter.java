@@ -9,6 +9,7 @@ import app.l2nx.gs.adapter.api.rest.SyncTopics;
 import app.l2nx.gs.adapter.api.spi.*;
 import app.l2nx.gs.adapter.api.spi.capability.NxAppRules;
 import app.l2nx.gs.adapter.api.spi.capability.NxAppSessions;
+import app.l2nx.gs.adapter.api.spi.capability.NxAugmentationCandidates;
 import app.l2nx.gs.adapter.api.spi.capability.NxCommandReceipts;
 import app.l2nx.gs.adapter.api.spi.capability.NxCommands;
 import app.l2nx.gs.adapter.api.spi.capability.NxEvents;
@@ -18,6 +19,7 @@ import app.l2nx.gs.adapter.api.spi.capability.NxSync;
 import app.l2nx.gs.adapter.api.spi.provider.SchemaMigrationException;
 import app.l2nx.gs.adapter.core.appsessions.AppSessionsRuntime;
 import app.l2nx.gs.adapter.core.appsettings.AppSettingsRuntime;
+import app.l2nx.gs.adapter.core.augmentation.JdbcAugmentationCandidates;
 import app.l2nx.gs.adapter.core.commands.CommandsBootstrap;
 import app.l2nx.gs.adapter.core.commands.CommandsConfig;
 import app.l2nx.gs.adapter.core.commands.CommandsConsumer;
@@ -104,6 +106,8 @@ public final class NxAdapter {
     private static volatile SchemaMigration schemaMigration = new SchemaMigration();
     private static final NxCommandReceipts commandReceipts =
             new JdbcCommandReceipts(() -> schemaMigration.migratedSource(), Clock.systemUTC());
+    private static final NxAugmentationCandidates augmentationCandidates =
+            new JdbcAugmentationCandidates(() -> schemaMigration.migratedSource(), Clock.systemUTC());
 
     private NxAdapter() {}
 
@@ -164,6 +168,11 @@ public final class NxAdapter {
      */
     public static NxCommandReceipts commandReceipts() {
         return commandReceipts;
+    }
+
+    /** Usable once the schema is migrated, like {@link #commandReceipts()}. */
+    public static NxAugmentationCandidates augmentationCandidates() {
+        return augmentationCandidates;
     }
 
     /**

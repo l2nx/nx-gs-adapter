@@ -1,0 +1,670 @@
+## Purpose
+
+Three commands let a player augment an item of their character from the app with a life stone, as the game client
+does: `CheckRollItemAugmentationCommand` lists the item and life stone pairs the engine accepts now, with the materials
+and the `gameFee` of one roll; `RollItemAugmentationCommand` rolls once; `ApplyItemAugmentationCommand` applies the
+pending candidate. Builds differ in the roll on an augmented item: High Five refuses it, Essence and 557 have the browse
+mode, where the roll keeps the item's augmentation and yields an `augmentation-candidate` the player applies or rolls
+again. Embedded hosts keep the candidate in the adapter's store; headless hosts (nx-pulse) keep it in the game session.
+Every refusal comes before anything is spent; the engine decides every rule, roll and price. This capability holds the
+contract and the rules every host follows; each host's own spec holds its mechanics and links here.
+
+## ADDED Requirements
+
+### Requirement: Command family
+
+The api SHALL ship `RollItemAugmentationCommand`, `CheckRollItemAugmentationCommand` and `ApplyItemAugmentationCommand`
+as `NxCommand`s in package `api.kafka.commands.item.augmentation`, routed by simple name, with results
+`<Command>Result`, and `ItemAugmentationRefusal` beside them. The augmentation value is `domain.item.ItemAugmentation`.
+Every class is a plain Java 8 class with `equals`, `hashCode` and `toString`; a class with three or more fields has a
+builder.
+
+#### Scenario: Routing by simple name
+
+- **WHEN** the platform sends a `RollItemAugmentationCommand`
+- **THEN** its `Message-Type` is `RollItemAugmentationCommand` and a host without a handler answers `UNSUPPORTED_COMMAND`
+
+### Requirement: Model types
+
+The package `api.kafka.commands.item.augmentation.model` SHALL hold `ItemAugmentationRefusalReason`,
+`AugmentationRollOutcome`, `AugmentationRollEntry`, `AugmentationCandidate` and `AugmentationMaterial`.
+`ItemAugmentationRefusal` SHALL name the extension keys `REASON`, `APP_FEE = "appFee"` and `GAME_FEE = "gameFee"`.
+
+#### Scenario: Fee refusal extensions
+
+- **WHEN** a host refuses a roll for a fee
+- **THEN** the required fees travel under `appFee` and `gameFee` as `Fee` objects, never as flat numbers
+
+### Requirement: Owner scope
+
+All three commands SHALL implement `OwnerVerified` and be owner-scoped: the player is `initiator.userId`. The
+owner-verification list of the command catalog names them.
+
+#### Scenario: Staff initiator
+
+- **WHEN** a consumer receives an augmentation command whose initiator is not a user
+- **THEN** it refuses it as every owner-scoped command
+
+### Requirement: Roll payload
+
+`RollItemAugmentationCommand` SHALL carry `characterId`, `itemId`, `itemTemplateId`, `lifeStoneItemId`,
+`lifeStoneItemTemplateId` (all `long`), `acceptedGameFee` (`Fee`, nullable: the `gameFee` the player agreed to, `null`
+when the app showed none), `ownerVerified` (`boolean`, absent reads `false`), `deadline` (`Instant`), `idempotencyKey`
+(`UUID`, stable across retries) and `initiator`.
+
+#### Scenario: Template seen by the app
+
+- **WHEN** the item's template is not `itemTemplateId`, or the stone's is not `lifeStoneItemTemplateId`
+- **THEN** the host answers `ITEM_NOT_FOUND` or `MATERIAL_NOT_FOUND` respectively
+
+### Requirement: Payload validation
+
+The constructors SHALL reject a non-positive id, `itemId = lifeStoneItemId`, and a `null` `deadline`,
+`idempotencyKey` or `initiator`. The host re-validates, since Gson bypasses the constructor, and answers
+`VALIDATION_FAILED` without a reason.
+
+#### Scenario: Same instance as item and stone
+
+- **WHEN** a payload names one instance as both `itemId` and `lifeStoneItemId`
+- **THEN** the constructor rejects it and a host receiving it answers `VALIDATION_FAILED`
+
+### Requirement: Roll result
+
+`RollItemAugmentationResult` SHALL carry `outcome` (`AugmentationRollOutcome`), `previousAugmentation`
+(`ItemAugmentation`, nullable: the item's augmentation before the roll), `augmentation` (`ItemAugmentation`: what the
+roll drew), `appFee` and `gameFee` (`Fee`, nullable: what was charged), and the item rows of the roll. The constructor
+rejects a `null` `outcome`, `augmentation` or list.
+
+#### Scenario: Roll on a clean item
+
+- **WHEN** a roll runs on an item without an augmentation
+- **THEN** `outcome = APPLIED`, `previousAugmentation = null`, and the item row carries `augmentation`
+
+#### Scenario: Roll on an augmented item with the browse mode
+
+- **WHEN** a roll runs on an augmented item on a build with the browse mode
+- **THEN** `outcome = CANDIDATE`, the item row keeps `previousAugmentation`, and `augmentation` is the candidate
+
+### Requirement: Empty draw
+
+A roll whose draw yields no option SHALL be refused with `LIFE_STONE_NOT_APPLICABLE` before anything is spent, as the
+engine refuses it before its own spend; a host never answers a successful roll without an augmentation.
+
+#### Scenario: Group without outcomes
+
+- **WHEN** the engine's draw for the pair yields no option
+- **THEN** the roll answers `LIFE_STONE_NOT_APPLICABLE` and nothing is spent
+
+### Requirement: Item rows of a result
+
+The roll result SHALL carry `items` (`List<ItemDbDto>`: the rows after the roll of every item it changed or created,
+the stone, material and fee remainders included), `deletedItemIds` (`List<Long>`: exhausted stacks), `received`
+(`List<ReceivedItem>`, normally empty) and `observedAt` (host time of the rows). The rows are the ones db-sync
+publishes; the platform orders them against CDC by `observedAt`.
+
+#### Scenario: Last stone used
+
+- **WHEN** the roll spends the last life stone of its stack
+- **THEN** the stone's instance id is in `deletedItemIds`
+
+### Requirement: Roll outcome
+
+`AugmentationRollOutcome` SHALL be a closed list: `APPLIED` (the drawn augmentation is on the item) and `CANDIDATE`
+(it waits for the apply, the item keeps its augmentation). Which one a roll gives is the engine's: a build without the
+browse mode refuses a roll on an augmented item with `ALREADY_AUGMENTED`; a build whose re-roll replaces the
+augmentation at once answers `APPLIED` with `previousAugmentation` set. A new roll mode is a new value, by the api,
+platform, host order.
+
+#### Scenario: Build without the browse mode
+
+- **WHEN** a High Five host receives a roll for an augmented item
+- **THEN** it refuses with `ALREADY_AUGMENTED` before anything is spent
+
+#### Scenario: Build that replaces in place
+
+- **WHEN** a build whose re-roll replaces the augmentation rolls an augmented item
+- **THEN** the outcome is `APPLIED`, `previousAugmentation` is the replaced one, and there is no candidate to apply
+
+### Requirement: Unknown tokens at a consumer
+
+A consumer that reads an `outcome` or a refusal reason it does not know SHALL treat the answer as `OUTCOME_UNKNOWN`.
+
+#### Scenario: Unknown outcome at a consumer
+
+- **WHEN** a consumer reads an `outcome` constant newer than its api
+- **THEN** it treats the result as `OUTCOME_UNKNOWN` and never resends the command
+
+### Requirement: Check payload
+
+`CheckRollItemAugmentationCommand` SHALL carry `characterId`, `lifeStoneItemId` with `lifeStoneItemTemplateId` (`Long`,
+both or none), `itemId` with `itemTemplateId` (`Long`, both or none), `ownerVerified` (`false` from the platform),
+`deadline` and `initiator`, with at least one pair set. It is read-only for the game: no `idempotencyKey`, nothing
+spent, no receipt.
+
+#### Scenario: Neither pair
+
+- **WHEN** a check carries neither the stone nor the item pair
+- **THEN** the constructor rejects it and a host answers `VALIDATION_FAILED`
+
+### Requirement: Check entries
+
+`CheckRollItemAugmentationResult` SHALL carry `entries`: the pairs the engine's own pre-roll check accepts now, every
+item of the character the stone fits (stone set), every life stone stack of the character that fits the item (item
+set), or at most the one pair (both set). `entries` is empty when nothing fits, never `null`.
+
+#### Scenario: Item picked, stones listed
+
+- **WHEN** the check carries only the item pair
+- **THEN** the entries are every life stone stack of the character the engine accepts for that item now
+
+### Requirement: Entries filtered by applicability
+
+Check entries SHALL be filtered by applicability only (item, stone, character level and state), never by
+affordability: materials and `gameFee` show the cost, and a roll the character cannot pay answers
+`NOT_ENOUGH_MATERIALS` or `INSUFFICIENT_FEE`.
+
+#### Scenario: Pair the character cannot afford
+
+- **WHEN** the character holds the stone but not the materials of one roll
+- **THEN** the pair is an entry with its `materials`, and a roll of it answers `NOT_ENOUGH_MATERIALS`
+
+### Requirement: Check on a missing item or stone
+
+As the attribute check does, a check SHALL answer an item the character does not have (or whose template is not
+`itemTemplateId`) with empty `entries` and no candidate, and a stone the character does not have (or whose template is
+not `lifeStoneItemTemplateId`, or that is no life stone) with `MATERIAL_NOT_FOUND`.
+
+#### Scenario: Pair that does not fit
+
+- **WHEN** the check carries both pairs and the engine refuses the pair, or the item is not the character's
+- **THEN** `entries` is empty and no refusal is sent
+
+#### Scenario: Stone gone
+
+- **WHEN** the check carries a stone pair the character no longer holds
+- **THEN** the host answers `MATERIAL_NOT_FOUND`
+
+### Requirement: Check entry shape
+
+`AugmentationRollEntry` SHALL carry `itemId`, `itemTemplateId`, `lifeStoneItemId`, `lifeStoneItemTemplateId`,
+`materials` (`List<AugmentationMaterial>`, empty when none), `gameFee` (`Fee`, nullable: the engine's charge for one
+roll, `null` when none), `outcome` (what a roll of the pair gives) and `augmentation` (`ItemAugmentation`, nullable: on
+the item now). No entry carries an outcome chance.
+
+#### Scenario: Essence fee item
+
+- **WHEN** an Essence host checks a pair whose variation fee asks for an item and adena
+- **THEN** the item is one `AugmentationMaterial` and the adena is the entry's `gameFee`
+
+### Requirement: Check candidate
+
+`CheckRollItemAugmentationResult` SHALL carry `candidate` (`AugmentationCandidate`, nullable): the character's valid candidate, in
+either check mode and whatever life stones the character holds; otherwise `null`. `AugmentationCandidate` carries `itemId`, `itemTemplateId`, `previousAugmentation`
+(`ItemAugmentation`, nullable) and `augmentation` (`ItemAugmentation`: the pending one).
+
+#### Scenario: Pending candidate shown again without stones
+
+- **WHEN** the roll that made a valid candidate spent the character's last life stone and the app reopens the item
+- **THEN** `entries` is empty and `candidate` carries the pending augmentation, so the app restores the browse view
+  without its own copy
+
+### Requirement: Augmentation material
+
+`AugmentationMaterial` SHALL carry `itemTemplateId` and `itemTemplateCount` (`long`, positive): one item a roll spends
+besides the life stone. It is not a fee: fees travel as `Fee` under `appFee` / `gameFee`.
+
+#### Scenario: High Five gemstones
+
+- **WHEN** a High Five host checks a pair on a grade that spends gemstones
+- **THEN** the gemstone template and its count are one `AugmentationMaterial`
+
+### Requirement: Apply payload and result
+
+`ApplyItemAugmentationCommand` SHALL carry `characterId`, `itemId`, `itemTemplateId`, `candidate` (`ItemAugmentation`
+the player saw), `ownerVerified`, `deadline`, `idempotencyKey` and `initiator`, validated as the roll.
+`ApplyItemAugmentationResult` SHALL carry `previousAugmentation`, `augmentation` (equal to `candidate`), `items` and
+`observedAt`. Apply charges no fee.
+
+#### Scenario: Candidate applied
+
+- **WHEN** the character's valid candidate equals `candidate`
+- **THEN** the item carries `candidate`, `previousAugmentation` is the old one, and the candidate is gone
+
+#### Scenario: Candidate replaced meanwhile
+
+- **WHEN** another roll replaced the candidate after the player saw it
+- **THEN** the host refuses with `CANDIDATE_CHANGED`, nothing changes on the item, and the newer candidate stays
+
+### Requirement: Refusal reason enum
+
+Refusals SHALL carry a reason under `ItemAugmentationRefusal.REASON` from the closed enum
+`ItemAugmentationRefusalReason`: `ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND`, `NOT_ENOUGH_MATERIALS`,
+`LIFE_STONE_NOT_APPLICABLE`, `ALREADY_AUGMENTED`, `GAME_FEE_REQUIRED`, `INSUFFICIENT_FEE`, `CANDIDATE_CHANGED`,
+`CHARACTER_ONLINE`, `NO_HEADLESS_SESSION`, `STORE_OR_TRADE_OPEN`, `ACTIONS_DISABLED`, `ITEM_LOCKED`, `FEATURE_DISABLED`,
+`CHARACTER_BANNED`, `CHARACTER_JAILED`, `CHARACTER_BUSY`, `OUTCOME_UNKNOWN`.
+
+#### Scenario: Engine refuses the pair
+
+- **WHEN** the engine's pre-roll check refuses the pair (grade, item kind, character level, shadow or time-limited item)
+- **THEN** the roll answers `LIFE_STONE_NOT_APPLICABLE`
+
+#### Scenario: Life stone gone
+
+- **WHEN** the character no longer holds the life stone of a roll
+- **THEN** the roll answers `MATERIAL_NOT_FOUND`, which names the life stone as in the enchant family
+
+#### Scenario: Engine refuses the character
+
+- **WHEN** a trade or store is open, or the character cannot act
+- **THEN** the roll or apply answers `STORE_OR_TRADE_OPEN` or `ACTIONS_DISABLED`
+
+### Requirement: Refusal statuses
+
+The reasons SHALL map to statuses: `ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND` are `NOT_FOUND`; `ITEM_LOCKED`,
+`CHARACTER_BANNED`, `CHARACTER_JAILED` are `FORBIDDEN`; `OUTCOME_UNKNOWN` is `INTERNAL_ERROR` and final; every other
+reason is `INVALID_STATE`. A missing character is `NOT_FOUND` without a reason. `COMMAND_EXPIRED`, `VALIDATION_FAILED`,
+`UNSUPPORTED_COMMAND` and `UNAVAILABLE` (transient, retryable) come from the command transport, not from this enum.
+
+#### Scenario: Unknown outcome
+
+- **WHEN** a host answers `OUTCOME_UNKNOWN`
+- **THEN** the platform never resends the command
+
+### Requirement: Transport rejections while the world is not restored
+
+A host MAY answer an `INVALID_STATE` transport rejection with a code outside `ItemAugmentationRefusalReason` (such as
+`RESTORE_IN_PROGRESS`) while its world is not restored, before anything is spent. Consumers SHALL treat such a
+rejection as retryable; the refusal enum does not change.
+
+#### Scenario: Command during the world restore
+
+- **WHEN** a roll arrives while the host is still restoring its world
+- **THEN** the host may answer `INVALID_STATE` with code `RESTORE_IN_PROGRESS`, nothing is spent, and the consumer may
+  retry later
+
+### Requirement: One candidate per character
+
+Every host SHALL keep at most one candidate per character, as the engine keeps one pending variation per player: any
+roll of the character, on any item, from the client or from the app, refused rolls included, replaces or clears it, so
+only the latest roll's candidate can be applied. A roll that fails after its receipt claim loses the previous candidate,
+as a new roll in the client does; nothing restores it.
+
+#### Scenario: Roll on another item
+
+- **WHEN** a roll on item X gives a candidate and then a roll runs on item Y
+- **THEN** the candidate of X is gone and its apply answers `CANDIDATE_CHANGED`
+
+#### Scenario: Client roll after an app roll
+
+- **WHEN** the player rolls in the app, logs in, rolls any item in the client and logs out
+- **THEN** the app candidate is gone and its apply answers `CANDIDATE_CHANGED`
+
+### Requirement: Candidate store table
+
+The adapter SHALL own `l2nx_augmentation_candidates` (`nx-gs-db-migrations`, formatted SQL, a `dbms:` changeset per
+engine family where they differ), one row per character: `character_id` (key), `item_id`, `item_template_id`,
+`life_stone_item_template_id` (the stone of the roll, which a build such as Essence keeps with the augmentation),
+`previous_option1_id`, `previous_option2_id` (nullable), `option1_id`, `option2_id` (nullable), `roll_key` (the roll's
+`idempotencyKey`) and `rolled_at`.
+
+#### Scenario: Fresh database
+
+- **WHEN** a game server migrates its schema on start
+- **THEN** the table exists on PostgreSQL, MariaDB and MySQL alike
+
+### Requirement: Candidate store API
+
+The host SHALL reach the table only through `NxAdapter.augmentationCandidates()` (`NxAugmentationCandidates`):
+`put(Connection, candidate)` (upsert by character), `find(characterId)` (one read), `delete(Connection, characterId)`,
+`deleteIfRollKey(Connection, characterId, rollKey)` (deletes only the row of that roll) and `pruneOld()`. Methods taking
+a `Connection` join the host's transaction. The store holds no game rule.
+
+#### Scenario: Second roll replaces the first
+
+- **WHEN** a host stores a candidate for a character that already has one
+- **THEN** the row holds the new candidate and its `roll_key`; the earlier candidate is gone
+
+#### Scenario: Failure path of an older roll
+
+- **WHEN** a host settles a failed roll with `deleteIfRollKey` after a newer roll replaced the row
+- **THEN** the newer row stays
+
+### Requirement: Candidate store before migration
+
+Every call of `NxAugmentationCandidates` SHALL throw until `migrateSchema()` succeeded in this JVM; there is no no-op
+store, and a host test uses a fake.
+
+#### Scenario: Store before migration
+
+- **WHEN** a host calls the store before `migrateSchema()` succeeded
+- **THEN** the call throws; it is never a silent no-op
+
+### Requirement: Candidate retention
+
+`pruneOld()` SHALL delete rows whose `rolled_at` is older than 30 days and whose roll receipt is settled or gone; a row
+whose roll receipt is still open is kept, so the resolver can settle that roll.
+
+#### Scenario: Expired candidate
+
+- **WHEN** a row's `rolled_at` is older than 30 days, its roll receipt is `OK` and the prune ran
+- **THEN** the row is gone and a later apply answers `CANDIDATE_CHANGED`
+
+#### Scenario: Roll still held open
+
+- **WHEN** a row is older than 30 days and its roll receipt is still open
+- **THEN** the prune keeps it
+
+### Requirement: Candidate validity
+
+An embedded host SHALL judge a stored row by one rule, shared by check and apply and evaluated under the inventory lock:
+the row is valid when its `character_id` is the command's character, the item `item_id` is still in that character's
+possession with template `item_template_id`, the item's augmentation equals the row's previous options, and the roll
+receipt of `roll_key` is `OK`. A row failing any of these is stale.
+
+#### Scenario: Stale row
+
+- **WHEN** a check or an apply finds a stale row
+- **THEN** the check does not return it and stays read-only, and the apply deletes it (a next roll or `pruneOld` removes
+  it too)
+
+#### Scenario: Roll receipt still open
+
+- **WHEN** the roll receipt of the row is still open
+- **THEN** the character is held and the command is refused before the rule runs, so the row stays
+
+#### Scenario: Item left and came back
+
+- **WHEN** the item moved to another character and back with its augmentation unchanged
+- **THEN** the row is valid and the candidate still applies
+
+#### Scenario: Object id reused
+
+- **WHEN** the item was destroyed and a new item of another template got its object id
+- **THEN** the row is stale, the check shows no candidate and the apply answers `CANDIDATE_CHANGED`
+
+### Requirement: Apply against the stored candidate
+
+An embedded host's apply SHALL answer `CANDIDATE_CHANGED` when there is no valid row, and also when its `candidate`
+differs from a valid row, which it keeps: an old screen or a second device never destroys a paid candidate. A refusal
+for the character's state (sitting, a store or trade open, an item lock, actions disabled, busy) never deletes a row.
+
+#### Scenario: Apply with an older candidate
+
+- **WHEN** the player rolled C1 and then C2, and an apply carries C1
+- **THEN** the host answers `CANDIDATE_CHANGED` and C2 still applies
+
+#### Scenario: Refused for the character's state
+
+- **WHEN** an apply of a valid candidate is refused with `ITEM_LOCKED`
+- **THEN** the row stays and a later apply can succeed
+
+### Requirement: Client roll on an embedded host
+
+The client's roll on an embedded host SHALL delete the character's stored candidate before the roll proceeds, in the
+same engine service as the app roll. When the delete fails, the client roll is refused with a system message and the
+host logs an alert; the roll never proceeds with a stored candidate left behind.
+
+#### Scenario: Store failure
+
+- **WHEN** the store throws on the delete of a client roll
+- **THEN** the client roll is refused, nothing is spent, and an alert is logged
+
+### Requirement: Embedded host execution
+
+An embedded host SHALL run the commands on a character out of the world: the offline mutation lock (the one enchant and
+the app-session start take), load without placing in the world, run, store, discard. A character in the game, in an
+offline store or in an app session is `CHARACTER_ONLINE`; the lock held by another command is `CHARACTER_BUSY`. The
+check reads the character's candidate with `find` before it takes the lock.
+
+#### Scenario: Character in an offline store
+
+- **WHEN** the character runs an offline store
+- **THEN** every augmentation command answers `CHARACTER_ONLINE`
+
+### Requirement: Order of checks
+
+An embedded host SHALL check a roll in this order:
+
+1. wire validation;
+2. `COMMAND_EXPIRED`;
+3. receipt replay;
+4. `FEATURE_DISABLED`;
+5. the offline lock (`CHARACTER_ONLINE`, `CHARACTER_BUSY`) and load;
+6. `CHARACTER_BANNED`, then `CHARACTER_JAILED`;
+7. under the inventory lock: the item and the stone, the engine's pre-roll check, the materials, `GAME_FEE_REQUIRED`,
+   the fees;
+8. the deadline again;
+9. the receipt claim, then the roll.
+
+#### Scenario: Banned character
+
+- **WHEN** a banned character sends a roll on a server with the feature on
+- **THEN** the host answers `CHARACTER_BANNED` and touches no item
+
+### Requirement: One engine path
+
+The roll and the apply SHALL be the engine's own code, the code the client's refine and apply-variation requests run,
+extracted into one engine service called by the packet handlers and the command handlers alike. Client-only state stays
+in the packet path. The command handler adds only the lock, the receipt, the `appFee` and the candidate store; the
+check calls the same pre-roll check and material and fee calculation, without a roll.
+
+#### Scenario: Same rules as the client
+
+- **WHEN** the engine refuses a pair in the client window (a shadow item, a level the character lacks)
+- **THEN** the check does not list it and a roll answers `LIFE_STONE_NOT_APPLICABLE`
+
+### Requirement: Engine apply inputs
+
+The engine service's apply SHALL take the expected candidate and the previous augmentation, from the engine's own
+pending variation on the client path and from the stored row on the command path, and check both the same way.
+
+#### Scenario: Previous augmentation changed
+
+- **WHEN** the item's augmentation no longer equals the previous augmentation given to the apply
+- **THEN** the apply changes nothing, on the client path and the command path alike
+
+### Requirement: Refusal before spending
+
+Every refusal SHALL come before anything is spent: the data checks, the engine's pre-roll check, the materials and the
+fees run under the same inventory lock as the roll, so a racing second command sees the first one's result.
+
+#### Scenario: Double click
+
+- **WHEN** two rolls with two keys arrive for the last stone of a stack
+- **THEN** the second runs after the first under the lock and answers `MATERIAL_NOT_FOUND`
+
+#### Scenario: Fee refused before anything is spent
+
+- **WHEN** the character holds the stone and the materials but not the `appFee` of one roll
+- **THEN** the host answers `INSUFFICIENT_FEE` with the required `appFee`, and nothing is spent
+
+### Requirement: appFee of the roll
+
+With `app.character.item-augmentation.roll-fee.enabled = true` an embedded host SHALL take `itemTemplateCount` of
+`itemTemplateId` for every roll, whatever it draws, in the same unit of work as the roll. Apply and check charge
+nothing. A fee item the host does not know or that is not stackable refuses with `FEATURE_DISABLED` and one ERROR per
+rules version.
+
+#### Scenario: Roll with the fee on
+
+- **WHEN** the roll fee is 10000 adena and a roll runs
+- **THEN** the result's `appFee` is 10000 adena whatever the roll drew
+
+### Requirement: gameFee of the roll
+
+`gameFee` SHALL be the engine's own price of the roll, never counted as an `appFee`. It is charged only when
+`acceptedGameFee` names the same item template and a count not below it; otherwise the roll answers `GAME_FEE_REQUIRED`
+with the required `gameFee`, nothing spent.
+
+#### Scenario: Re-roll with a gameFee
+
+- **WHEN** a roll on an augmented item costs 95000 adena by the engine and `acceptedGameFee` is 95000 adena
+- **THEN** the roll runs and the result's `gameFee` is 95000 adena
+
+#### Scenario: gameFee raised
+
+- **WHEN** the engine's `gameFee` is above `acceptedGameFee`
+- **THEN** the host answers `GAME_FEE_REQUIRED` with the required `gameFee`, nothing spent
+
+#### Scenario: Other fee item
+
+- **WHEN** `acceptedGameFee` names another item template than the engine's `gameFee`, whatever its count
+- **THEN** the host answers `GAME_FEE_REQUIRED` with the required `gameFee`, nothing spent
+
+### Requirement: Roll write order
+
+An embedded host SHALL record each roll under its `idempotencyKey` in the command receipts store in this order: the
+receipt claim with the pre-state (the item's template and augmentation, the counts of the stone,
+material and fee stacks), in its own transaction; the engine's draw, in memory; the candidate write, in its own transaction before anything is
+spent; the spend (`appFee`, stone, materials, `gameFee`; their order is the host's); the receipt `OK`.
+
+#### Scenario: Candidate write by outcome
+
+- **WHEN** the draw gives a `CANDIDATE` or an `APPLIED` outcome
+- **THEN** the candidate write is the `put` with `roll_key` for `CANDIDATE`, or the `delete` of the character's candidate
+  for `APPLIED`
+
+#### Scenario: Row written before the spend
+
+- **WHEN** the host crashes after the spend and before the receipt `OK`
+- **THEN** the row of this `roll_key` exists, so the resolver can settle the roll as `CANDIDATE`
+
+### Requirement: Apply write order
+
+An embedded host SHALL record each apply under its `idempotencyKey`: the receipt claim, the augmentation write, then the
+row delete and the receipt `OK`.
+
+#### Scenario: Apply settled
+
+- **WHEN** an apply of a valid candidate completes
+- **THEN** the item carries the candidate, the row is gone and the receipt is `OK`
+
+### Requirement: Failed roll and retry
+
+A roll that fails with nothing spent SHALL settle its receipt `FAILED` and call `deleteIfRollKey`. A retry with the same
+key answers the recorded result.
+
+#### Scenario: Retry of a finished roll
+
+- **WHEN** the platform resends a roll whose receipt is `OK`
+- **THEN** the host answers the recorded result and rolls nothing
+
+### Requirement: Recovery of a roll
+
+After a crash the receipt resolver (the job that settles unfinished receipts at boot) SHALL settle a roll from the live
+state against the pre-state: stone and materials spent with a changed augmentation is `APPLIED`; spent with an unchanged
+augmentation and a row of this `roll_key` is `CANDIDATE`; nothing spent is `FAILED` with `deleteIfRollKey`; any other
+state is `OUTCOME_UNKNOWN`.
+
+#### Scenario: Crash before the spend
+
+- **WHEN** the host crashed after the candidate `put` and before the stone was spent
+- **THEN** the resolver settles the roll `FAILED` and deletes the row of this key
+
+### Requirement: Recovery of an apply
+
+After a crash the resolver SHALL settle an apply `OK` when the item carries the candidate, `FAILED` with the candidate
+kept when the item still carries the previous augmentation, and `OUTCOME_UNKNOWN` otherwise.
+
+#### Scenario: Crash before the apply
+
+- **WHEN** the host crashed after the apply claim and the item still carries the previous augmentation
+- **THEN** the apply settles as failed and the candidate stays
+
+### Requirement: Deadline
+
+The deadline SHALL be checked only before the host acts. Once the roll or the apply may have started the host answers
+the real outcome even past the deadline, never `COMMAND_EXPIRED`.
+
+#### Scenario: Late answer
+
+- **WHEN** the deadline passes while the roll runs
+- **THEN** the host answers the roll's real result
+
+### Requirement: Headless host
+
+A headless host (nx-pulse) SHALL run the commands in the character's headless session after its inventory mirror gate:
+the roll as the client's refine request, the apply as its apply-variation request in the same session. The check comes
+from the server's answers to the client's confirm requests where the protocol has them (High Five), and from the
+session's inventory mirror with the build's cost data where it does not (557).
+
+#### Scenario: Confirm answers on High Five
+
+- **WHEN** a headless host on a High Five profile checks a pair
+- **THEN** the materials come from the server's answer to the confirm request
+
+### Requirement: Headless candidate
+
+A headless host SHALL keep one candidate copy per session, as the server does: any roll request it sends clears it, and
+a refusal for the character's state keeps it. Apply with no headless session answers `NO_HEADLESS_SESSION`; a new
+session starts with no candidate, so an apply of a candidate from an earlier session answers `CANDIDATE_CHANGED`.
+
+#### Scenario: Session lost before the apply
+
+- **WHEN** the headless session ended after a roll gave a candidate and a new session started
+- **THEN** the apply answers `CANDIDATE_CHANGED`
+
+#### Scenario: No session
+
+- **WHEN** an apply arrives while the character has no headless session
+- **THEN** the host answers `NO_HEADLESS_SESSION`
+
+#### Scenario: Apply refused for the character's state
+
+- **WHEN** the server refuses an apply because the character is sitting
+- **THEN** the host keeps its candidate copy and answers `ACTIONS_DISABLED`
+
+### Requirement: Headless limits
+
+A headless host SHALL answer `UNSUPPORTED_COMMAND` for all three commands, clean items included, until the life stone catalog
+(nx-gamedata, gd-sync) carries the build's per-target-group materials and `gameFee` (stage 7, l2nx/nx-pulse#48); the
+build codec carries only the protocol. A session that ends after the roll request reached the game answers
+`OUTCOME_UNKNOWN`.
+
+#### Scenario: Headless rail
+
+- **WHEN** a headless host runs an augmentation command
+- **THEN** it keeps no outcome store (dedup by `Correlation-Id`), allows one operation per session (`CHARACTER_BUSY`),
+  and has no settings switch and no `appFee`
+
+#### Scenario: Profile without the cost data
+
+- **WHEN** the catalog has no materials and `gameFee` for the build of a headless tenant
+- **THEN** every augmentation command answers `UNSUPPORTED_COMMAND` and no packet is sent
+
+#### Scenario: Session lost after the request
+
+- **WHEN** the session ends after the roll request reached the game
+- **THEN** the host answers `OUTCOME_UNKNOWN`
+
+### Requirement: App settings keys
+
+The app settings file SHALL carry `app.character.item-augmentation.enabled` (boolean, default `false`; off:
+`FEATURE_DISABLED`) and the fee triple `app.character.item-augmentation.roll-fee.enabled` (default `false`),
+`.item-template-id` and `.item-template-count`; `enabled = true` requires both values.
+
+#### Scenario: Default file
+
+- **WHEN** a server's file does not set the keys
+- **THEN** every command answers `FEATURE_DISABLED`
+
+### Requirement: Settings snapshot group
+
+The snapshot SHALL carry the keys as the nullable group `character.itemAugmentation` (`ItemAugmentationSettings
+{ enabled, rollFee }`, `rollFee` as `FeeSettings`, always present inside the group). The host reads them as
+`ItemAugmentationRules` on `CharacterRules.itemAugmentation()`, `rollFee()` as `FeeRules`.
+
+#### Scenario: Host on an older adapter
+
+- **WHEN** a host's adapter predates the group
+- **THEN** the snapshot has `itemAugmentation = null`, read as "no augmentation from the app on this server"
+
+### Requirement: Owner verification
+
+An embedded host SHALL relax only the device-bound item lock with `ownerVerified = true`. The check carries `false` and
+spends nothing; a headless host ignores the field.
+
+#### Scenario: Locked item without verification
+
+- **WHEN** the item is under a device-bound lock and the roll carries `ownerVerified = false`
+- **THEN** the host answers `ITEM_LOCKED`, nothing spent

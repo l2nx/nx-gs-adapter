@@ -8,7 +8,7 @@ The enchant registry and the item subtype rule are in [`enchant-contract.md`](en
 
 Cross-repo: the host integration (Tier-2 providers + readiness signal), `nx-gamedata` (platform consumer of
 the `gd` stream: `nx-gamedata/docs/specs/015-l2-gamedata-storage-v3-design.md` §29,
-`nx-gamedata/docs/specs/025-augmentation-via-adapter.md` for option skills,
+`nx-gamedata/openspec/specs/augmentation-catalog/spec.md` for option skills,
 `nx-gamedata/docs/specs/014-item-variant-groups-design.md` for weapon special abilities), `nx-tenants` (the
 `entityName` → topic map).
 
@@ -516,7 +516,7 @@ A consumer reads a constant it does not know as `null`, and `typeRaw` still carr
 `ItemOptionSkill` (`kafka.sync.gd.itemoption`): `trigger` (`ItemOptionTrigger`) is replaced by `type`
 (`ItemSkillType`, nullable) + `typeRaw` (`String`, non-null, never empty); `skillId`, `skillLevel`, `chancePercent`
 are unchanged. `ItemOptionTrigger` is removed. The option fields and their rules are in
-[`augmentation-contract.md`](augmentation-contract.md) §3.2.
+[`augmentation-catalog`](../../../openspec/specs/augmentation-catalog/spec.md) (Item option skill).
 
 Validation, the same split as `ItemOptionSkill` today: the constructor checks only what a consumer must still accept
 (`typeRaw` non-empty, the chance range), so a `type` unknown to the consumer reads as `null` without rejecting the
@@ -582,7 +582,7 @@ weapon without the property carries neither (absent, never `0`). The item stat v
   field. Where the engine expresses the type only by structure (for example a separate list of option skills cast on a
   critical hit, or option skills granted with no event at all), it is the name of that construct as the engine spells
   it, the same for every row of that construct. Never empty.
-- **Isolate per-aggregate failures** as in [`augmentation-contract.md`](augmentation-contract.md) §5: a builder failure
+- **Isolate per-aggregate failures** as in [`augmentation-catalog`](../../../openspec/specs/augmentation-catalog/spec.md) (Provider readiness and isolation): a builder failure
   skips that item or option with a log line, never the snapshot.
 - **Reduced consumption from the weapon's own data** (§8.4): the host reads the pair from the weapon template it
   loaded, including a variant template that a special ability insertion yields; a pair the engine cannot parse is
@@ -684,7 +684,7 @@ None.
 
 - Skill record contract (api 0.101.0): [`skill-contract.md`](skill-contract.md)
 - Augmentation catalog contract (api 0.116.0, `itemoption` / `lifestone` / `augmentationtargetgroup`):
-  [`augmentation-contract.md`](augmentation-contract.md)
+  OpenSpec capability [`augmentation-catalog`](../../../openspec/specs/augmentation-catalog/spec.md)
 - Fishing gear contract (`fishingbait` / `fishingrod` / `fishingshot`):
   [`fishing-gear-contract.md`](fishing-gear-contract.md)
 - Enchant registry contract (`enchantscroll` / `enchantsupportitem`, item type and subtype rule):

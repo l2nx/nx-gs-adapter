@@ -27,6 +27,7 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
 
     private static final String RECEIPTS = "l2nx_command_receipts";
     private static final String SESSIONS = "l2nx_offline_sessions";
+    private static final String CANDIDATES = "l2nx_augmentation_candidates";
     private static final String CHANGELOG = "l2nx_databasechangelog";
     private static final String LOCK = "l2nx_databasechangeloglock";
 
@@ -55,8 +56,14 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
                 : "0024-offline-sessions-result-sequence-postgresql";
     }
 
+    private String candidatesChangeset() {
+        return mysqlFamily()
+                ? "0025-augmentation-candidates-table-mariadb-mysql"
+                : "0026-augmentation-candidates-table-postgresql";
+    }
+
     private int changesetCount() {
-        return mysqlFamily() ? 19 : 18;
+        return mysqlFamily() ? 20 : 19;
     }
 
     protected TestConnectionSource source() {
@@ -68,7 +75,7 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
     void dropAdapterTables() throws SQLException {
         try (Connection c = source().getConnection();
                 Statement st = c.createStatement()) {
-            for (String table : new String[] {SESSIONS, RECEIPTS, CHANGELOG, LOCK}) {
+            for (String table : new String[] {CANDIDATES, SESSIONS, RECEIPTS, CHANGELOG, LOCK}) {
                 st.execute("DROP TABLE IF EXISTS " + table);
             }
         }
@@ -110,6 +117,7 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
                             : "0021-offline-sessions-user-indexes-postgresql",
                     "EXECUTED");
             expected.put(resultSequenceChangeset(), "EXECUTED");
+            expected.put(candidatesChangeset(), "EXECUTED");
             assertEquals(expected, actual);
             assertTrue(columnExists(RECEIPTS, "steps_done_at"));
         }
@@ -208,6 +216,36 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
                     + (activeSpotKey == null ? "NULL" : "'" + activeSpotKey + "'")
                     + ", 1, 2, 3, 0, CURRENT_TIMESTAMP)";
             execute(sql);
+        }
+    }
+
+    @Nested
+    class AugmentationCandidates {
+
+        @BeforeEach
+        void migrate() throws Exception {
+            new Liquibase5SchemaMigrator().migrate(source());
+        }
+
+        @Test
+        void insert_shouldRejectAnEmptyRollKey() throws Exception {
+            assertThrows(SQLException.class, () -> insertCandidate(7, "''", "NULL", "NULL"));
+        }
+
+        @Test
+        void insert_shouldRejectASecondPreviousOption_whenTheFirstIsMissing() throws Exception {
+            assertThrows(SQLException.class, () -> insertCandidate(7, "'roll-1'", "NULL", "16500"));
+            insertCandidate(7, "'roll-1'", "16001", "16500");
+            assertEquals(1, count("SELECT COUNT(*) FROM " + CANDIDATES));
+        }
+
+        private void insertCandidate(int characterId, String rollKey, String previousOption1, String previousOption2)
+                throws SQLException {
+            execute("INSERT INTO " + CANDIDATES
+                    + " (character_id, item_id, item_template_id, life_stone_item_template_id, previous_option1_id,"
+                    + " previous_option2_id, option1_id, option2_id, roll_key, rolled_at)"
+                    + " VALUES (" + characterId + ", 268512001, 81, 8762, " + previousOption1 + ", " + previousOption2
+                    + ", 16002, NULL, " + rollKey + ", '2026-12-17 12:00:00')");
         }
     }
 
@@ -431,8 +469,7 @@ abstract class AbstractLiquibase5SchemaMigratorIT {
 
     private void asRoot(String sql) throws SQLException {
         JdbcDatabaseContainer<?> c = container();
-        try (Connection connection =
-                        new TestConnectionSource(c.getJdbcUrl(), "root", c.getPassword()).getConnection();
+        try (Connection connection = new TestConnectionSource(c.getJdbcUrl(), "root", c.getPassword()).getConnection();
                 Statement st = connection.createStatement()) {
             st.execute(sql);
         }

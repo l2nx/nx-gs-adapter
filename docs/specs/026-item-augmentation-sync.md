@@ -13,8 +13,8 @@ at every layer (host mapping → `nx-gs-adapter-api` wire → `gs_items`).
 The **static catalog** (option id → stat bonuses and option skills, life stones,
 target groups) is synced by the host through gd-sync as the `itemoption`,
 `lifestone` and `augmentationtargetgroup` entities
-([`030-gamedata-sync/augmentation-contract.md`](030-gamedata-sync/augmentation-contract.md);
-platform side `nx-gamedata/docs/specs/025-augmentation-via-adapter.md`). So
+([`augmentation-catalog`](../../openspec/specs/augmentation-catalog/spec.md);
+platform side `nx-gamedata/openspec/specs/augmentation-catalog/spec.md`). So
 "what does option N grant" is answerable. What is missing is the join key: **which
 two options sit on a given item instance**. Without it the platform cannot tell
 an augmented item from a plain one — needed for the market app (sellability
@@ -44,7 +44,7 @@ is untouched. No display.
 | Storage vs. columns on `gs_items` | Satellite, not columns — `gs_items` is the 3.86M-row hot UPSERT table; augment is sparse                            |
 | Ingest keep-in-sync               | DELETE-by-touched-item-id + INSERT-if-augmented, per the elementals `batchReplace` idiom                            |
 | Engine sentinels on the wire      | None — `-1`/`0` are absorbed at the host edge; "absent" is expressed only as `null` (never a magic number)           |
-| Catalog (option id → bonus/skill) | Not this spec — synced through gd-sync (`augmentation-contract.md`)                                                 |
+| Catalog (option id → bonus/skill) | Not this spec — synced through gd-sync (`augmentation-catalog`)                                                      |
 | Wire compatibility                | Additive field → `api/vX.Y.Z` minor bump (not breaking; old consumers ignore the new field)                         |
 | Display / resolution              | Out of scope — deferred                                                                                             |
 
@@ -216,7 +216,7 @@ No transient dual-emit — additive field, single producer/consumer pair.
   pre-filter. The authoritative engine reject at store-open time remains the
   source of truth; a synced flag, if wanted, is its own initiative.
 - **gd catalog changes** — the option catalog is its own gd-sync contract
-  ([`030-gamedata-sync/augmentation-contract.md`](030-gamedata-sync/augmentation-contract.md)).
+  ([`augmentation-catalog`](../../openspec/specs/augmentation-catalog/spec.md)).
 
 ## Invariants
 

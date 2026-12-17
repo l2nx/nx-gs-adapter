@@ -4,8 +4,9 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * An item's augmentation, carried by {@link ItemSnapshot} and the item sync row.
- * Option ids resolve against the platform gd option catalog.
+ * Option ids resolve against the platform gd option catalog. Options are reported compacted in the engine's order: an
+ * engine that filled only the second slot reports that option as {@code option1Id}. An augmentation with no option is
+ * {@code null}, never {@code option1Id = 0}.
  */
 public final class ItemAugmentation {
 
@@ -21,7 +22,7 @@ public final class ItemAugmentation {
         return option1Id;
     }
 
-    /** Null when the item has only the low-slot option. */
+    /** {@code null} when the augmentation carries one option. */
     public @Nullable Integer getOption2Id() {
         return option2Id;
     }

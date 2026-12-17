@@ -1,5 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.sync.gd.augmentation.lifestone;
 
+import app.l2nx.gs.adapter.api.domain.item.EtcItemType;
 import app.l2nx.gs.adapter.api.domain.item.LifeStoneGrade;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,12 +14,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * {@code grade} is {@code null} when the engine grade has no canonical meaning or the stone has none; {@code gradeRaw}
- * is {@code null} only when the engine has no grade, so a non-null {@code grade} implies a non-null {@code gradeRaw}.
- * {@code level} and {@code minCharacterLevel} are {@code null} when the build has no such requirement.
- *
- * <p>A listed group may have no outcomes: the engine then applies an empty augmentation. Every outcome references a
- * listed group, {@code (group, slot, itemOptionId)} is unique, and chances per {@code (group, slot)} sum to at most 100
- * (within {@link #CHANCE_SUM_TOLERANCE_PERCENT}).</p>
+ * is {@code null} only when the engine has no grade. {@code level} and {@code minCharacterLevel} are {@code null}
+ * when the build has no such requirement. A listed group may have no outcomes: a roll on it is refused before any spend.
  */
 public final class LifeStone {
 
@@ -124,6 +121,13 @@ public final class LifeStone {
 
     public List<AugmentationOutcome> getOutcomes() {
         return outcomes;
+    }
+
+    /**
+     * Derived, not a wire field: the host's item-template provider sends exactly this value for the stone's template.
+     */
+    public EtcItemType etcItemType() {
+        return EtcItemType.LIFE_STONE;
     }
 
     public Builder toBuilder() {

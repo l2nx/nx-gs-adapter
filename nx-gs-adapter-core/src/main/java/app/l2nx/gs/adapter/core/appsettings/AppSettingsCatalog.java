@@ -54,6 +54,7 @@ final class AppSettingsCatalog {
     static final String CLASS_CHANGE_ENABLED = "app.character.class-change.enabled";
     static final String ITEM_ENCHANT_ENABLED = "app.character.item-enchant.enabled";
     static final String ITEM_ATTRIBUTE_ENABLED = "app.character.item-attribute.enabled";
+    static final String ITEM_AUGMENTATION_ENABLED = "app.character.item-augmentation.enabled";
     static final String CHAT_ENABLED = "app.chat.enabled";
     static final String CHAT_ONLINE_SEND_CHANNELS = "app.chat.online-send-channels";
     static final String CHAT_OFFLINE_SEND_CHANNELS = "app.chat.offline-send-channels";
@@ -66,6 +67,10 @@ final class AppSettingsCatalog {
             "app.character.item-attribute.attempt-fee",
             r -> r.character().itemAttribute().attemptFee(),
             (b, change) -> b.character(c -> c.itemAttribute(ia -> ia.attemptFee(change))));
+    static final Fee ITEM_AUGMENTATION_ROLL_FEE = new Fee(
+            "app.character.item-augmentation.roll-fee",
+            r -> r.character().itemAugmentation().rollFee(),
+            (b, change) -> b.character(c -> c.itemAugmentation(ia -> ia.rollFee(change))));
     static final Fee MAIL_SEND_FEE =
             new Fee("app.mail.send-fee", r -> r.mail().sendFee(), (b, change) -> b.mail(m -> m.sendFee(change)));
     static final Fee MAIL_ACCEPT_FEE =
@@ -92,7 +97,12 @@ final class AppSettingsCatalog {
     }
 
     static List<Fee> fees() {
-        return Arrays.asList(ITEM_ENCHANT_ATTEMPT_FEE, ITEM_ATTRIBUTE_ATTEMPT_FEE, MAIL_SEND_FEE, MAIL_ACCEPT_FEE);
+        return Arrays.asList(
+                ITEM_ENCHANT_ATTEMPT_FEE,
+                ITEM_ATTRIBUTE_ATTEMPT_FEE,
+                ITEM_AUGMENTATION_ROLL_FEE,
+                MAIL_SEND_FEE,
+                MAIL_ACCEPT_FEE);
     }
 
     static List<String> diff(AppRules before, AppRules after) {
@@ -319,6 +329,12 @@ final class AppSettingsCatalog {
                 r -> String.valueOf(r.character().itemAttribute().enabled()),
                 (raw, b) -> b.character(c -> c.itemAttribute(ia -> ia.enabled(bool(raw)))));
         ITEM_ATTRIBUTE_ATTEMPT_FEE.putKeys(keys);
+        put(
+                keys,
+                ITEM_AUGMENTATION_ENABLED,
+                r -> String.valueOf(r.character().itemAugmentation().enabled()),
+                (raw, b) -> b.character(c -> c.itemAugmentation(ia -> ia.enabled(bool(raw)))));
+        ITEM_AUGMENTATION_ROLL_FEE.putKeys(keys);
         put(keys, CHAT_ENABLED, r -> String.valueOf(r.chat().enabled()), (raw, b) -> b.chat(c -> c.enabled(bool(raw))));
         put(
                 keys,
