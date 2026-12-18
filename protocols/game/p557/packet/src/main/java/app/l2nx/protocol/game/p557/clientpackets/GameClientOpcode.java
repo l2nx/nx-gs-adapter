@@ -8,16 +8,16 @@ import app.l2nx.protocol.codec.CodeTable;
 
 public enum GameClientOpcode {
     LOGOUT(0x00),
-    PROTOCOL_VERSION(0x0E),
+    VERSION(0x0E),
     ENTER_WORLD(0x11),
     CHARACTER_SELECT(0x12),
-    AUTH_LOGIN(0x2B),
+    LOGIN(0x2B),
     APPEARING(0x3A),
     TARGET_UNSELECTED(0x48),
     VALIDATE_POSITION(0x59),
     PLEDGE_INFO(0x65),
     PLEDGE_CREST(0x67),
-    REQUEST_RESTART_POINT(0x7D),
+    RESTART_POINT(0x7D),
     REQUEST_SKILL_COOL_TIME(0xA6),
     NET_PING(0xB1),
     GAMEGUARD_REPLY(0xCB);

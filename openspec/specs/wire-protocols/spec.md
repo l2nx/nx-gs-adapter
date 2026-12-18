@@ -56,14 +56,29 @@ A packet record that has a golden packet SHALL encode to exactly its bytes and d
 - **WHEN** the golden tests moved from `nx-l2` run against the moved records
 - **THEN** every packet matches without a changed golden value
 
+### Requirement: Packets carry the client's names
+
+A packet record SHALL be named after the client's own name of the packet, its direction letter included, in PascalCase. A packet the client does not name SHALL be `CExUnnamed<opcode>` or `SExUnnamed<opcode>`.
+
+#### Scenario: A named packet
+
+- **WHEN** the client calls a server packet `S_USER_INFO`
+- **THEN** its record is `SUserInfo` and its opcode constant is `USER_INFO`
+
+#### Scenario: A packet without a name
+
+- **WHEN** the client sends the extended opcode `0x2F5` and names it nowhere
+- **THEN** its record is `CExUnnamed2F5`
+
 ## Decisions
 
 - **The protocols live next to the platform commands.** A command, its packets and their mapping change together, so they need one repository and one release. They came from `nx-l2` (commit `78e35cf20`), which keeps its own copy until [nx-l2#259](https://github.com/l2nx/nx-l2/issues/259).
 - **One folder per protocol, its parts inside** (`game/p557/packet`). Rejected: flat siblings such as `p557` and `p557-mapper`, which read as two protocols.
 - **The Gradle project name is the artifact id.** Several modules end in `packet`, and Gradle confuses projects that share a group and a name.
 - **Prefix `l2-protocol`, not `nx-gs`.** The protocols work without the adapter.
-- **Java 21 bytecode from JDK 25.** `bohpts-core` runs on Java 23. Rejected: Java 8, the sources are records throughout; Java 25, that host could not load them.
+- **Java 21 bytecode from JDK 25.** A reference host runs on Java 23. Rejected: Java 8, the sources are records throughout; Java 25, that host could not load them.
 - **Licenses travel with the files.** Files with an MIT header keep it, and the POM of such a module names both licenses.
+- **The client's packet names, direction letter included.** It is the one name every build shares, and the client uses one name for a request and its answer. Until `2.0.0` the records were named after classes of server builds.
 
 ## Out of scope
 

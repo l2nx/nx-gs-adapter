@@ -78,15 +78,15 @@ class ItemPacketsTest {
     class ItemListCodec {
         @Test
         void read_shouldMatchTheCapturedHeader() {
-            final ItemList actual = read(HEADER.substring(2), ItemList::read);
+            final SItemlist actual = read(HEADER.substring(2), SItemlist::read);
 
-            assertThat(actual).isEqualTo(new ItemList.Header(false, null, List.of(), 9));
+            assertThat(actual).isEqualTo(new SItemlist.Header(false, null, List.of(), 9));
             assertThat(written(actual::write)).isEqualTo(HEADER);
         }
 
         @Test
         void read_shouldMatchTheCapturedPage() {
-            final ItemList.Page actual = (ItemList.Page) read(PAGE.substring(2), ItemList::read);
+            final SItemlist.Page actual = (SItemlist.Page) read(PAGE.substring(2), SItemlist::read);
 
             assertThat(actual.total()).isEqualTo(9);
             assertThat(actual.items()).hasSize(9);
@@ -113,10 +113,10 @@ class ItemPacketsTest {
 
         @Test
         void read_shouldMatchTheRecordedPage_whenTheCharacterWearsArmor() {
-            final ItemList.Page actual = (ItemList.Page) read(RECORDED_PAGE.substring(2), ItemList::read);
+            final SItemlist.Page actual = (SItemlist.Page) read(RECORDED_PAGE.substring(2), SItemlist::read);
 
-            assertThat(read(RECORDED_HEADER.substring(2), ItemList::read))
-                    .isEqualTo(new ItemList.Header(false, null, List.of(), 20));
+            assertThat(read(RECORDED_HEADER.substring(2), SItemlist::read))
+                    .isEqualTo(new SItemlist.Header(false, null, List.of(), 20));
             assertThat(actual.total()).isEqualTo(20);
             assertThat(actual.items()).hasSize(20);
             assertThat(actual.items())
@@ -129,15 +129,15 @@ class ItemPacketsTest {
 
         @Test
         void read_shouldReadTheItemBlock_whenTheHeaderCarriesIt() {
-            final ItemList.Header header = new ItemList.Header(true, 1, List.of(57, 1060), 3);
+            final SItemlist.Header header = new SItemlist.Header(true, 1, List.of(57, 1060), 3);
 
-            assertThat(read(written(header::write).substring(2), ItemList::read))
+            assertThat(read(written(header::write).substring(2), SItemlist::read))
                     .isEqualTo(header);
         }
 
         @Test
         void read_shouldRefuse_whenThePartIsUnknown() {
-            assertThatThrownBy(() -> read("03", ItemList::read))
+            assertThatThrownBy(() -> read("03", SItemlist::read))
                     .isInstanceOf(PacketDecodeException.class)
                     .hasMessageContaining("part 3");
         }
@@ -147,10 +147,10 @@ class ItemPacketsTest {
     class InventoryUpdateCodec {
         @Test
         void read_shouldMatchTheCapturedFrame() {
-            final InventoryUpdate actual = read(INVENTORY_UPDATE.substring(2), InventoryUpdate::read);
+            final SInventoryUpdate actual = read(INVENTORY_UPDATE.substring(2), SInventoryUpdate::read);
 
             assertThat(actual.changes()).hasSize(1);
-            assertThat(actual.changes().getFirst().type()).isEqualTo(InventoryUpdate.ChangeType.MODIFIED);
+            assertThat(actual.changes().getFirst().type()).isEqualTo(SInventoryUpdate.ChangeType.MODIFIED);
             assertThat(actual.changes().getFirst().item())
                     .extracting(Item::objectId, Item::itemId, Item::count)
                     .containsExactly(0x110965dc, 91930, 476L);
@@ -159,15 +159,15 @@ class ItemPacketsTest {
 
         @Test
         void read_shouldMatchTheRecordedRemoval() {
-            final InventoryUpdate actual = read(RECORDED_REMOVAL.substring(2), InventoryUpdate::read);
+            final SInventoryUpdate actual = read(RECORDED_REMOVAL.substring(2), SInventoryUpdate::read);
 
             assertThat(actual.changes())
                     .singleElement()
                     .extracting(
-                            InventoryUpdate.Change::type,
+                            SInventoryUpdate.Change::type,
                             change -> change.item().itemId(),
                             change -> change.item().count())
-                    .containsExactly(InventoryUpdate.ChangeType.REMOVED, 680319, 0L);
+                    .containsExactly(SInventoryUpdate.ChangeType.REMOVED, 680319, 0L);
             assertThat(written(actual::write)).isEqualTo(RECORDED_REMOVAL);
         }
 
@@ -175,7 +175,7 @@ class ItemPacketsTest {
         void read_shouldRefuse_whenTheChangeIsUnknown() {
             final String frame = INVENTORY_UPDATE.substring(2).replaceFirst("0200", "0400");
 
-            assertThatThrownBy(() -> read(frame, InventoryUpdate::read))
+            assertThatThrownBy(() -> read(frame, SInventoryUpdate::read))
                     .isInstanceOf(PacketDecodeException.class)
                     .hasMessageContaining("change 4");
         }
@@ -204,9 +204,9 @@ class ItemPacketsTest {
                     .petEvolve(new Item.PetEvolve(1, 2, 0, 0, 16025, 1_000_000L))
                     .blessed(true)
                     .build();
-            final ItemList.Page page = new ItemList.Page(1, List.of(item));
+            final SItemlist.Page page = new SItemlist.Page(1, List.of(item));
 
-            assertThat(read(written(page::write).substring(2), ItemList::read)).isEqualTo(page);
+            assertThat(read(written(page::write).substring(2), SItemlist::read)).isEqualTo(page);
         }
 
         @Test
@@ -215,7 +215,7 @@ class ItemPacketsTest {
                     + "0000" + "0000000000000000" + "0000" + "00" + "ffffffff" + "f1d8ffff" + "01" + "0000"
                     + "1e000000";
 
-            final ItemList.Page actual = (ItemList.Page) read(frame, ItemList::read);
+            final SItemlist.Page actual = (SItemlist.Page) read(frame, SItemlist::read);
 
             assertThat(actual.items().getFirst())
                     .extracting(Item::itemId, Item::count, Item::reuseDelaySec)
@@ -227,7 +227,7 @@ class ItemPacketsTest {
         void read_shouldRefuse_whenTheMaskHasAnUnknownPart() {
             final String frame = PAGE.substring(2).replaceFirst("0200a8ef7910", "2200a8ef7910");
 
-            assertThatThrownBy(() -> read(frame, ItemList::read))
+            assertThatThrownBy(() -> read(frame, SItemlist::read))
                     .isInstanceOf(PacketDecodeException.class)
                     .hasMessageContaining("0x22");
         }

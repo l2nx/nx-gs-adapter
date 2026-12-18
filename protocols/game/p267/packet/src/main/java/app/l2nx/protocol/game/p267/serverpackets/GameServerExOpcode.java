@@ -16,7 +16,7 @@ public enum GameServerExOpcode {
     EX_REPLY_SENT_POST(0xAD),
     EX_REPLY_POST_ITEM_LIST(0xB2),
     EX_CHANGE_POST_STATE(0xB3),
-    EX_NOTICE_POST_SENT(0xB4);
+    EX_REPLY_WRITE_POST(0xB4);
 
     public static final int PREFIX = 0xFE;
 

@@ -23,12 +23,12 @@ class CharacterPacketsTest {
     class ProtocolVersionCodec {
         @Test
         void decode_shouldReadTheVersion() {
-            assertThat(read(d(267), ProtocolVersion::decode)).isEqualTo(new ProtocolVersion(267));
+            assertThat(read(d(267), CVersion::decode)).isEqualTo(new CVersion(267));
         }
 
         @Test
         void encode_shouldWriteTheOpcodeAndTheVersion() {
-            assertThat(written(new ProtocolVersion(273)::encode)).isEqualTo("0e" + d(273));
+            assertThat(written(new CVersion(273)::encode)).isEqualTo("0e" + d(273));
         }
     }
 
@@ -38,8 +38,8 @@ class CharacterPacketsTest {
 
         @Test
         void decode_shouldReadTheLoginAsSentAndTheKeysInWireOrder() {
-            assertThat(read(BODY, AuthLogin::decode))
-                    .isEqualTo(AuthLogin.builder()
+            assertThat(read(BODY, CLogin::decode))
+                    .isEqualTo(CLogin.builder()
                             .login("Alice")
                             .playOk2(2)
                             .playOk1(1)
@@ -50,27 +50,27 @@ class CharacterPacketsTest {
 
         @Test
         void encode_shouldWriteWhatDecodeReads() {
-            final AuthLogin packet = read(BODY, AuthLogin::decode);
+            final CLogin packet = read(BODY, CLogin::decode);
 
             assertThat(written(packet::encode)).isEqualTo("2b" + BODY);
         }
 
         @Test
         void decode_shouldFail_whenTheLoginIsTooLong() {
-            final String body = s("a".repeat(AuthLogin.MAX_LOGIN + 1)) + zeros(16);
+            final String body = s("a".repeat(CLogin.MAX_LOGIN + 1)) + zeros(16);
 
-            assertThatThrownBy(() -> read(body, AuthLogin::decode)).isInstanceOf(PacketDecodeException.class);
+            assertThatThrownBy(() -> read(body, CLogin::decode)).isInstanceOf(PacketDecodeException.class);
         }
 
         @Test
         void decode_shouldFail_whenAKeyIsMissing() {
-            assertThatThrownBy(() -> read(s("alice") + d(2) + d(1) + d(3), AuthLogin::decode))
+            assertThatThrownBy(() -> read(s("alice") + d(2) + d(1) + d(3), CLogin::decode))
                     .isInstanceOf(PacketDecodeException.class);
         }
 
         @Test
         void toString_shouldNotPrintTheSessionKey() {
-            assertThat(read(BODY, AuthLogin::decode).toString()).isEqualTo("AuthLogin[login=Alice]");
+            assertThat(read(BODY, CLogin::decode).toString()).isEqualTo("CLogin[login=Alice]");
         }
     }
 
@@ -78,19 +78,19 @@ class CharacterPacketsTest {
     class CharacterSelectCodec {
         @Test
         void decode_shouldReadTheSlotAndSkipTheTrailer() {
-            assertThat(read(d(3) + h(7) + d(1) + d(2) + d(3), CharacterSelect::decode))
-                    .isEqualTo(new CharacterSelect(3));
+            assertThat(read(d(3) + h(7) + d(1) + d(2) + d(3), CCharacterSelect::decode))
+                    .isEqualTo(new CCharacterSelect(3));
         }
 
         @Test
         void decode_shouldFail_whenTheTrailerIsShort() {
-            assertThatThrownBy(() -> read(d(3) + h(0), CharacterSelect::decode))
+            assertThatThrownBy(() -> read(d(3) + h(0), CCharacterSelect::decode))
                     .isInstanceOf(PacketDecodeException.class);
         }
 
         @Test
         void encode_shouldWriteTheTrailerAsZero() {
-            assertThat(written(new CharacterSelect(2)::encode)).isEqualTo("12" + d(2) + zeros(14));
+            assertThat(written(new CCharacterSelect(2)::encode)).isEqualTo("12" + d(2) + zeros(14));
         }
     }
 
@@ -99,7 +99,7 @@ class CharacterPacketsTest {
         private static final String BODY =
                 s("Bob") + d(0) + d(1) + d(18) + d(21) + d(40) + d(43) + d(25) + d(30) + d(11) + d(1) + d(2) + d(0);
 
-        private static final CharacterCreate PACKET = CharacterCreate.builder()
+        private static final CCharacterCreate PACKET = CCharacterCreate.builder()
                 .name("Bob")
                 .race(0)
                 .female(true)
@@ -117,14 +117,14 @@ class CharacterPacketsTest {
 
         @Test
         void decode_shouldReadEveryField() {
-            assertThat(read(BODY, CharacterCreate::decode)).isEqualTo(PACKET);
+            assertThat(read(BODY, CCharacterCreate::decode)).isEqualTo(PACKET);
         }
 
         @Test
         void decode_shouldTakeAnyNonZeroSexAsFemale() {
             final String body = s("Bob") + d(0) + d(7) + zeros(40);
 
-            assertThat(read(body, CharacterCreate::decode).female()).isTrue();
+            assertThat(read(body, CCharacterCreate::decode).female()).isTrue();
         }
 
         @Test
@@ -136,13 +136,13 @@ class CharacterPacketsTest {
         void decode_shouldKeepALongNameForTheHandlerToRefuse() {
             final String name = "b".repeat(65);
 
-            assertThat(read(s(name) + zeros(48), CharacterCreate::decode).name())
+            assertThat(read(s(name) + zeros(48), CCharacterCreate::decode).name())
                     .isEqualTo(name);
         }
 
         @Test
         void decode_shouldFail_whenTheNameRunsToTheEndOfTheFrame() {
-            assertThatThrownBy(() -> read("6200".repeat(65), CharacterCreate::decode))
+            assertThatThrownBy(() -> read("6200".repeat(65), CCharacterCreate::decode))
                     .isInstanceOf(PacketDecodeException.class);
         }
     }
@@ -151,13 +151,13 @@ class CharacterPacketsTest {
     class CharacterDeleteCodec {
         @Test
         void decode_shouldRoundTripTheSlot() {
-            assertThat(read(d(4), CharacterDelete::decode)).isEqualTo(new CharacterDelete(4));
-            assertThat(written(new CharacterDelete(4)::encode)).isEqualTo("0d" + d(4));
+            assertThat(read(d(4), CCharacterDelete::decode)).isEqualTo(new CCharacterDelete(4));
+            assertThat(written(new CCharacterDelete(4)::encode)).isEqualTo("0d" + d(4));
         }
 
         @Test
         void decode_shouldFail_whenTheSlotIsMissing() {
-            assertThatThrownBy(() -> read(h(1), CharacterDelete::decode)).isInstanceOf(PacketDecodeException.class);
+            assertThatThrownBy(() -> read(h(1), CCharacterDelete::decode)).isInstanceOf(PacketDecodeException.class);
         }
     }
 
@@ -165,8 +165,8 @@ class CharacterPacketsTest {
     class CharacterRestoreCodec {
         @Test
         void decode_shouldRoundTripTheSlot() {
-            assertThat(read(d(5), CharacterRestore::decode)).isEqualTo(new CharacterRestore(5));
-            assertThat(written(new CharacterRestore(5)::encode)).isEqualTo("7b" + d(5));
+            assertThat(read(d(5), CRestoreCharacter::decode)).isEqualTo(new CRestoreCharacter(5));
+            assertThat(written(new CRestoreCharacter(5)::encode)).isEqualTo("7b" + d(5));
         }
     }
 
@@ -174,8 +174,8 @@ class CharacterPacketsTest {
     class RequestRestartCodec {
         @Test
         void decode_shouldBeTheOpcodeOnly() {
-            assertThat(read("", RequestRestart::decode)).isSameAs(RequestRestart.INSTANCE);
-            assertThat(written(RequestRestart.INSTANCE::encode)).isEqualTo("57");
+            assertThat(read("", CRestart::decode)).isSameAs(CRestart.INSTANCE);
+            assertThat(written(CRestart.INSTANCE::encode)).isEqualTo("57");
         }
     }
 
@@ -185,7 +185,7 @@ class CharacterPacketsTest {
 
         @Test
         void decode_shouldSkipTheUnknownBytesAndReadTheTraceUnsigned() {
-            final EnterWorld packet = read(zeros(84) + TRACE, EnterWorld::decode);
+            final CEnterWorld packet = read(zeros(84) + TRACE, CEnterWorld::decode);
 
             assertThat(packet.octet(0, 0)).isEqualTo(192);
             assertThat(packet.octet(0, 3)).isEqualTo(10);
@@ -194,20 +194,20 @@ class CharacterPacketsTest {
 
         @Test
         void encode_shouldWriteZeroesForTheUnknownBytes() {
-            final EnterWorld packet = read(zeros(84) + TRACE, EnterWorld::decode);
+            final CEnterWorld packet = read(zeros(84) + TRACE, CEnterWorld::decode);
 
             assertThat(written(packet::encode)).isEqualTo("11" + zeros(84) + TRACE);
         }
 
         @Test
         void equals_shouldCompareTheTraceByContent() {
-            assertThat(read(zeros(84) + TRACE, EnterWorld::decode))
-                    .isEqualTo(read(zeros(84) + TRACE, EnterWorld::decode));
+            assertThat(read(zeros(84) + TRACE, CEnterWorld::decode))
+                    .isEqualTo(read(zeros(84) + TRACE, CEnterWorld::decode));
         }
 
         @Test
         void decode_shouldFail_whenTheTraceIsShort() {
-            assertThatThrownBy(() -> read(zeros(84) + zeros(19), EnterWorld::decode))
+            assertThatThrownBy(() -> read(zeros(84) + zeros(19), CEnterWorld::decode))
                     .isInstanceOf(PacketDecodeException.class);
         }
     }

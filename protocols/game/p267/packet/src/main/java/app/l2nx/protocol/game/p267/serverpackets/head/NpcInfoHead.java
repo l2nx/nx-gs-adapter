@@ -9,7 +9,7 @@ import io.netty.buffer.ByteBuf;
 import lombok.Builder;
 
 /**
- * Read-only head of {@code NpcInfo}; a golden test in the server module fails when it drifts from the legacy packet.
+ * Read-only head of {@code S_NPC_INFO}; a golden test in the server module fails when it drifts from the legacy packet.
  * Summons and traps share the opcode and the head.
  *
  * @param attackable the receiver may attack it without forcing; true for monsters and anything hostile to the receiver

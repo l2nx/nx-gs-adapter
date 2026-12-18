@@ -22,22 +22,22 @@ class TeleportPacketsTest {
     @Nested
     class ExUserBookmarkCodec {
         @Test
-        void requestBookMarkSlotInfo_shouldMatchTheCapturedFrame() {
+        void cExUserBookmarkSlotInfo_shouldMatchTheCapturedFrame() {
             final String captured = "d04e0000000000";
 
-            final ExUserBookmark actual = read(captured.substring(6), ExUserBookmark::decode);
+            final CExUserBookmark actual = read(captured.substring(6), CExUserBookmark::decode);
 
-            assertThat(actual).isEqualTo(RequestBookMarkSlotInfo.INSTANCE);
+            assertThat(actual).isEqualTo(CExUserBookmarkSlotInfo.INSTANCE);
             assertThat(written(actual::encode)).isEqualTo(captured);
         }
 
         @Test
-        void requestTeleportBookMark_shouldMatchTheMobiusLayout_notVerifiedAgainstACapture() {
+        void cExUserBookmarkTeleport_shouldMatchTheReferenceLayout_notVerifiedAgainstACapture() {
             final String frame = USER_BOOKMARK + d(4) + d(3);
 
-            final ExUserBookmark actual = read(frame.substring(6), ExUserBookmark::decode);
+            final CExUserBookmark actual = read(frame.substring(6), CExUserBookmark::decode);
 
-            assertThat(actual).isEqualTo(new RequestTeleportBookMark(3));
+            assertThat(actual).isEqualTo(new CExUserBookmarkTeleport(3));
             assertThat(written(actual::encode)).isEqualTo(frame);
         }
 
@@ -46,19 +46,19 @@ class TeleportPacketsTest {
             final String saveFrame =
                     "d04e0001000000170435043c043b0438042000210432043504420430040000010000004b04320430043f040000";
 
-            assertThat(read(saveFrame.substring(6), ExUserBookmark::decode)).isNull();
+            assertThat(read(saveFrame.substring(6), CExUserBookmark::decode)).isNull();
         }
     }
 
     @Nested
     class RequestTargetCanceldCodec {
         @Test
-        void requestTargetCanceld_shouldMatchTheMobiusLayout_notVerifiedAgainstACapture() {
+        void cTargetUnselected_shouldMatchTheReferenceLayout_notVerifiedAgainstACapture() {
             final String frame = "48" + h(1);
 
-            final RequestTargetCanceld actual = read(frame.substring(2), RequestTargetCanceld::decode);
+            final CTargetUnselected actual = read(frame.substring(2), CTargetUnselected::decode);
 
-            assertThat(actual).isEqualTo(new RequestTargetCanceld(true));
+            assertThat(actual).isEqualTo(new CTargetUnselected(true));
             assertThat(written(actual::encode)).isEqualTo(frame);
         }
     }
@@ -70,12 +70,12 @@ class TeleportPacketsTest {
             "during a cast,596f440000cbb70000cacfffff000000000000000000,17519,47051,-12342,0",
             "walking,5988450000ccb80000cacfffffdf0600000000000000,17800,47308,-12342,1759"
         })
-        void validatePosition_shouldMatchTheCapturedFrame(
+        void cValidatePosition_shouldMatchTheCapturedFrame(
                 String frame, String captured, int x, int y, int z, int heading) {
-            final ValidatePosition actual = read(captured.substring(2), ValidatePosition::decode);
+            final CValidatePosition actual = read(captured.substring(2), CValidatePosition::decode);
 
             assertThat(actual)
-                    .isEqualTo(ValidatePosition.builder()
+                    .isEqualTo(CValidatePosition.builder()
                             .x(x)
                             .y(y)
                             .z(z)

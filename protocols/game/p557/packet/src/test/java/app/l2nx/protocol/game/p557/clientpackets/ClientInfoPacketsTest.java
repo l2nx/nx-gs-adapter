@@ -19,23 +19,23 @@ import org.junit.jupiter.api.Test;
 class ClientInfoPacketsTest {
     @Nested
     class GameGuardReplyCodec {
-        private static final GameGuardReply PACKET = new GameGuardReply(pattern(GameGuardReply.REPLY_BYTES, 21));
+        private static final CGameguardReply PACKET = new CGameguardReply(pattern(CGameguardReply.REPLY_BYTES, 21));
 
         @Test
         void constructor_shouldRefuseAReplyOfAnotherLength() {
             assertThatIllegalArgumentException()
-                    .isThrownBy(() -> new GameGuardReply(new byte[GameGuardReply.REPLY_BYTES - 5]));
+                    .isThrownBy(() -> new CGameguardReply(new byte[CGameguardReply.REPLY_BYTES - 5]));
         }
 
         @Test
         void toString_shouldPrintNoneOfTheAntiCheatValues() {
-            assertThat(PACKET.toString()).isEqualTo("GameGuardReply[]");
+            assertThat(PACKET.toString()).isEqualTo("CGameguardReply[]");
         }
     }
 
     @Nested
     class RequestHardWareInfoCodec {
-        private static final RequestHardWareInfo PACKET = RequestHardWareInfo.builder()
+        private static final CExUserHardwareInfo PACKET = CExUserHardwareInfo.builder()
                 .macAddress("SYNTHETIC-ID-0001")
                 .cpuName("Synthetic CPU 8-Core Model")
                 .cpuCoreCount(8)
@@ -49,21 +49,21 @@ class ClientInfoPacketsTest {
             final String fixedAfterCpu = zeros(10 * 4);
             final String body = s("") + fixedAfterMac + s("") + fixedAfterCpu + s("") + s("");
 
-            assertThat(read(body, RequestHardWareInfo::decode))
-                    .isEqualTo(RequestHardWareInfo.builder().build());
+            assertThat(read(body, CExUserHardwareInfo::decode))
+                    .isEqualTo(CExUserHardwareInfo.builder().build());
         }
 
         @Test
         void decode_shouldRefuseATextOverItsCap() {
-            final String body = s("a".repeat(RequestHardWareInfo.MAX_TEXT + 1));
+            final String body = s("a".repeat(CExUserHardwareInfo.MAX_TEXT + 1));
 
             assertThatExceptionOfType(PacketDecodeException.class)
-                    .isThrownBy(() -> read(body, RequestHardWareInfo::decode));
+                    .isThrownBy(() -> read(body, CExUserHardwareInfo::decode));
         }
 
         @Test
         void constructor_shouldRefuseAnEmptyText() {
-            final RequestHardWareInfo.RequestHardWareInfoBuilder packet =
+            final CExUserHardwareInfo.CExUserHardwareInfoBuilder packet =
                     PACKET.toBuilder().cpuName("");
 
             assertThatIllegalArgumentException().isThrownBy(packet::build);
@@ -71,7 +71,7 @@ class ClientInfoPacketsTest {
 
         @Test
         void toString_shouldPrintNoneOfTheMachineValues() {
-            assertThat(PACKET.toString()).isEqualTo("RequestHardWareInfo[]");
+            assertThat(PACKET.toString()).isEqualTo("CExUserHardwareInfo[]");
         }
     }
 }

@@ -13,7 +13,7 @@ import java.util.Objects;
 import lombok.Builder;
 
 /**
- * One item as {@link ItemList} and {@link InventoryUpdate} carry it. The mask in front of it is not a field: it is
+ * One item as {@link SItemlist} and {@link SInventoryUpdate} carry it. The mask in front of it is not a field: it is
  * derived from which optional parts are present, so a read item writes back the same bytes.
  *
  * @param slot the inventory window position, 0xFF for an equipped item

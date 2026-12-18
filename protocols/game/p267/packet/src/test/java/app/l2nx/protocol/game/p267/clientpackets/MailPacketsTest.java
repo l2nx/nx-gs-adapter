@@ -39,20 +39,20 @@ class MailPacketsTest {
         static Stream<Arguments> packets() {
             return Stream.of(
                     arguments(
-                            GameClientExOpcode.REQUEST_POST_ITEM_LIST,
-                            RequestPostItemList.INSTANCE,
-                            (Function<ByteBuf, Object>) RequestPostItemList::decode,
-                            (Consumer<ByteBuf>) RequestPostItemList.INSTANCE::encode),
+                            GameClientExOpcode.EX_REQUEST_POST_ITEM_LIST,
+                            CExRequestPostItemList.INSTANCE,
+                            (Function<ByteBuf, Object>) CExRequestPostItemList::decode,
+                            (Consumer<ByteBuf>) CExRequestPostItemList.INSTANCE::encode),
                     arguments(
-                            GameClientExOpcode.REQUEST_RECEIVED_POST_LIST,
-                            RequestReceivedPostList.INSTANCE,
-                            (Function<ByteBuf, Object>) RequestReceivedPostList::decode,
-                            (Consumer<ByteBuf>) RequestReceivedPostList.INSTANCE::encode),
+                            GameClientExOpcode.EX_REQUEST_RECEIVED_POST_LIST,
+                            CExRequestReceivedPostList.INSTANCE,
+                            (Function<ByteBuf, Object>) CExRequestReceivedPostList::decode,
+                            (Consumer<ByteBuf>) CExRequestReceivedPostList.INSTANCE::encode),
                     arguments(
-                            GameClientExOpcode.REQUEST_SENT_POST_LIST,
-                            RequestSentPostList.INSTANCE,
-                            (Function<ByteBuf, Object>) RequestSentPostList::decode,
-                            (Consumer<ByteBuf>) RequestSentPostList.INSTANCE::encode));
+                            GameClientExOpcode.EX_REQUEST_SENT_POST_LIST,
+                            CExRequestSentPostList.INSTANCE,
+                            (Function<ByteBuf, Object>) CExRequestSentPostList::decode,
+                            (Consumer<ByteBuf>) CExRequestSentPostList.INSTANCE::encode));
         }
 
         @ParameterizedTest(name = "{0}")
@@ -81,30 +81,30 @@ class MailPacketsTest {
         static Stream<Arguments> packets() {
             return Stream.of(
                     packet(
-                            GameClientExOpcode.REQUEST_RECEIVED_POST,
-                            RequestReceivedPost::decode,
-                            RequestReceivedPost::new,
-                            id -> new RequestReceivedPost(id)::encode),
+                            GameClientExOpcode.EX_REQUEST_RECEIVED_POST,
+                            CExRequestReceivedPost::decode,
+                            CExRequestReceivedPost::new,
+                            id -> new CExRequestReceivedPost(id)::encode),
                     packet(
-                            GameClientExOpcode.REQUEST_POST_ATTACHMENT,
-                            RequestPostAttachment::decode,
-                            RequestPostAttachment::new,
-                            id -> new RequestPostAttachment(id)::encode),
+                            GameClientExOpcode.EX_RECEIVE_POST,
+                            CExReceivePost::decode,
+                            CExReceivePost::new,
+                            id -> new CExReceivePost(id)::encode),
                     packet(
-                            GameClientExOpcode.REQUEST_REJECT_POST_ATTACHMENT,
-                            RequestRejectPostAttachment::decode,
-                            RequestRejectPostAttachment::new,
-                            id -> new RequestRejectPostAttachment(id)::encode),
+                            GameClientExOpcode.EX_REJECT_POST,
+                            CExRejectPost::decode,
+                            CExRejectPost::new,
+                            id -> new CExRejectPost(id)::encode),
                     packet(
-                            GameClientExOpcode.REQUEST_SENT_POST,
-                            RequestSentPost::decode,
-                            RequestSentPost::new,
-                            id -> new RequestSentPost(id)::encode),
+                            GameClientExOpcode.EX_REQUEST_SENT_POST,
+                            CExRequestSentPost::decode,
+                            CExRequestSentPost::new,
+                            id -> new CExRequestSentPost(id)::encode),
                     packet(
-                            GameClientExOpcode.REQUEST_CANCEL_POST_ATTACHMENT,
-                            RequestCancelPostAttachment::decode,
-                            RequestCancelPostAttachment::new,
-                            id -> new RequestCancelPostAttachment(id)::encode));
+                            GameClientExOpcode.EX_CANCEL_SEND_POST,
+                            CExCancelSendPost::decode,
+                            CExCancelSendPost::new,
+                            id -> new CExCancelSendPost(id)::encode));
         }
 
         private static Arguments packet(
@@ -151,17 +151,15 @@ class MailPacketsTest {
         static Stream<Arguments> packets() {
             return Stream.of(
                     arguments(
-                            GameClientExOpcode.REQUEST_DELETE_RECEIVED_POST,
-                            (Function<ByteBuf, Object>) RequestDeleteReceivedPost::decode,
-                            (Function<List<Integer>, Object>) RequestDeleteReceivedPost::new,
-                            (Function<List<Integer>, Consumer<ByteBuf>>)
-                                    ids -> new RequestDeleteReceivedPost(ids)::encode),
+                            GameClientExOpcode.EX_DELETE_RECEIVED_POST,
+                            (Function<ByteBuf, Object>) CExDeleteReceivedPost::decode,
+                            (Function<List<Integer>, Object>) CExDeleteReceivedPost::new,
+                            (Function<List<Integer>, Consumer<ByteBuf>>) ids -> new CExDeleteReceivedPost(ids)::encode),
                     arguments(
-                            GameClientExOpcode.REQUEST_DELETE_SENT_POST,
-                            (Function<ByteBuf, Object>) RequestDeleteSentPost::decode,
-                            (Function<List<Integer>, Object>) RequestDeleteSentPost::new,
-                            (Function<List<Integer>, Consumer<ByteBuf>>)
-                                    ids -> new RequestDeleteSentPost(ids)::encode));
+                            GameClientExOpcode.EX_DELETE_SENT_POST,
+                            (Function<ByteBuf, Object>) CExDeleteSentPost::decode,
+                            (Function<List<Integer>, Object>) CExDeleteSentPost::new,
+                            (Function<List<Integer>, Consumer<ByteBuf>>) ids -> new CExDeleteSentPost(ids)::encode));
         }
 
         @ParameterizedTest(name = "{0}")
@@ -218,15 +216,15 @@ class MailPacketsTest {
             return body.append(q(5_000_000L)).toString();
         }
 
-        private static RequestSendPost eightAttachmentsWithCodPacket() {
-            final List<RequestSendPost.Attachment> attachments = new ArrayList<>();
+        private static CExSendPost eightAttachmentsWithCodPacket() {
+            final List<CExSendPost.Attachment> attachments = new ArrayList<>();
             for (int i = 0; i < ATTACHMENTS; i++) {
-                attachments.add(RequestSendPost.Attachment.builder()
+                attachments.add(CExSendPost.Attachment.builder()
                         .objectId(0x10000001 + i)
                         .count(i + 1L)
                         .build());
             }
-            return RequestSendPost.builder()
+            return CExSendPost.builder()
                     .receiverName("Bob")
                     .cashOnDelivery(true)
                     .subject("Deal")
@@ -238,20 +236,19 @@ class MailPacketsTest {
 
         @Test
         void decode_shouldReadEightAttachmentsAndCashOnDelivery() {
-            assertThat(read(eightAttachmentsWithCod(), RequestSendPost::decode))
-                    .isEqualTo(eightAttachmentsWithCodPacket());
+            assertThat(read(eightAttachmentsWithCod(), CExSendPost::decode)).isEqualTo(eightAttachmentsWithCodPacket());
         }
 
         @Test
         void encode_shouldWriteEightAttachmentsAndCashOnDelivery() {
             assertThat(written(eightAttachmentsWithCodPacket()::encode))
-                    .isEqualTo(ex(GameClientExOpcode.REQUEST_SEND_POST) + eightAttachmentsWithCod());
+                    .isEqualTo(ex(GameClientExOpcode.EX_SEND_POST) + eightAttachmentsWithCod());
         }
 
         @Test
         void decode_shouldReadAPlainLetter_whenThereAreNoAttachments() {
-            assertThat(read(s("Bob") + d(0) + s("Hi") + s("") + d(0) + q(0), RequestSendPost::decode))
-                    .isEqualTo(RequestSendPost.builder()
+            assertThat(read(s("Bob") + d(0) + s("Hi") + s("") + d(0) + q(0), CExSendPost::decode))
+                    .isEqualTo(CExSendPost.builder()
                             .receiverName("Bob")
                             .subject("Hi")
                             .body("")
@@ -261,29 +258,28 @@ class MailPacketsTest {
 
         @Test
         void encode_shouldWriteAnEmptyBody_whenTheBodyIsNull() {
-            final RequestSendPost packet = RequestSendPost.builder()
+            final CExSendPost packet = CExSendPost.builder()
                     .receiverName("Bob")
                     .subject("Hi")
                     .attachments(List.of())
                     .build();
 
             assertThat(written(packet::encode))
-                    .isEqualTo(
-                            ex(GameClientExOpcode.REQUEST_SEND_POST) + s("Bob") + d(0) + s("Hi") + s("") + d(0) + q(0));
+                    .isEqualTo(ex(GameClientExOpcode.EX_SEND_POST) + s("Bob") + d(0) + s("Hi") + s("") + d(0) + q(0));
         }
 
         @Test
         void decode_shouldFail_whenTheAttachmentCountDoesNotFitTheFrame() {
             final String body = s("Bob") + d(0) + s("Hi") + s("") + d(2) + d(1) + q(1) + q(0);
 
-            assertThatThrownBy(() -> read(body, RequestSendPost::decode)).isInstanceOf(PacketDecodeException.class);
+            assertThatThrownBy(() -> read(body, CExSendPost::decode)).isInstanceOf(PacketDecodeException.class);
         }
 
         @Test
         void decode_shouldFail_whenTheAmountIsMissing() {
             final String body = s("Bob") + d(1) + s("Hi") + s("") + d(1) + d(1) + q(1);
 
-            assertThatThrownBy(() -> read(body, RequestSendPost::decode)).isInstanceOf(PacketDecodeException.class);
+            assertThatThrownBy(() -> read(body, CExSendPost::decode)).isInstanceOf(PacketDecodeException.class);
         }
     }
 }

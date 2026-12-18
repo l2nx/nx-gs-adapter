@@ -18,7 +18,8 @@ class SessionPacketsTest {
     class NetPingCodec {
         @Test
         void decode_shouldFail_whenTheBodyIsShorterThanTheStockForm() {
-            assertThatThrownBy(() -> read(d(0x1234) + d(7), NetPing::decode)).isInstanceOf(PacketDecodeException.class);
+            assertThatThrownBy(() -> read(d(0x1234) + d(7), CNetPing::decode))
+                    .isInstanceOf(PacketDecodeException.class);
         }
     }
 
@@ -26,8 +27,8 @@ class SessionPacketsTest {
     class RequestRestartPointCodec {
         @Test
         void decode_shouldIgnoreTheItemThatMayFollow() {
-            assertThat(read(d(RequestRestartPoint.IN_PLACE) + d(13300), RequestRestartPoint::decode))
-                    .isEqualTo(new RequestRestartPoint(RequestRestartPoint.IN_PLACE));
+            assertThat(read(d(CRestartPoint.IN_PLACE) + d(13300), CRestartPoint::decode))
+                    .isEqualTo(new CRestartPoint(CRestartPoint.IN_PLACE));
         }
     }
 }

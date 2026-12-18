@@ -54,7 +54,7 @@ public sealed interface SystemMessageParam {
             case DOOR_NAME -> new DoorName(in.readIntLE());
             case PLAYER_NAME -> new PlayerName(Wire.readString(in));
             case SYSTEM_STRING -> new SystemString(in.readIntLE());
-            default -> throw new PacketDecodeException("Unknown SystemMessage parameter type " + type);
+            default -> throw new PacketDecodeException("Unknown SSystemMsg parameter type " + type);
         };
     }
 

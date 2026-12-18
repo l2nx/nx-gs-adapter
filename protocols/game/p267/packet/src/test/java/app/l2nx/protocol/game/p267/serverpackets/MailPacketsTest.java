@@ -117,25 +117,25 @@ class MailPacketsTest {
     class NoticeCodecs {
         @Test
         void write_shouldWriteTheAnimationFlagAsAnInt() {
-            assertThat(written(new ExNoticePostArrived(true)::write))
+            assertThat(written(new SExNoticePostArrived(true)::write))
                     .isEqualTo(ex(GameServerExOpcode.EX_NOTICE_POST_ARRIVED) + d(1));
-            assertThat(written(new ExNoticePostSent(false)::write))
-                    .isEqualTo(ex(GameServerExOpcode.EX_NOTICE_POST_SENT) + d(0));
+            assertThat(written(new SExReplyWritePost(false)::write))
+                    .isEqualTo(ex(GameServerExOpcode.EX_REPLY_WRITE_POST) + d(0));
         }
 
         @Test
         void read_shouldReadTheAnimationFlag() {
-            assertThat(read(d(1), ExNoticePostArrived::read)).isEqualTo(new ExNoticePostArrived(true));
-            assertThat(read(d(0), ExNoticePostSent::read)).isEqualTo(new ExNoticePostSent(false));
+            assertThat(read(d(1), SExNoticePostArrived::read)).isEqualTo(new SExNoticePostArrived(true));
+            assertThat(read(d(0), SExReplyWritePost::read)).isEqualTo(new SExReplyWritePost(false));
         }
     }
 
     @Nested
     class ExShowReceivedPostListCodec {
-        private static final ExShowReceivedPostList PACKET = ExShowReceivedPostList.builder()
+        private static final SExShowReceivedPostList PACKET = SExShowReceivedPostList.builder()
                 .serverTime(1_800_000_000)
                 .mails(List.of(
-                        ExShowReceivedPostList.Mail.builder()
+                        SExShowReceivedPostList.Mail.builder()
                                 .mailId(1)
                                 .subject("Deal")
                                 .senderName("Alice")
@@ -146,7 +146,7 @@ class MailPacketsTest {
                                 .withItems(true)
                                 .sentBySystem(PostSender.PLAYER)
                                 .build(),
-                        ExShowReceivedPostList.Mail.builder()
+                        SExShowReceivedPostList.Mail.builder()
                                 .mailId(2)
                                 .subject("Happy birthday")
                                 .returned(false)
@@ -187,7 +187,7 @@ class MailPacketsTest {
 
         @Test
         void write_shouldWriteReturnableAsSet() {
-            final ExShowReceivedPostList packet = PACKET.toBuilder()
+            final SExShowReceivedPostList packet = PACKET.toBuilder()
                     .mails(List.of(PACKET.mails().getFirst().toBuilder()
                             .returnable(false)
                             .build()))
@@ -201,10 +201,10 @@ class MailPacketsTest {
 
         @Test
         void read_shouldReadBackTheList_whenTheSenderNameIsSet() {
-            final ExShowReceivedPostList packet =
+            final SExShowReceivedPostList packet =
                     PACKET.toBuilder().mails(List.of(PACKET.mails().getFirst())).build();
 
-            assertThat(read(written(packet::write).substring(6), ExShowReceivedPostList::read))
+            assertThat(read(written(packet::write).substring(6), SExShowReceivedPostList::read))
                     .isEqualTo(packet);
         }
 
@@ -213,16 +213,16 @@ class MailPacketsTest {
             final String body =
                     d(0) + d(1) + d(1) + s("") + s("") + d(0) + d(0) + d(0) + d(0) + d(0) + d(0) + d(2) + d(0);
 
-            assertThatThrownBy(() -> read(body, ExShowReceivedPostList::read))
+            assertThatThrownBy(() -> read(body, SExShowReceivedPostList::read))
                     .isInstanceOf(PacketDecodeException.class);
         }
     }
 
     @Nested
     class ExShowSentPostListCodec {
-        private static final ExShowSentPostList PACKET = ExShowSentPostList.builder()
+        private static final SExShowSentPostList PACKET = SExShowSentPostList.builder()
                 .serverTime(1_800_000_000)
-                .mails(List.of(ExShowSentPostList.Mail.builder()
+                .mails(List.of(SExShowSentPostList.Mail.builder()
                         .mailId(5)
                         .subject("Deal")
                         .receiverName("Bob")
@@ -243,19 +243,19 @@ class MailPacketsTest {
 
         @Test
         void read_shouldReadBackTheList() {
-            assertThat(read(BODY, ExShowSentPostList::read)).isEqualTo(PACKET);
+            assertThat(read(BODY, SExShowSentPostList::read)).isEqualTo(PACKET);
         }
 
         @Test
         void read_shouldFail_whenTheCountDoesNotFitTheFrame() {
-            assertThatThrownBy(() -> read(d(0) + d(2) + BODY.substring(16), ExShowSentPostList::read))
+            assertThatThrownBy(() -> read(d(0) + d(2) + BODY.substring(16), SExShowSentPostList::read))
                     .isInstanceOf(PacketDecodeException.class);
         }
     }
 
     @Nested
     class ExReplyReceivedPostCodec {
-        private static final ExReplyReceivedPost PACKET = ExReplyReceivedPost.builder()
+        private static final SExReplyReceivedPost PACKET = SExReplyReceivedPost.builder()
                 .mailId(7)
                 .codPending(true)
                 .returned(false)
@@ -288,7 +288,7 @@ class MailPacketsTest {
 
         @Test
         void write_shouldWriteReturnedAsTheThirdField() {
-            final ExReplyReceivedPost packet = PACKET.toBuilder()
+            final SExReplyReceivedPost packet = PACKET.toBuilder()
                     .returned(true)
                     .sentBySystem(PostSender.SYSTEM)
                     .build();
@@ -299,7 +299,7 @@ class MailPacketsTest {
 
         @Test
         void read_shouldReadBackTheMail() {
-            assertThat(read(BODY, ExReplyReceivedPost::read)).isEqualTo(PACKET);
+            assertThat(read(BODY, SExReplyReceivedPost::read)).isEqualTo(PACKET);
         }
 
         @Test
@@ -307,7 +307,7 @@ class MailPacketsTest {
             final String body =
                     d(7) + d(0) + d(0) + s("A") + s("B") + s("C") + d(2) + SNAPSHOT_BLOCK + d(1) + q(0) + d(0) + d(0);
 
-            assertThatThrownBy(() -> read(body, ExReplyReceivedPost::read)).isInstanceOf(PacketDecodeException.class);
+            assertThatThrownBy(() -> read(body, SExReplyReceivedPost::read)).isInstanceOf(PacketDecodeException.class);
         }
     }
 
@@ -315,7 +315,7 @@ class MailPacketsTest {
     class ExReplySentPostCodec {
         @Test
         void write_shouldEndWithUnread_whenThereAreAttachments() {
-            final ExReplySentPost packet = ExReplySentPost.builder()
+            final SExReplySentPost packet = SExReplySentPost.builder()
                     .mailId(7)
                     .codPending(true)
                     .receiverName("Bob")
@@ -342,7 +342,7 @@ class MailPacketsTest {
 
         @Test
         void write_shouldEndWithUnread_whenThereAreNoAttachments() {
-            final ExReplySentPost packet = ExReplySentPost.builder()
+            final SExReplySentPost packet = SExReplySentPost.builder()
                     .mailId(8)
                     .receiverName("Bob")
                     .subject("Hi")
@@ -364,7 +364,7 @@ class MailPacketsTest {
 
         @Test
         void read_shouldReadBackTheMail() {
-            final ExReplySentPost packet = ExReplySentPost.builder()
+            final SExReplySentPost packet = SExReplySentPost.builder()
                     .mailId(7)
                     .receiverName("Bob")
                     .subject("Deal")
@@ -374,14 +374,14 @@ class MailPacketsTest {
                     .unread(false)
                     .build();
 
-            assertThat(read(written(packet::write).substring(6), ExReplySentPost::read))
+            assertThat(read(written(packet::write).substring(6), SExReplySentPost::read))
                     .isEqualTo(packet);
         }
     }
 
     @Nested
     class ExReplyPostItemListCodec {
-        private static final ExReplyPostItemList PACKET = new ExReplyPostItemList(List.of(INVENTORY_ITEM, SNAPSHOT));
+        private static final SExReplyPostItemList PACKET = new SExReplyPostItemList(List.of(INVENTORY_ITEM, SNAPSHOT));
 
         @Test
         void write_shouldWriteEachItemBlockWithoutARepeatedObjectId() {
@@ -394,24 +394,24 @@ class MailPacketsTest {
 
         @Test
         void read_shouldReadBackTheItems() {
-            assertThat(read(written(PACKET::write).substring(6), ExReplyPostItemList::read))
+            assertThat(read(written(PACKET::write).substring(6), SExReplyPostItemList::read))
                     .isEqualTo(PACKET);
         }
 
         @Test
         void read_shouldFail_whenTheCountDoesNotFitTheFrame() {
-            assertThatThrownBy(() -> read(d(2) + SNAPSHOT_BLOCK, ExReplyPostItemList::read))
+            assertThatThrownBy(() -> read(d(2) + SNAPSHOT_BLOCK, SExReplyPostItemList::read))
                     .isInstanceOf(PacketDecodeException.class);
         }
     }
 
     @Nested
     class ExChangePostStateCodec {
-        private static final ExChangePostState PACKET = ExChangePostState.builder()
+        private static final SExChangePostState PACKET = SExChangePostState.builder()
                 .receivedBox(true)
                 .changes(List.of(
-                        new ExChangePostState.Change(5, PostState.DELETED),
-                        new ExChangePostState.Change(6, PostState.ATTACHMENTS_TAKEN)))
+                        new SExChangePostState.Change(5, PostState.DELETED),
+                        new SExChangePostState.Change(6, PostState.ATTACHMENTS_TAKEN)))
                 .build();
 
         private static final String BODY = d(1) + d(2) + d(5) + d(0) + d(6) + d(2);
@@ -423,12 +423,12 @@ class MailPacketsTest {
 
         @Test
         void read_shouldReadBackTheChanges() {
-            assertThat(read(BODY, ExChangePostState::read)).isEqualTo(PACKET);
+            assertThat(read(BODY, SExChangePostState::read)).isEqualTo(PACKET);
         }
 
         @Test
         void read_shouldFail_whenTheStateIsUnknown() {
-            assertThatThrownBy(() -> read(d(0) + d(1) + d(5) + d(9), ExChangePostState::read))
+            assertThatThrownBy(() -> read(d(0) + d(1) + d(5) + d(9), SExChangePostState::read))
                     .isInstanceOf(PacketDecodeException.class);
         }
     }

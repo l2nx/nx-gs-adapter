@@ -23,7 +23,7 @@ class CombatPacketsTest {
         @Test
         void decode_shouldRoundTripTargetOriginAndAction() {
             final String body = d(0x10000001) + d(-71338) + d(258271) + d(-3104) + c(1);
-            final Action packet = Action.builder()
+            final CAction packet = CAction.builder()
                     .objectId(0x10000001)
                     .originX(-71338)
                     .originY(258271)
@@ -31,13 +31,13 @@ class CombatPacketsTest {
                     .actionId(1)
                     .build();
 
-            assertThat(read(body, Action::decode)).isEqualTo(packet);
+            assertThat(read(body, CAction::decode)).isEqualTo(packet);
             assertThat(written(packet::encode)).isEqualTo("1f" + body);
         }
 
         @Test
         void decode_shouldFail_whenTheActionIsMissing() {
-            assertThatThrownBy(() -> read(d(1) + d(2) + d(3) + d(4), Action::decode))
+            assertThatThrownBy(() -> read(d(1) + d(2) + d(3) + d(4), CAction::decode))
                     .isInstanceOf(PacketDecodeException.class);
         }
     }
@@ -47,7 +47,7 @@ class CombatPacketsTest {
         @Test
         void decode_shouldRoundTripTargetOriginAndClick() {
             final String body = d(0x10000001) + d(-71338) + d(258271) + d(-3104) + c(0);
-            final AttackRequest packet = AttackRequest.builder()
+            final CAttackRequest packet = CAttackRequest.builder()
                     .objectId(0x10000001)
                     .originX(-71338)
                     .originY(258271)
@@ -55,13 +55,13 @@ class CombatPacketsTest {
                     .attackId(0)
                     .build();
 
-            assertThat(read(body, AttackRequest::decode)).isEqualTo(packet);
+            assertThat(read(body, CAttackRequest::decode)).isEqualTo(packet);
             assertThat(written(packet::encode)).isEqualTo("32" + body);
         }
 
         @Test
         void decode_shouldFail_whenTheClickIsMissing() {
-            assertThatThrownBy(() -> read(d(1) + d(2) + d(3) + d(4), AttackRequest::decode))
+            assertThatThrownBy(() -> read(d(1) + d(2) + d(3) + d(4), CAttackRequest::decode))
                     .isInstanceOf(PacketDecodeException.class);
         }
     }
@@ -72,19 +72,19 @@ class CombatPacketsTest {
         @CsvSource({"false,false", "true,false", "false,true", "true,true"})
         void decode_shouldRoundTripSkillAndModifiers(boolean ctrl, boolean shift) {
             final String body = d(1177) + d(ctrl ? 1 : 0) + c(shift ? 1 : 0);
-            final RequestMagicSkillUse packet = RequestMagicSkillUse.builder()
+            final CMagicSkillUse packet = CMagicSkillUse.builder()
                     .skillId(1177)
                     .ctrlPressed(ctrl)
                     .shiftPressed(shift)
                     .build();
 
-            assertThat(read(body, RequestMagicSkillUse::decode)).isEqualTo(packet);
+            assertThat(read(body, CMagicSkillUse::decode)).isEqualTo(packet);
             assertThat(written(packet::encode)).isEqualTo("39" + body);
         }
 
         @Test
         void decode_shouldFail_whenShiftIsMissing() {
-            assertThatThrownBy(() -> read(d(1177) + d(0), RequestMagicSkillUse::decode))
+            assertThatThrownBy(() -> read(d(1177) + d(0), CMagicSkillUse::decode))
                     .isInstanceOf(PacketDecodeException.class);
         }
     }
@@ -93,15 +93,15 @@ class CombatPacketsTest {
     class RequestRestartPointCodec {
         @Test
         void decode_shouldRoundTripThePointType() {
-            final RequestRestartPoint packet = new RequestRestartPoint(4);
+            final CRestartPoint packet = new CRestartPoint(4);
 
-            assertThat(read(d(4), RequestRestartPoint::decode)).isEqualTo(packet);
+            assertThat(read(d(4), CRestartPoint::decode)).isEqualTo(packet);
             assertThat(written(packet::encode)).isEqualTo("7d" + d(4));
         }
 
         @Test
         void decode_shouldFail_whenThePointTypeIsMissing() {
-            assertThatThrownBy(() -> read("", RequestRestartPoint::decode)).isInstanceOf(PacketDecodeException.class);
+            assertThatThrownBy(() -> read("", CRestartPoint::decode)).isInstanceOf(PacketDecodeException.class);
         }
     }
 
@@ -109,8 +109,8 @@ class CombatPacketsTest {
     class AppearingCodec {
         @Test
         void decode_shouldRoundTripTheEmptyBody() {
-            assertThat(read("", Appearing::decode)).isSameAs(Appearing.INSTANCE);
-            assertThat(written(Appearing.INSTANCE::encode)).isEqualTo("3a");
+            assertThat(read("", CAppearing::decode)).isSameAs(CAppearing.INSTANCE);
+            assertThat(written(CAppearing.INSTANCE::encode)).isEqualTo("3a");
         }
     }
 }

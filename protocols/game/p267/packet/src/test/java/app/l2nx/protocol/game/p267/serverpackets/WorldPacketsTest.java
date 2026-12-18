@@ -25,15 +25,15 @@ class WorldPacketsTest {
     class DeleteObjectCodec {
         @Test
         void write_shouldMakeTheObjectDisappear() {
-            final DeleteObject packet = new DeleteObject(5);
+            final SDeleteObject packet = new SDeleteObject(5);
 
-            assertThat(read(d(5) + d(1), DeleteObject::read)).isEqualTo(packet);
+            assertThat(read(d(5) + d(1), SDeleteObject::read)).isEqualTo(packet);
             assertThat(written(packet::write)).isEqualTo("08" + d(5) + d(1));
         }
 
         @Test
         void read_shouldFail_whenTheTailIsMissing() {
-            assertThatThrownBy(() -> read(d(5), DeleteObject::read)).isInstanceOf(PacketDecodeException.class);
+            assertThatThrownBy(() -> read(d(5), SDeleteObject::read)).isInstanceOf(PacketDecodeException.class);
         }
     }
 
@@ -42,7 +42,7 @@ class WorldPacketsTest {
         @Test
         void write_shouldPutTheTargetInFrontOfTheOrigin() {
             final String body = d(5) + d(-71000) + d(258000) + d(-3100) + d(-71338) + d(258271) + d(-3104);
-            final MoveToLocation packet = MoveToLocation.builder()
+            final SMoveToLocation packet = SMoveToLocation.builder()
                     .objectId(5)
                     .targetX(-71000)
                     .targetY(258000)
@@ -52,7 +52,7 @@ class WorldPacketsTest {
                     .originZ(-3104)
                     .build();
 
-            assertThat(read(body, MoveToLocation::read)).isEqualTo(packet);
+            assertThat(read(body, SMoveToLocation::read)).isEqualTo(packet);
             assertThat(written(packet::write)).isEqualTo("2f" + body);
         }
     }
@@ -62,10 +62,10 @@ class WorldPacketsTest {
         @Test
         void write_shouldRoundTripPositionAndHeading() {
             final String body = d(5) + d(1) + d(-2) + d(3) + d(4);
-            final StopMove packet =
-                    StopMove.builder().objectId(5).x(1).y(-2).z(3).heading(4).build();
+            final SStopMove packet =
+                    SStopMove.builder().objectId(5).x(1).y(-2).z(3).heading(4).build();
 
-            assertThat(read(body, StopMove::read)).isEqualTo(packet);
+            assertThat(read(body, SStopMove::read)).isEqualTo(packet);
             assertThat(written(packet::write)).isEqualTo("47" + body);
         }
     }
@@ -75,7 +75,7 @@ class WorldPacketsTest {
         @Test
         void write_shouldFadeInFrontOfTheHeading() {
             final String body = d(5) + d(1) + d(-2) + d(3) + d(0) + d(4);
-            final TeleportToLocation packet = TeleportToLocation.builder()
+            final STeleportToLocation packet = STeleportToLocation.builder()
                     .objectId(5)
                     .x(1)
                     .y(-2)
@@ -83,13 +83,13 @@ class WorldPacketsTest {
                     .heading(4)
                     .build();
 
-            assertThat(read(body, TeleportToLocation::read)).isEqualTo(packet);
+            assertThat(read(body, STeleportToLocation::read)).isEqualTo(packet);
             assertThat(written(packet::write)).isEqualTo("22" + body);
         }
 
         @Test
         void read_shouldFail_whenTheHeadingIsMissing() {
-            assertThatThrownBy(() -> read(d(5) + d(1) + d(-2) + d(3) + d(0), TeleportToLocation::read))
+            assertThatThrownBy(() -> read(d(5) + d(1) + d(-2) + d(3) + d(0), STeleportToLocation::read))
                     .isInstanceOf(PacketDecodeException.class);
         }
     }
@@ -98,7 +98,7 @@ class WorldPacketsTest {
     class MoveToPawnCodec {
         @Test
         void read_shouldGiveBackWhatWriteWrote() {
-            final MoveToPawn expected = MoveToPawn.builder()
+            final SMoveToPawn expected = SMoveToPawn.builder()
                     .objectId(1)
                     .targetObjectId(2)
                     .distance(40)
@@ -110,7 +110,7 @@ class WorldPacketsTest {
                     .targetZ(8)
                     .build();
 
-            assertThat(read(d(1) + d(2) + d(40) + d(3) + d(-4) + d(5) + d(6) + d(-7) + d(8), MoveToPawn::read))
+            assertThat(read(d(1) + d(2) + d(40) + d(3) + d(-4) + d(5) + d(6) + d(-7) + d(8), SMoveToPawn::read))
                     .isEqualTo(expected);
         }
     }

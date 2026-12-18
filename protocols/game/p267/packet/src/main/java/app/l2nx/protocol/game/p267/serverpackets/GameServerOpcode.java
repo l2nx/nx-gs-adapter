@@ -12,7 +12,7 @@ public enum GameServerOpcode {
     REVIVE(0x01),
     DELETE_OBJECT(0x08),
     CHARACTER_SELECTION_INFO(0x09),
-    LOGIN_FAIL(0x0A),
+    LOGIN_RESULT(0x0A),
     CHARACTER_SELECTED(0x0B),
     NPC_INFO(0x0C),
     CHARACTER_CREATE_SUCCESS(0x0F),
@@ -32,10 +32,10 @@ public enum GameServerOpcode {
     MOVE_TO_PAWN(0x72),
     MAGIC_SKILL_USE(0x48),
     SAY2(0x4A),
-    SYSTEM_MESSAGE(0x62),
+    SYSTEM_MSG(0x62),
     RESTART_RESPONSE(0x71),
     VALIDATE_LOCATION(0x79),
-    LOG_OUT_OK(0x84),
+    LOGOUT_OK(0x84),
     MY_TARGET_SELECTED(0xB9);
 
     private static final CodeTable<GameServerOpcode> BY_OPCODE = new CodeTable<>(values(), GameServerOpcode::opcode);

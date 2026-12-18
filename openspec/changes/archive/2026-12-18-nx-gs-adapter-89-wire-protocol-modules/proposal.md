@@ -28,4 +28,4 @@ The `p557` records have no consumer inside `nx-l2`: the only known one is `nx-pu
 - The mapper between commands and packets (`protocols/game/p557/mapper`): [#90](https://github.com/l2nx/nx-gs-adapter/issues/90). No empty module is created for it.
 - New packet records, the attribute enchant ones included: they come with the mapper that needs them.
 - The protocol `p140`: nothing uses it yet.
-- Any change in `bohpts-core`.
+- Any change in a host.

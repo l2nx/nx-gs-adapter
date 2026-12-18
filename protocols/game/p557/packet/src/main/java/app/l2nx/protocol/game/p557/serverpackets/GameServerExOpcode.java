@@ -8,9 +8,9 @@ import app.l2nx.protocol.codec.CodeTable;
 import io.netty.buffer.ByteBuf;
 
 public enum GameServerExOpcode {
-    EX_AUTO_SOUL_SHOT(0x0C),
+    EX_AUTO_SOULSHOT(0x0C),
     EX_USER_BOOKMARK(0x85),
-    EX_USER_INFO_INVEN_WEIGHT(0x169),
+    EX_USER_INFO_INVENWEIGHT(0x169),
     EX_CHAR_INFO(0x257),
     EX_ITEM_SCORE(0x390);
 

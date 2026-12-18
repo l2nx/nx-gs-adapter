@@ -16,12 +16,12 @@ import org.junit.jupiter.api.Test;
 class SimplePacketsTest {
     @Test
     void read_shouldFail_whenTheDieBodyIsShorterThanTheLayout() {
-        assertThatThrownBy(() -> read(d(0x10000001), Die::read)).isInstanceOf(PacketDecodeException.class);
+        assertThatThrownBy(() -> read(d(0x10000001), SDie::read)).isInstanceOf(PacketDecodeException.class);
     }
 
     @Test
-    void pledgeInfo_shouldBeWrittenAndReadWithoutAnAlliance() {
-        final PledgeInfo packet = PledgeInfo.builder()
+    void sPledgeInfo_shouldBeWrittenAndReadWithoutAnAlliance() {
+        final SPledgeInfo packet = SPledgeInfo.builder()
                 .serverId(2)
                 .clanId(0x10000010)
                 .clanName("Knights")
@@ -29,26 +29,26 @@ class SimplePacketsTest {
 
         final String frame = written(packet::write);
 
-        assertThat(read(frame.substring(2), PledgeInfo::read)).isEqualTo(packet);
+        assertThat(read(frame.substring(2), SPledgeInfo::read)).isEqualTo(packet);
     }
 
     @Test
-    void exUserInfoInvenWeight_shouldMatchTheCapturedFrame() {
+    void sExUserInfoInvenweight_shouldMatchTheCapturedFrame() {
         final String captured = "fe6901" + "a5ef7910" + "24130000" + "266a6100";
 
-        final ExUserInfoInvenWeight actual = read(captured.substring(6), ExUserInfoInvenWeight::read);
+        final SExUserInfoInvenweight actual = read(captured.substring(6), SExUserInfoInvenweight::read);
 
-        assertThat(actual).isEqualTo(new ExUserInfoInvenWeight(0x1079efa5, 0x1324, 0x616a26));
+        assertThat(actual).isEqualTo(new SExUserInfoInvenweight(0x1079efa5, 0x1324, 0x616a26));
         assertThat(written(actual::write)).isEqualTo(captured);
     }
 
     @Test
-    void actionFail_shouldMatchTheServerLayout() {
+    void sActionFail_shouldMatchTheServerLayout() {
         final String frame = "1f" + "00000000";
 
-        final ActionFail actual = read(frame.substring(2), ActionFail::read);
+        final SActionFail actual = read(frame.substring(2), SActionFail::read);
 
-        assertThat(actual).isEqualTo(new ActionFail(0));
+        assertThat(actual).isEqualTo(new SActionFail(0));
         assertThat(written(actual::write)).isEqualTo(frame);
     }
 }

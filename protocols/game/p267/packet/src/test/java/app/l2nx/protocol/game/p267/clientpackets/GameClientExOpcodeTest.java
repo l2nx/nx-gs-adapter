@@ -31,8 +31,7 @@ class GameClientExOpcodeTest {
     class Write {
         @Test
         void write_shouldWriteThePrefixThenTheOpcodeAsALittleEndianShort() {
-            assertThat(written(GameClientExOpcode.REQUEST_CANCEL_POST_ATTACHMENT::write))
-                    .isEqualTo("d0" + "6f00");
+            assertThat(written(GameClientExOpcode.EX_CANCEL_SEND_POST::write)).isEqualTo("d0" + "6f00");
         }
     }
 }

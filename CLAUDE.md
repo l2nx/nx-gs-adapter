@@ -90,7 +90,8 @@ when a feature carries companion docs). `NNN` is a zero-padded sequential id; th
 
 **Wire protocols** live in `protocols/`, one folder per protocol with its parts inside (`game/p557/packet`), next to the
 shared `protocols/codec`; capability `wire-protocols` (`openspec/specs/wire-protocols/spec.md`). The Gradle project name
-is the artifact id (`:l2-protocol-game-p557-packet`), not the folder path. They never depend on an adapter module, and no
+is the artifact id (`:l2-protocol-game-p557-packet`), not the folder path. A packet record carries the client's own name of the packet with its
+direction letter (`S_USER_INFO` → `SUserInfo`), the opcode constant the same name without the letter. They never depend on an adapter module, and no
 Java 8 module depends on them. Their shared build is `build-logic/`. `nx-l2` still builds its own copy of them until
 [nx-l2#259](https://github.com/l2nx/nx-l2/issues/259); new `p557` records land here only.
 

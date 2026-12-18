@@ -10,7 +10,7 @@ import io.netty.buffer.ByteBuf;
 import lombok.Builder;
 
 /**
- * Read-only head of {@code UserInfo} up to the movement multiplier; a golden test in the server module fails when it
+ * Read-only head of {@code S_USER_INFO} up to the movement multiplier; a golden test in the server module fails when it
  * drifts from the legacy packet.
  *
  * @param baseRunSpeed as written: the run speed divided by {@code moveMultiplier}, rounded

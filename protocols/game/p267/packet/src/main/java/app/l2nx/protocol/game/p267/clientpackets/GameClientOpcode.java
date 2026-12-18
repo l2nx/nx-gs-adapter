@@ -9,22 +9,22 @@ import app.l2nx.protocol.codec.CodeTable;
 public enum GameClientOpcode {
     CHARACTER_CREATE(0x0C),
     CHARACTER_DELETE(0x0D),
-    PROTOCOL_VERSION(0x0E),
+    VERSION(0x0E),
     MOVE_TO_LOCATION(0x0F),
     ENTER_WORLD(0x11),
     CHARACTER_SELECT(0x12),
     ACTION(0x1F),
-    AUTH_LOGIN(0x2B),
+    LOGIN(0x2B),
     ATTACK_REQUEST(0x32),
-    REQUEST_MAGIC_SKILL_USE(0x39),
+    MAGIC_SKILL_USE(0x39),
     APPEARING(0x3A),
-    CANNOT_MOVE_ANYMORE(0x47),
+    CAN_NOT_MOVE_ANYMORE(0x47),
     SAY2(0x49),
-    REQUEST_RESTART(0x57),
+    RESTART(0x57),
     VALIDATE_POSITION(0x59),
-    SEND_BYPASS_BUILD_CMD(0x74),
-    CHARACTER_RESTORE(0x7B),
-    REQUEST_RESTART_POINT(0x7D);
+    SYS_CMD_2(0x74),
+    RESTORE_CHARACTER(0x7B),
+    RESTART_POINT(0x7D);
 
     private static final CodeTable<GameClientOpcode> BY_OPCODE = new CodeTable<>(values(), GameClientOpcode::opcode);
 

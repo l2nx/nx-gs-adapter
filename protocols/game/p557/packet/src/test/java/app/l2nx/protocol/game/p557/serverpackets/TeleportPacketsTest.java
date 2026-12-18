@@ -21,9 +21,9 @@ class TeleportPacketsTest {
     private static final int OWN = 0x1079efa5;
     private static final String OWN_HEX = "a5ef7910";
 
-    private static ExGetBookMarkInfo.TeleportBookmark bookmark(
+    private static SExUserBookmark.TeleportBookmark bookmark(
             int id, int x, int y, int z, String name, int icon, String tag) {
-        return ExGetBookMarkInfo.TeleportBookmark.builder()
+        return SExUserBookmark.TeleportBookmark.builder()
                 .id(id)
                 .x(x)
                 .y(y)
@@ -40,10 +40,10 @@ class TeleportPacketsTest {
         void read_shouldMatchTheCapturedFrame_whenTheCharacterHasNoSlots() {
             final String captured = "fe8500000000000000000000000000";
 
-            final ExGetBookMarkInfo actual = read(captured.substring(6), ExGetBookMarkInfo::read);
+            final SExUserBookmark actual = read(captured.substring(6), SExUserBookmark::read);
 
             assertThat(actual)
-                    .isEqualTo(ExGetBookMarkInfo.builder()
+                    .isEqualTo(SExUserBookmark.builder()
                             .slots(0)
                             .bookmarks(List.of())
                             .build());
@@ -51,15 +51,15 @@ class TeleportPacketsTest {
         }
 
         @Test
-        void read_shouldMatchTheMobiusLayout_whenBookmarksFollow_notVerifiedAgainstACapture() {
+        void read_shouldMatchTheReferenceLayout_whenBookmarksFollow_notVerifiedAgainstACapture() {
             final String frame = "fe8500" + d(0) + d(3) + d(2)
                     + d(1) + d(16337) + d(51207) + d(-12712) + s("Town") + d(1) + s("hunt")
                     + d(2) + d(-71338) + d(258271) + d(-3104) + s("") + d(4) + s("");
 
-            final ExGetBookMarkInfo actual = read(frame.substring(6), ExGetBookMarkInfo::read);
+            final SExUserBookmark actual = read(frame.substring(6), SExUserBookmark::read);
 
             assertThat(actual)
-                    .isEqualTo(ExGetBookMarkInfo.builder()
+                    .isEqualTo(SExUserBookmark.builder()
                             .slots(3)
                             .bookmarks(List.of(
                                     bookmark(1, 16337, 51207, -12712, "Town", 1, "hunt"),
@@ -81,13 +81,13 @@ class TeleportPacketsTest {
             final String captured = "4800000000" + OWN_HEX + OWN_HEX
                     + "9c9e000001000000a00f0000ffffffff000000006f440000cbb70000d0cfffff000000006f440000cbb70000"
                     + "d0cfffff0000000000000000ffffffff";
-            final MagicSkillUse.Point position =
-                    MagicSkillUse.Point.builder().x(17519).y(47051).z(-12336).build();
+            final SMagicSkillUse.Point position =
+                    SMagicSkillUse.Point.builder().x(17519).y(47051).z(-12336).build();
 
-            final MagicSkillUse actual = read(captured.substring(2), MagicSkillUse::read);
+            final SMagicSkillUse actual = read(captured.substring(2), SMagicSkillUse::read);
 
             assertThat(actual)
-                    .isEqualTo(MagicSkillUse.builder()
+                    .isEqualTo(SMagicSkillUse.builder()
                             .castingType(0)
                             .objectId(OWN)
                             .targetId(OWN)
@@ -107,7 +107,7 @@ class TeleportPacketsTest {
             final String captured = "48000000004d1901104d190110d6b8000001000000f4010000ffffffffca0f0100c53f0000b5b20000"
                     + "07d0ffff00000000c53f0000b5b2000007d0ffff0000000000000000ffffffff";
 
-            final MagicSkillUse actual = read(captured.substring(2), MagicSkillUse::read);
+            final SMagicSkillUse actual = read(captured.substring(2), SMagicSkillUse::read);
 
             assertThat(actual.objectId()).isEqualTo(0x1001194d);
             assertThat(actual.skillId()).isEqualTo(47318);
@@ -117,16 +117,16 @@ class TeleportPacketsTest {
         }
 
         @Test
-        void read_shouldMatchTheMobiusLayout_whenAGroundPointAndAnActionFollow_notVerifiedAgainstACapture() {
+        void read_shouldMatchTheReferenceLayout_whenAGroundPointAndAnActionFollow_notVerifiedAgainstACapture() {
             final String frame = "48" + d(0) + OWN_HEX + OWN_HEX + d(1) + d(2) + d(1500) + d(-1) + d(0)
                     + d(17519) + d(47051) + d(-12336) + h(0xFFFF) + h(1) + d(17600) + d(47100) + d(-12330)
                     + d(17519) + d(47051) + d(-12336) + d(1) + d(1016);
 
-            final MagicSkillUse actual = read(frame.substring(2), MagicSkillUse::read);
+            final SMagicSkillUse actual = read(frame.substring(2), SMagicSkillUse::read);
 
             assertThat(actual.groundTarget()).isEqualTo(0xFFFF);
             assertThat(actual.groundPoint())
-                    .isEqualTo(MagicSkillUse.Point.builder()
+                    .isEqualTo(SMagicSkillUse.Point.builder()
                             .x(17600)
                             .y(47100)
                             .z(-12330)
@@ -137,22 +137,22 @@ class TeleportPacketsTest {
     }
 
     @Test
-    void magicSkillCanceled_shouldMatchTheCapturedFrame() {
+    void sMagicSkillCanceled_shouldMatchTheCapturedFrame() {
         final String captured = "493cd22910";
 
-        final MagicSkillCanceled actual = read(captured.substring(2), MagicSkillCanceled::read);
+        final SMagicSkillCanceled actual = read(captured.substring(2), SMagicSkillCanceled::read);
 
-        assertThat(actual).isEqualTo(new MagicSkillCanceled(0x1029d23c));
+        assertThat(actual).isEqualTo(new SMagicSkillCanceled(0x1029d23c));
         assertThat(written(actual::write)).isEqualTo(captured);
     }
 
     @Test
-    void teleportToLocation_shouldMatchTheCapturedFrame() {
+    void sTeleportToLocation_shouldMatchTheCapturedFrame() {
         final String captured = "22" + OWN_HEX + "d13f000007c8000058ceffff000000000000000000000000";
 
-        final TeleportToLocation actual = read(captured.substring(2), TeleportToLocation::read);
+        final STeleportToLocation actual = read(captured.substring(2), STeleportToLocation::read);
 
-        assertThat(actual).isEqualTo(new TeleportToLocation(OWN, 16337, 51207, -12712, 0));
+        assertThat(actual).isEqualTo(new STeleportToLocation(OWN, 16337, 51207, -12712, 0));
         assertThat(written(actual::write)).isEqualTo(captured);
     }
 }

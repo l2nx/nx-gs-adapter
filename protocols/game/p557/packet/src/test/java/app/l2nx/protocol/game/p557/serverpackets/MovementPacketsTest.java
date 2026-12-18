@@ -38,10 +38,10 @@ class MovementPacketsTest {
                 int x,
                 int y,
                 int z) {
-            final MoveToLocation actual = read(captured.substring(2), MoveToLocation::read);
+            final SMoveToLocation actual = read(captured.substring(2), SMoveToLocation::read);
 
             assertThat(actual)
-                    .isEqualTo(new MoveToLocation(
+                    .isEqualTo(new SMoveToLocation(
                             Integer.parseUnsignedInt(objectId, 16), targetX, targetY, targetZ, x, y, z));
             assertThat(written(actual::write)).isEqualTo(captured);
         }
@@ -56,9 +56,9 @@ class MovementPacketsTest {
             "keys released second tenant,47a5ef79109f23ffffb544feff60fdffff57fd0000,-56417,-113483,-672,64855"
         })
         void read_shouldMatchTheCapturedFrame(String frame, String captured, int x, int y, int z, int heading) {
-            final StopMove actual = read(captured.substring(2), StopMove::read);
+            final SStopMove actual = read(captured.substring(2), SStopMove::read);
 
-            assertThat(actual).isEqualTo(new StopMove(0x1079efa5, x, y, z, heading));
+            assertThat(actual).isEqualTo(new SStopMove(0x1079efa5, x, y, z, heading));
             assertThat(written(actual::write)).isEqualTo(captured);
         }
     }
@@ -72,16 +72,16 @@ class MovementPacketsTest {
         })
         void read_shouldMatchTheCapturedFrame(
                 String frame, String captured, String objectId, int x, int y, int z, int heading) {
-            final ValidateLocation actual = read(captured.substring(2), ValidateLocation::read);
+            final SValidateLocation actual = read(captured.substring(2), SValidateLocation::read);
 
             assertThat(actual)
-                    .isEqualTo(new ValidateLocation(Integer.parseUnsignedInt(objectId, 16), x, y, z, heading));
+                    .isEqualTo(new SValidateLocation(Integer.parseUnsignedInt(objectId, 16), x, y, z, heading));
             assertThat(written(actual::write)).isEqualTo(captured);
         }
 
         @Test
         void read_shouldFail_whenTheTrailingByteIsMissing() {
-            assertThatThrownBy(() -> read("7bac4510fc22ffff8e43feff60fdffff99070000", ValidateLocation::read))
+            assertThatThrownBy(() -> read("7bac4510fc22ffff8e43feff60fdffff99070000", SValidateLocation::read))
                     .isInstanceOf(PacketDecodeException.class);
         }
     }
