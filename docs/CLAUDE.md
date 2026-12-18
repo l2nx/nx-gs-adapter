@@ -14,7 +14,7 @@ across.
 **OpenSpec capabilities** live in [`../openspec/specs/`](../openspec/specs/) (changes in `../openspec/changes/`):
 `item-augmentation-commands` (life stone augmentation from the app: roll, check, apply, the candidate store, settings)
 and `augmentation-catalog` (gd-sync `itemoption` / `lifestone` / `augmentationtargetgroup`, subtype `LIFE_STONE`;
-migrated from `030-gamedata-sync/augmentation-contract.md`). A legacy spec below migrates when a task touches its
+migrated from `030-gamedata-sync/augmentation-contract.md`), and `wire-protocols` (the `l2-protocol-*` artifacts). A legacy spec below migrates when a task touches its
 feature.
 
 Any spec change (new spec, rename, re-scope, deletion) updates this table in the same pass. Deferred

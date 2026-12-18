@@ -88,7 +88,13 @@ when a feature carries companion docs). `NNN` is a zero-padded sequential id; th
 | `:nx-gs-db-migrator-liquibase5` | `app.l2nx.gs.db.migrator.liquibase5`    | `SchemaMigrator` on Liquibase 5.x, Java 17; `liquibase-core` is `compileOnly`, the host brings it                                                                                                           | 037-schema-migrations                  |
 | `:nx-gs-log`                    | `app.l2nx.gs.log`                       | internal logging facade — NOT published, bundled into the jars above                                                                                                                                        | —                                      |
 
-Every published module shadow-includes `:nx-gs-log`. Library code never imports SLF4J directly:
+**Wire protocols** live in `protocols/`, one folder per protocol with its parts inside (`game/p557/packet`), next to the
+shared `protocols/codec`; capability `wire-protocols` (`openspec/specs/wire-protocols/spec.md`). The Gradle project name
+is the artifact id (`:l2-protocol-game-p557-packet`), not the folder path. They never depend on an adapter module, and no
+Java 8 module depends on them. Their shared build is `build-logic/`. `nx-l2` still builds its own copy of them until
+[nx-l2#259](https://github.com/l2nx/nx-l2/issues/259); new `p557` records land here only.
+
+Every published `nx-gs-*` module shadow-includes `:nx-gs-log`. Library code never imports SLF4J directly:
 the facade auto-detects it by reflection and falls back to console output.
 
 SPI tiers: Tier-1 `AdapterModule` (a module), Tier-2 the per-domain provider SPIs the host
@@ -216,8 +222,9 @@ namespaces are independent on purpose — `l2nx.cdc-engine.*`, `l2nx.runtime-syn
   other core-specific logic into adapter Javadoc / spec. Generalizes the proprietary-schema rule
   (Distribution & licensing) from table/column names to _logic_: we focus on L2 game logic, not a
   specific core's implementation.
-- **Java 8 source + target** — host JVMs span Java 8 to 25+. Sole exception: `nx-gs-db-migrator-liquibase5` (Java 17,
-  because Liquibase 5 is); nothing else may depend on it. No `var`, no `Stream.toList()`, no
+- **Java 8 source + target** — host JVMs span Java 8 to 25+. Exceptions: `nx-gs-db-migrator-liquibase5` (Java 17,
+  because Liquibase 5 is) and the `l2-protocol-*` modules (Java 21 bytecode from a JDK 25 toolchain: hosts run Java 23);
+  no Java 8 module may depend on them. In the Java 8 modules: no `var`, no `Stream.toList()`, no
   records, no `Map.of`, no text blocks, no switch expressions, no pattern matching. Stream API +
   lambda + Optional + `try-with-resources` are fine.
 - **No Spring** — the adapter loads into a host JVM that may have its own classpath; Spring would
@@ -228,12 +235,12 @@ namespaces are independent on purpose — `l2nx.cdc-engine.*`, `l2nx.runtime-syn
 - **Never block game-server threads** — connect / heartbeat / sync run on dedicated daemon threads.
   Any uncaught exception must be caught and logged, never propagated to the host JVM.
 - **No reflection-heavy DI** — wiring is plain `new`. Constructor injection only.
-- **No Lombok** — keep bytecode plain to avoid surprise across host classloaders.
+- **No Lombok in the `nx-gs-*` modules** — keep bytecode plain to avoid surprise across host classloaders.
 
 ## Distribution & licensing
 
 Open-core. This repo and every artifact published from it is public under Apache 2.0 and published
-to `maven-oss`. The vanilla sync modules (`nx-gs-db-l2j`, `nx-gs-dp-lucera`, …) — when they land —
+to `maven-oss`; protocol files with an MIT header keep it (`LICENSES/MIT.txt`) and their POM names both licenses. The vanilla sync modules (`nx-gs-db-l2j`, `nx-gs-dp-lucera`, …) — when they land —
 ship from this repo on the same terms.
 
 Per-client overrides (`nx-gs-db-l2j-<client>`, `nx-gs-dp-<core>-<client>`) live in private repos and
@@ -250,6 +257,8 @@ Per-module independent versioning via slash-namespaced git tags: `api/`, `common
 `core/`, `db-sync/`, `runtime-sync/`, `gd-sync/`, `db-migrations/`, `db-migrator-liquibase5/` + `vX.Y.Z`; future `db-l2j/`, `dp-l2j/`, … CI parses
 the tag, maps the prefix to its subproject, passes `-P<subproject>.version=X.Y.Z`, and publishes
 ONLY that module — the others stay at the fallback literal in their own `build.gradle.kts`.
+The one exception is `protocols/vX.Y.Z`: it releases all `l2-protocol-*` modules together, their shared fallback is in
+`build-logic/src/main/kotlin/l2-protocol.conventions.gradle.kts`.
 `nx-gs-log` is internal-only (no tag namespace, no publication).
 
 **The release commit bumps the module's fallback literal to the version being tagged.** CI passes
@@ -303,7 +312,7 @@ shipped before this rule: `docs/specs/029-character-class-state-sync.md` (`subcl
 ## Testing
 
 - **Naming**: `methodName_shouldExpectedBehavior` or `methodName_shouldExpectedBehavior_whenCondition`
-- JUnit 5 + Mockito for unit tests
+- JUnit 5 + Mockito for unit tests; the `l2-protocol-*` modules are on JUnit 6 + AssertJ
 - WireMock for HTTP integration (the adapter is a `/connect` client)
 - nx-gs-kafka itself is exercised end-to-end via Testcontainers in its own repo — adapter tests treat
   the Kafka facade as a unit-under-test only at the wiring level

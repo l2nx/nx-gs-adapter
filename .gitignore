@@ -44,4 +44,6 @@ out/
 
 # Isolated build dirs of parallel sessions
 build-*/
+!build-logic/
+.kotlin/
 **/build-audit/

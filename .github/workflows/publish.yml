@@ -31,14 +31,15 @@ jobs:
             exit 1
           fi
 
+      # The protocol modules build with the JDK 25 toolchain, the rest with 17.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: ${{ startsWith(github.ref_name, 'protocols/') && '25' || '17' }}
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Parse tag → module + version
+      - name: Parse tag → modules + version
         id: parsed
         run: |
           REF="$GITHUB_REF_NAME"           # e.g. "api/v0.1.0"
@@ -55,9 +56,14 @@ jobs:
             gd-sync)      GRADLE_MODULE="nx-gs-gd-sync-core" ;;
             db-migrations)          GRADLE_MODULE="nx-gs-db-migrations" ;;
             db-migrator-liquibase5) GRADLE_MODULE="nx-gs-db-migrator-liquibase5" ;;
+            protocols)
+              GRADLE_MODULE="l2-protocol"
+              GRADLE_MODULES="l2-protocol-codec l2-protocol-login-c621-packet l2-protocol-game-p267-packet l2-protocol-game-p557-packet"
+              VERSION_FILE="build-logic/src/main/kotlin/l2-protocol.conventions.gradle.kts"
+              ;;
             *)
               echo "Unknown module prefix in tag: $MODULE"
-              echo "Supported prefixes: api, commons, kafka, core, db-sync, runtime-sync, gd-sync, db-migrations, db-migrator-liquibase5"
+              echo "Supported prefixes: api, commons, kafka, core, db-sync, runtime-sync, gd-sync, db-migrations, db-migrator-liquibase5, protocols"
               exit 1
               ;;
           esac
@@ -67,7 +73,11 @@ jobs:
             exit 1
           fi
 
-          echo "module=$GRADLE_MODULE" >> "$GITHUB_OUTPUT"
+          {
+            echo "module=$GRADLE_MODULE"
+            echo "modules=${GRADLE_MODULES:-$GRADLE_MODULE}"
+            echo "version_file=${VERSION_FILE:-$GRADLE_MODULE/build.gradle.kts}"
+          } >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       # CI passes -P<module>.version only for the module being released; every OTHER module resolves
@@ -75,30 +85,33 @@ jobs:
       # therefore ships POMs pinning a version that predates the code they were built from.
       - name: Verify the module's fallback version matches the tag
         env:
-          MODULE: ${{ steps.parsed.outputs.module }}
+          VERSION_FILE: ${{ steps.parsed.outputs.version_file }}
           VERSION: ${{ steps.parsed.outputs.version }}
         run: |
-          FALLBACK=$(sed -n 's/^version = findProperty(.*?: "\([0-9][0-9.]*\)".*/\1/p' "${MODULE}/build.gradle.kts")
+          FALLBACK=$(sed -n 's/^version = findProperty(.*?: "\([0-9][0-9.]*\)".*/\1/p' "$VERSION_FILE")
           if [ -z "$FALLBACK" ]; then
-            echo "::error::Could not read the fallback version from ${MODULE}/build.gradle.kts"
+            echo "::error::Could not read the fallback version from ${VERSION_FILE}"
             exit 1
           fi
           if [ "$FALLBACK" != "$VERSION" ]; then
-            echo "::error::${MODULE}/build.gradle.kts declares fallback '${FALLBACK}' but the tag releases '${VERSION}' — bump the fallback in the release commit, other modules pin this one by that literal."
+            echo "::error::${VERSION_FILE} declares fallback '${FALLBACK}' but the tag releases '${VERSION}' — bump the fallback in the release commit, other modules pin this one by that literal."
             exit 1
           fi
 
-      - name: Run tests for target module
+      # Every module of the tag passes before any is published, so a failure never leaves a partial release. Not `check`:
+      # it would pull the docs coverage test into the gate.
+      - name: Run tests for target modules
         env:
-          MODULE: ${{ steps.parsed.outputs.module }}
+          MODULES: ${{ steps.parsed.outputs.modules }}
         run: |
           chmod +x gradlew
-          ./gradlew ":${MODULE}:test" -PexcludeTags=integration
+          ./gradlew $(printf ':%s:test ' $MODULES) $(printf ':%s:javadoc ' $MODULES) -PexcludeTags=integration
 
       # Secrets travel as ORG_GRADLE_PROJECT_* env vars (Gradle reads them as findProperty(...)) so they
       # never reach the command line, where a stack trace or `ps` could leak them.
-      - name: Publish target module to maven-oss
+      - name: Publish target modules to maven-oss
         env:
+          MODULES: ${{ steps.parsed.outputs.modules }}
           MODULE: ${{ steps.parsed.outputs.module }}
           VERSION: ${{ steps.parsed.outputs.version }}
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.GPG_PRIVATE_KEY }}
@@ -106,7 +119,7 @@ jobs:
           ORG_GRADLE_PROJECT_l2nxOssUsername: ${{ secrets.L2NX_MAVEN_OSS_USERNAME }}
           ORG_GRADLE_PROJECT_l2nxOssPassword: ${{ secrets.L2NX_MAVEN_OSS_PASSWORD }}
         run: |
-          ./gradlew ":${MODULE}:publishMavenPublicationToL2nxOssRepository" \
+          ./gradlew $(printf ':%s:publishMavenPublicationToL2nxOssRepository ' $MODULES) \
             "-P${MODULE}.version=${VERSION}"
 
       - name: Create GitHub Release

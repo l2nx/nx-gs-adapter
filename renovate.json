@@ -31,12 +31,13 @@
       "allowedVersions": "<4"
     },
     {
-      "description": "Test source sets compile with release 8 like main, so Gradle resolves them for JVM 8; JUnit 6 is published for Java 17+ only",
+      "description": "Test source sets compile with release 8 like main, so Gradle resolves them for JVM 8; JUnit 6 is published for Java 17+ only. The protocol modules are on JUnit 6 already and stay out of the rule",
       "matchPackageNames": [
         "org.junit.jupiter:**",
         "org.junit.platform:**",
         "org.junit:junit-bom"
       ],
+      "matchCurrentVersion": "<6",
       "allowedVersions": "<6"
     },
     {

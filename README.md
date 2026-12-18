@@ -9,7 +9,7 @@ Integration guide, configuration reference and changelog: **https://l2nx.dev/ada
 
 - **Organization:** l2nx
 - **Group:** `app.l2nx`
-- **Java:** 8 (source + target); `nx-gs-db-migrator-liquibase5` alone is Java 17 (Liquibase 5)
+- **Java:** 8 (source + target); exceptions: `nx-gs-db-migrator-liquibase5` is Java 17 (Liquibase 5), the `l2-protocol-*` modules are Java 21
 - **Build:** Gradle (Kotlin DSL), multimodule, per-module versioning
 
 ## Modules
@@ -26,6 +26,15 @@ Integration guide, configuration reference and changelog: **https://l2nx.dev/ada
 | `nx-gs-db-migrations` | `app.l2nx:nx-gs-db-migrations` | yes                 | Liquibase changelog of the adapter-owned `l2nx_*` tables (resources only)          |
 | `nx-gs-db-migrator-liquibase5` | `app.l2nx:nx-gs-db-migrator-liquibase5` | yes | `SchemaMigrator` on Liquibase 5.x (Java 17+); the host brings `liquibase-core` |
 | `nx-gs-log`          | —                             | no (shadow-included) | Internal logging facade — bundled into `nx-gs-kafka` and `nx-gs-adapter-core` jars |
+
+Lineage 2 wire protocols, usable without the adapter (Java 21, Netty buffers):
+
+| Folder | Artifact | What it is |
+| ------ | -------- | ---------- |
+| `protocols/codec` | `app.l2nx:l2-protocol-codec` | Byte reader and writer, frames, cipher primitives; test fixtures published |
+| `protocols/login/c621/packet` | `app.l2nx:l2-protocol-login-c621-packet` | Login protocol, revision c621 |
+| `protocols/game/p267/packet` | `app.l2nx:l2-protocol-game-p267-packet` | Game protocol of the High Five client |
+| `protocols/game/p557/packet` | `app.l2nx:l2-protocol-game-p557-packet` | Game protocol of the Essence 557 client |
 
 Future modules:
 
@@ -49,6 +58,7 @@ Open-core model — Apache 2.0, published to the open `maven-oss` repository:
 - `nx-gs-runtime-sync-core`, `nx-gs-gd-sync-core` (runtime-state and game-data sync modules)
 - `nx-gs-db-migrations`, `nx-gs-db-migrator-liquibase5` (schema of the adapter-owned `l2nx_*` tables; Liquibase
   itself is not redistributed)
+- `l2-protocol-*` (Lineage 2 wire protocols; some files are MIT, see `LICENSES/MIT.txt`)
 - `nx-gs-db-l2j`, `nx-gs-db-lucera`, `nx-gs-dp-l2j`, `nx-gs-dp-lucera` (vanilla sync
   modules — community schemas, future)
 
@@ -73,6 +83,7 @@ Per-module independent versioning via slash-namespaced git tags:
 - `gd-sync/vX.Y.Z` → release `nx-gs-gd-sync-core`
 - `db-migrations/vX.Y.Z` → release `nx-gs-db-migrations`
 - `db-migrator-liquibase5/vX.Y.Z` → release `nx-gs-db-migrator-liquibase5`
+- `protocols/vX.Y.Z` → release all `l2-protocol-*` modules at one version
 - `db-l2j/v…`, `dp-l2j/v…`, `db-lucera/v…`, `dp-lucera/v…` (future)
 
 A successful release also publishes its GitHub release notes to https://l2nx.dev/adapter/changelog/.
@@ -81,6 +92,9 @@ Each module's `build.gradle.kts` declares
 `version = findProperty("${project.name}.version") as String? ?: "<base>"`.
 CI parses the tag prefix and passes `-P<module>.version=X.Y.Z` to that subproject only —
 other modules stay at their fallback `<base>` version and are NOT republished by the same tag.
+The `l2-protocol-*` modules are the exception: one version for all of them, declared in
+`build-logic/src/main/kotlin/l2-protocol.conventions.gradle.kts` and passed as `-Pl2-protocol.version=X.Y.Z`.
+Building them needs JDK 25.
 
 `nx-gs-log` is internal-only (shadow-included into consuming jars) and has no tag namespace.
 
