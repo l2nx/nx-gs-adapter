@@ -60,9 +60,7 @@ public final class SessionResultJson {
 
     /**
      * Gson bypasses constructors and reads an unknown enum constant as {@code null}, so every row and snapshot is
-     * rebuilt through its checks: a block a newer adapter wrote fails here, not on the wire with a {@code null} source.
-     *
-     * @throws RuntimeException when the text is not a block this adapter version can carry
+     * rebuilt through its checks.
      */
     public static SessionResult parse(String json) {
         SessionResult result = GSON.fromJson(json, SessionResult.class);
@@ -93,6 +91,9 @@ public final class SessionResultJson {
 
     private static void recheck(ItemSnapshot item) {
         ItemSnapshot rebuilt = item.toBuilder().build();
+        if (rebuilt.getItemId() == null) {
+            throw new IllegalArgumentException("itemId is required");
+        }
         Map<Attribute, Integer> attributes = rebuilt.getAttributes();
         if (attributes != null && attributes.containsKey(null)) {
             throw new IllegalArgumentException("an item attribute is unknown to this adapter version");

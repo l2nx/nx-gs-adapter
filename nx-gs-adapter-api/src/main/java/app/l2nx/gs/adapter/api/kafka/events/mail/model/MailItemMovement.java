@@ -1,34 +1,35 @@
-package app.l2nx.gs.adapter.api.kafka.events.mail;
+package app.l2nx.gs.adapter.api.kafka.events.mail.model;
 
 import app.l2nx.gs.adapter.api.domain.item.ItemSnapshot;
-import app.l2nx.gs.adapter.api.kafka.events.privatetrade.TradeItemMovement;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
- * One item-movement line of a mail-lifecycle event; mirrors
- * {@link TradeItemMovement}.
- *
- * <p>{@code item.itemId} / {@code newItemId} are the object-id transition. SENT and RETURNED have none (both equal the
- * attachment row id); ACCEPTED goes mail row to receiver inventory, CANCELLED to sender inventory. A stack merge
- * collapses {@code newItemId} onto the existing stack id.</p>
+ * {@code item.itemId} to {@code newItemId} is the object-id transition: none for SENT and RETURNED (both equal the
+ * attachment row id); a stack merge collapses {@code newItemId} onto the existing stack id.
  */
 public final class MailItemMovement {
 
     private final ItemSnapshot item;
-    private final long newItemId;
+    private final @Nullable Long newItemId;
     private final long count;
 
-    public MailItemMovement(ItemSnapshot item, long newItemId, long count) {
+    public MailItemMovement(ItemSnapshot item, @Nullable Long newItemId, long count) {
+        if (newItemId != null && newItemId <= 0) {
+            throw new IllegalArgumentException("newItemId must be positive when present (got " + newItemId + ")");
+        }
         this.item = Objects.requireNonNull(item, "item");
         this.newItemId = newItemId;
         this.count = count;
     }
 
+    /** Its {@code itemId} is {@code null} when the host does not see the instance. */
     public ItemSnapshot getItem() {
         return item;
     }
 
-    public long getNewItemId() {
+    /** {@code null} = the host did not learn the new id. */
+    public @Nullable Long getNewItemId() {
         return newItemId;
     }
 
@@ -49,7 +50,7 @@ public final class MailItemMovement {
         if (this == o) return true;
         if (!(o instanceof MailItemMovement)) return false;
         MailItemMovement that = (MailItemMovement) o;
-        return newItemId == that.newItemId && count == that.count && Objects.equals(item, that.item);
+        return count == that.count && Objects.equals(item, that.item) && Objects.equals(newItemId, that.newItemId);
     }
 
     @Override
@@ -63,16 +64,16 @@ public final class MailItemMovement {
     }
 
     public static final class Builder {
-        private ItemSnapshot item;
-        private long newItemId;
+        private @Nullable ItemSnapshot item;
+        private @Nullable Long newItemId;
         private long count;
 
-        public Builder item(ItemSnapshot item) {
+        public Builder item(@Nullable ItemSnapshot item) {
             this.item = item;
             return this;
         }
 
-        public Builder newItemId(long newItemId) {
+        public Builder newItemId(@Nullable Long newItemId) {
             this.newItemId = newItemId;
             return this;
         }

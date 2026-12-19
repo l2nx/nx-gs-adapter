@@ -16,7 +16,7 @@ The session mechanics (table, lifecycle, events, restart) are in
 ## Requirements
 
 > Siblings: [`spec.md`](spec.md) (rail: `OwnerVerified`, `COMMAND_EXPIRED`), [`catalog.md`](catalog.md) (wire entry),
-> [`send-player-mail.md`](send-player-mail.md) (reference for the reason/receipt conventions).
+> [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md) (reference for the reason conventions), [`../040-command-receipts.md`](../040-command-receipts.md) (receipts).
 
 **Must:**
 
@@ -24,7 +24,7 @@ The session mechanics (table, lifecycle, events, restart) are in
   names, with result types `StartOfflineFishingResult` and `StopOfflineFishingResult`.
 - [done] R2. `StartOfflineFishingCommand` payload. The canonical protection, dedup and idempotency fields are the ones the
   private-store and mail commands already use (`ownerVerified` per [`spec.md`](spec.md) R28, `deadline` per R23,
-  `idempotencyKey` as in [`send-player-mail.md`](send-player-mail.md) R6). The initiator is the command's `initiator`
+  `idempotencyKey` with durable receipts, [`../040-command-receipts.md`](../040-command-receipts.md)). The initiator is the command's `initiator`
   (`CommandInitiator`, [`spec.md`](spec.md) R30), not a payload field: the session row stores `initiator.userId` as
   `user_id` (the host reads it back through the session-history read for the user limit, which
   counts app sessions only) and `initiator.ip` as `initiator_ip` (a placeholder as `null`, returned in the session
@@ -102,8 +102,7 @@ The session mechanics (table, lifecycle, events, restart) are in
   `FishingBait.minCharacterLevel` / `maxCharacterLevel`), with no adapter change.
 - [host rule] R14. **Capacity at the start.** A start MUST be refused when the first catch cannot fit, by the same
   predicate the host applies at every catch: `INVENTORY_FULL` when no slot is free for it, `OVERWEIGHT` when it would
-  overload the character. The host checks every item one catch can give, at the count one catch gives. The numbers use the keys of the mail canon
-  ([`accept-mail.md`](accept-mail.md) R18): `requiredSlots` / `freeSlots`, `requiredWeight` / `freeWeight`, the free side
+  overload the character. The host checks every item one catch can give, at the count one catch gives. The numbers are `requiredSlots` / `freeSlots`, `requiredWeight` / `freeWeight`, the free side
   never below `0`. They travel in `CommandProblem.extensions` and in `AppSessionCheckResult`. `placeInWorld` does not repeat
   this check, so a `PLACEMENT_REFUSED` never carries these numbers.
 - [host rule] R15. **Capacity at a catch.** A catch that has no free slot ends the session with `INVENTORY_FULL`; a
@@ -178,7 +177,7 @@ Until R12 ships there is no IP scope and app sessions are not counted in any per
 
 `CHARACTER_BANNED` and `CHARACTER_JAILED` are the same codes the other character-acting commands use ([`spec.md`](spec.md)
 R29). The set of codes is the design's. The `CommandStatus` carrying each follows the convention of
-[`send-player-mail.md`](send-player-mail.md#status-mapping):
+[`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md) (the status classifies the refusal, the reason names it):
 
 | Status              | Reason codes                                                                                                                                   |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -271,8 +270,8 @@ private store start. The start stores the initiator's IP in the session; the ses
 character's hwid snapshot as `hwid`, both marked as coming from the app. A check runs the same handler steps
 in check mode and maps the first refusal into `AppSessionCheckResult` instead of a `CommandProblem`.
 
-`AppSessionRefusal` has `REQUIRED_SLOTS`, `FREE_SLOTS`, `REQUIRED_WEIGHT` and `FREE_WEIGHT` with the values of
-`AcceptMailRefusal`, and `AppSessionCheckResult` has `requiredSlots`, `freeSlots` (`Integer?`), `requiredWeight`,
+`AppSessionRefusal` has `REQUIRED_SLOTS`, `FREE_SLOTS`, `REQUIRED_WEIGHT` and `FREE_WEIGHT` with the wire names
+`requiredSlots`, `freeSlots`, `requiredWeight` and `freeWeight`, and `AppSessionCheckResult` has `requiredSlots`, `freeSlots` (`Integer?`), `requiredWeight`,
 `freeWeight` (`Long?`). Its constructor requires each pair exactly with its reason, as it does `scope` with
 `ALREADY_ACTIVE`, so these two refusals need the builder, not `refused(reason)`. A `blockedByCharacterId` (`Integer?`)
 that breaks its rule (see the scope table) is read as `null`: a diagnostic value never fails the check.

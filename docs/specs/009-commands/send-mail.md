@@ -127,7 +127,7 @@ authors composing `SendMailCommand` records onto the commands topic.
 
 - **Mail from a character.** `SendMailCommand` is system-sender only. The character-sender
   counterpart (items and adena taken from the sender, COD, durable idempotency) is
-  [`SendPlayerMailCommand`](send-player-mail.md).
+  [`SendPlayerMailCommand`](../../../openspec/specs/player-mail-commands/spec.md) (capability `player-mail-commands`).
 - **Removing legacy RabbitMQ `SendMailRequestV1` cases.** Per per-command cutover
   the legacy switch arms in `RabbitMqTgConsumer` / `RabbitMqWebAdminConsumer`
   remain live until the web side stops emitting on RabbitMQ.
@@ -178,7 +178,7 @@ authors composing `SendMailCommand` records onto the commands topic.
 
 ## Links
 
-- Character-sender counterpart: [`send-player-mail.md`](send-player-mail.md)
+- Character-sender counterpart: [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md)
 - Sibling feature (commands runtime + dispatch + reply path):
   [`docs/specs/009-commands/spec.md`](spec.md)
 - Platform counterpart (send path, ingest, defects, planned outbox/idempotency layers):

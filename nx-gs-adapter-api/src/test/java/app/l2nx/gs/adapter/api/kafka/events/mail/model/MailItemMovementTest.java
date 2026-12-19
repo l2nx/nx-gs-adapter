@@ -1,4 +1,4 @@
-package app.l2nx.gs.adapter.api.kafka.events.mail;
+package app.l2nx.gs.adapter.api.kafka.events.mail.model;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -26,6 +26,13 @@ class MailItemMovementTest {
         MailItemMovement.Builder builder = valid().item(null);
 
         assertThrows(NullPointerException.class, builder::build);
+    }
+
+    @Test
+    void constructor_shouldReject_whenNewItemIdNotPositive() {
+        MailItemMovement.Builder builder = valid().newItemId(0L);
+
+        assertThrows(IllegalArgumentException.class, builder::build);
     }
 
     @Test

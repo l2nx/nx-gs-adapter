@@ -207,7 +207,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   the fee is charged by the host, inside the command, atomically with it (an enchant and an attribute enchant: after the
   outcome, for the attempts made, [`enchant-item`](009-commands/enchant-item.md) R16), and its refusal is
   `INSUFFICIENT_FEE` ([`enchant-item`](009-commands/enchant-item.md) R16,
-  [`send-player-mail`](009-commands/send-player-mail.md) R13, [`accept-mail`](009-commands/accept-mail.md) R20), with
+  capability [`player-mail-commands`](../../openspec/specs/player-mail-commands/spec.md), mail fees), with
   the extension `appFee` (the fee the command asked for, a `Fee` object; names in
   [`009-commands/guide.md`](009-commands/guide.md) § Fees). A fee is only for commands from the app: the client's own
   actions and system mail have none. The fee item MUST be stackable (one stack, one row to debit and to verify in a
@@ -884,7 +884,7 @@ The adapter publishes the snapshot (R18) itself from the live `AppRules`. It rid
 | `ClassChangeSettings`    | `enabled`                                                                                                                                                                          |
 | `ItemEnchantSettings`    | `enabled` (R30), `attemptFee` (nullable: `null` from a host whose adapter predates the fee, read as no fee, R31)                                                                   |
 | `ItemAttributeSettings`  | `enabled`, `attemptFee` (required, R32)                                                                                                                                            |
-| `AppMailSettings`        | `sendFee`, `acceptFee` (both required, R31); not `MailSettings`, the name of the game's own adena mail fee in `gamesettings`                                                       |
+| `AppMailSettings`        | `sendFee`, `acceptFee` (both required, R31); not `MailSettings`, the name of the game's own mail rules in `gamesettings`                                                       |
 | `FeeSettings`            | `enabled`, `itemTemplateId`, `itemTemplateCount` (both `null` when unset, both positive and present when `enabled`, R31)                                                           |
 | `ChatSettings`           | `enabled`, `onlineSendChannels`, `offlineSendChannels` (`ChatChannel` names as strings, [`041-settings-sync`](041-settings-sync.md) R9)                                            |
 

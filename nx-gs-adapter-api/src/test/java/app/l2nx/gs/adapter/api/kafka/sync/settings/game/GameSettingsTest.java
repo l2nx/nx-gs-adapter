@@ -109,7 +109,7 @@ class GameSettingsTest {
             GameSettings expected = GameSettings.builder()
                     .enchant(new EnchantSettings(16, null, 12))
                     .attribute(attribute)
-                    .mail(new MailSettings(100, 10))
+                    .mail(new MailSettings(100L, 10L, 128, null, 8))
                     .privateStore(new PrivateStoreSettings(57, 1000L, 24))
                     .fishing(FISHING)
                     .updatedAt(NOW)
@@ -122,7 +122,7 @@ class GameSettingsTest {
             assertEquals(expected, expected.toBuilder().build());
             assertEquals(new EnchantSettings(16, null, 12), actual.getEnchant());
             assertEquals(attribute, actual.getAttribute());
-            assertEquals(new MailSettings(100, 10), actual.getMail());
+            assertEquals(new MailSettings(100L, 10L, 128, null, 8), actual.getMail());
             assertEquals(new PrivateStoreSettings(57, 1000L, 24), actual.getPrivateStore());
             assertEquals(FISHING, actual.getFishing());
             assertEquals(NOW, actual.getUpdatedAt());

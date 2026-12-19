@@ -56,7 +56,10 @@ public final class BuyFromPrivateStoreCommand implements OwnerVerified, NxComman
             if (line == null) {
                 throw new IllegalArgumentException("lines must not contain null elements");
             }
-            long itemId = line.getItem().getItemId();
+            Long itemId = line.getItem().getItemId();
+            if (itemId == null) {
+                throw new IllegalArgumentException("lines must name item.itemId");
+            }
             if (!seenItemIds.add(itemId)) {
                 throw new IllegalArgumentException("lines must not repeat itemId (duplicate " + itemId + ")");
             }

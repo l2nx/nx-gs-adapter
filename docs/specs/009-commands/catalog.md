@@ -937,137 +937,14 @@ A repeat of a completed correlation id replays the stored `createdMailIds`.
 
 ---
 
-### `SendPlayerMailCommand`
+### Player mail commands
 
-**Purpose.** Send a mail from a character (the character-sender counterpart
-of `SendMailCommand`): text, items taken from the sender's inventory, adena
-and cash on delivery (COD). The sender may be online or offline. One recipient
-per command. All-or-nothing: no partial mails. Idempotent per `idempotencyKey`
-through the host's durable receipts (each attempt has its own `correlationId`); a replay returns the stored `mailId`,
-`gameFee` and `appFee`. There is no `offlineAllowed` field; the daily quota is
-enforced on the platform, the host does not gate mail by quota. Full contract:
-[`send-player-mail.md`](send-player-mail.md).
-
-**Inputs**
-
-| Field                  | Type                   | Required | Notes                                                                                                                                                                      |
-| ---------------------- | ---------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `senderCharacterId`    | `Long`                 | yes      | Character the mail is sent from                                                                                                                                            |
-| `recipientCharacterId` | `Long`                 | yes      | Single recipient, MUST differ from the sender; same account as the sender is allowed                                                                                       |
-| `title`                | `String`               | yes      | Non-blank; at most 128 chars and 255 UTF-8 bytes; text allowlist                                                                                                           |
-| `body`                 | `String?`              | no       | `null` = empty; at most 512 chars; text allowlist                                                                                                                          |
-| `items`                | `List<PlayerMailItem>` | no       | Lines `PlayerMailItem{Long itemId, Long count}`: sender inventory instance id, positive count, no duplicate id; an adena stack is refused, adena goes only through `adena` |
-| `adena`                | `Long?`                | no       | Adena in the mail; positive; counts as one attachment line (limit and fee)                                                                                                 |
-| `codPrice`             | `Long?`                | no       | COD, positive, requires at least one `items` line (`COD_REQUIRES_ITEMS`), adena alone does not satisfy it; paid to the sender                                              |
-| `ownerVerified`        | `boolean`              | no       | See Cross-cutting › Owner verification; `true` bypasses the item lock. The command is produced only for the owner of the sender; the host still validates the wire         |
-| `idempotencyKey`       | `UUID`                 | yes      | Business identity of the send, stable across retries; non-null; host dedups and replays by it, `correlationId` is one attempt only                                         |
-| `deadline`             | `Instant`              | yes      | Non-null; checked first, host replies `COMMAND_EXPIRED` before touching anything once passed                                                                               |
-
-**Result** (`SendPlayerMailResult`)
-
-| Field      | Type   | Notes                                              |
-| ---------- | ------ | -------------------------------------------------- |
-| `mailId`   | `long` | Created mail                                       |
-| `gameFee`  | `Fee?` | The game's own postage the host charged the sender; `null` when none |
-| `appFee`   | `Fee?` | The app's send fee taken with the mail; `null` when none             |
-
-**Errors** — `extensions.reason` per status (`SendPlayerMailRefusalReason`, extension keys `SendPlayerMailRefusal`;
-full table in the command spec):
-
-| Status              | Reasons                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NOT_FOUND`         | `RECIPIENT_NOT_FOUND` (also a recipient pending deletion)                                                                                                                                                                                                                                                                                                                                                                                        |
-| `FORBIDDEN`         | `CHARACTER_BANNED`, `RECIPIENT_BANNED`, `CHARACTER_JAILED`, `TRANSACTIONS_FORBIDDEN`, `ITEM_LOCKED`, `RECIPIENT_BLOCKED_SENDER`, `RECIPIENT_GM_ONLY`                                                                                                                                                                                                                                                                                             |
-| `VALIDATION_FAILED` | `SELF_SEND`, `TOO_MANY_ATTACHMENTS`, `TOO_MANY_LINES`, `ADENA_OVERFLOW`, `COD_REQUIRES_ITEMS`, `ITEM_NOT_TRANSFERABLE`; malformed command, carrying a `field` extension instead of a reason (null required field, id out of `int` range, bad count, duplicate `itemId`, adena stack in `items`, text outside the allowlist, title/body too long)                                                                                                 |
-| `INVALID_STATE`     | `NOT_ENOUGH_ADENA`, `INSUFFICIENT_FEE` (the app's send fee; + `appFee`), `FEATURE_DISABLED` (the send fee's item unknown to the host or not stackable), `RECIPIENT_INBOX_FULL`, `OUTBOX_FULL`, `CHARACTER_BUSY`, `NOT_IN_PEACE_ZONE` (attachments while the sender, online or by its last known position, is outside a peace zone), `MAIL_DISABLED`, `ATTACHMENTS_DISABLED`, `LEVEL_TOO_LOW`, `RESTORE_IN_PROGRESS` |
-| `COMMAND_EXPIRED`   | its own status; `deadline` passed, nothing changed                                                                                                                                                                                                                                                                                                                                                                                               |
-| `INTERNAL_ERROR`    | `MAIL_DELIVERY_FAILED` (dirty rollback / persist failure); `OUTCOME_UNKNOWN` for a replay that finds the first attempt in flight (platform holds its guard, not retry-safe)                                                                                                                                                                                                                                                                      |
-
----
-
-### `AcceptMailCommand`
-
-**Purpose.** The recipient-side counterpart of `SendPlayerMailCommand`: accept the attachments of one
-mail and pay its COD, for a receiver that may be online or offline. All-or-nothing: the mail is fully
-accepted or nothing is charged and nothing moves. Idempotent per `idempotencyKey` through the host's
-durable receipts, with the same unknown-outcome semantics as the send. The host MAY charge a receive
-fee; it refuses with `RECEIVE_FEE_REQUIRED` (the fee in the extension `gameFee`) until the caller retries with
-`acceptedGameFee`. Refusing/returning and deleting a mail stay in the game client. Design only, not
-released. Full contract: [`accept-mail.md`](accept-mail.md).
-
-**Inputs**
-
-| Field                       | Type      | Required | Notes                                                                                                   |
-| --------------------------- | --------- | -------- | ------------------------------------------------------------------------------------------------------- |
-| `receiverCharacterId`       | `Long`    | yes      | Character that accepts; a different recipient on the live mail is `MAIL_NOT_FOUND`                      |
-| `mailId`                    | `Long`    | yes      | Mail to accept                                                                                          |
-| `expectedSenderCharacterId` | `Long`    | yes      | Sender the player saw; a different sender on the live mail is `MAIL_NOT_FOUND`                          |
-| `expectedCodAdena`          | `Long`    | yes      | COD the player saw, `0` without COD; a mismatch with the live mail is `MAIL_NOT_FOUND`, nothing charged |
-| `acceptedGameFee`           | `Fee?`    | no       | Consent to the receive fee: the largest fee the player agreed to; `null` = no consent yet               |
-| `ownerVerified`             | `boolean` | no       | See Cross-cutting › Owner verification; `true` bypasses the item lock                                   |
-| `idempotencyKey`            | `UUID`    | yes      | Business identity of the accept, stable across retries; non-null; host dedups and replays by it         |
-| `deadline`                  | `Instant` | yes      | Non-null; checked first, host replies `COMMAND_EXPIRED` before touching anything once passed            |
-
-**Result** (`AcceptMailResult`)
-
-| Field             | Type                     | Notes                                                                     |
-| ----------------- | ------------------------ | ------------------------------------------------------------------------- |
-| `mailId`          | `long`                   | Accepted mail                                                             |
-| `items`           | `List<MailItemMovement>` | Moved items, the same type the `MailAccepted` event carries; may be empty |
-| `codPaidAdena`    | `long`                   | COD paid to the sender; `0` without COD                                   |
-| `gameFee`         | `Fee?`                   | The game's receive fee the host charged; `null` when none                 |
-| `appFee`          | `Fee?`                   | The app's accept fee taken with the accept; `null` when none              |
-
-**Errors** — `extensions.reason` per status (`AcceptMailRefusalReason`, extension keys `AcceptMailRefusal`; full table
-in the command spec):
-
-| Status              | Reasons                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NOT_FOUND`         | `MAIL_NOT_FOUND` (also a different recipient, sender or COD)                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `FORBIDDEN`         | `CHARACTER_BANNED`, `TRANSACTIONS_FORBIDDEN`, `ITEM_LOCKED`, `RECEIVE_FORBIDDEN`                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `INVALID_STATE`     | `NO_ATTACHMENTS`, `INVENTORY_FULL` (+ `requiredSlots`, `freeSlots`), `OVERWEIGHT` (+ `requiredWeight`, `freeWeight`), `NOT_ENOUGH_ADENA` (+ `requiredAdena`, `availableAdena`), `INSUFFICIENT_FEE` (the app's accept fee; + `appFee`), `FEATURE_DISABLED` (the accept fee's item unknown to the host or not stackable), `ADENA_OVERFLOW`, `RECEIVE_FEE_REQUIRED` (+ `gameFee`), `RECEIVER_DATA_UNAVAILABLE`, `CHARACTER_BUSY`, `STORE_OPEN`, `RESTORE_IN_PROGRESS` |
-| `VALIDATION_FAILED` | malformed command, carrying a `field` extension                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `COMMAND_EXPIRED`   | its own status; `deadline` passed, nothing changed                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `INTERNAL_ERROR`    | `OUTCOME_UNKNOWN` (replay finds the first attempt in flight, or the commit outcome is unknown; platform holds its guard, not retry-safe). A problem only, no payload: the caller treats an accept as done only on status `OK`                                                                                                                                                                                                                                                                    |
-
-An active jail sanction is `RECEIVE_FORBIDDEN` regardless of the receiver's location. A receiver with an open
-store at the keyboard is `STORE_OPEN` (close the store first); an offline trader with an open store MAY accept.
-After an accept the mail keeps its COD amount, only the attachments are removed.
-
-**Events.** `MailAccepted` is the platform's only source for the mail's new state. The host MUST publish
-it for every accept (this command and the native in-game accept) even when `attachments` is empty, and
-SHOULD publish `MailReturned` / `MailDeleted` (side `RECEIVER`) when the host's expiry returns or deletes
-a mail. After an accept the attachments are removed and the mail stays; a `MailAccepted` lost after the
-commit is re-published by the host's recovery with the original completion time in its `eventId`, so consumers
-MUST be idempotent and MUST NOT move the accepted time on a duplicate.
-
----
-
-### `ReadMailCommand`
-
-**Purpose.** Mark one mail as read by its receiver, whether the receiver is online or offline. Moves nothing and
-charges nothing: no `idempotencyKey`, no `deadline`, not `OwnerVerified`. Idempotent: an already-read mail answers
-`OK`. The platform learns the new state only from the `MailRead` event. Full contract:
-[`read-mail.md`](read-mail.md).
-
-**Inputs**
-
-| Field         | Type   | Required | Notes                                                                               |
-| ------------- | ------ | -------- | ----------------------------------------------------------------------------------- |
-| `characterId` | `Long` | yes      | The receiver; a different character on the live mail is `MAIL_NOT_FOUND`            |
-| `mailId`      | `Long` | yes      | The host's mail id (an `int` in the core), the value `MailReadEvent.mailId` carries |
-
-**Result** — none (`Void`): the command is `NxCommand<Void>` and the reply is `CommandResult<Void>`, `ok()` with no
-typed payload. There is no `ReadMailResult` class; that name is only the routing name the reply travels under
-(`{X}Command` → `{X}Result`).
-
-**Errors** — `extensions.reason` (`ReadMailRefusal.REASON`) per status (`ReadMailRefusalReason`):
-
-| Status              | Reasons                                                            |
-| ------------------- | ------------------------------------------------------------------ |
-| `NOT_FOUND`         | `MAIL_NOT_FOUND` (also a mail whose receiver is another character) |
-| `VALIDATION_FAILED` | malformed command, carrying a `field` extension                    |
-| `INTERNAL_ERROR`    | host-side failure                                                  |
+`SendPlayerMailCommand`, `AcceptMailCommand`, `ReturnMailCommand`, `CancelMailCommand`, `DeleteMailCommand` and
+`ReadMailCommand` (package `kafka.commands.mail`) are specified by the OpenSpec capability `player-mail-commands`
+([`openspec/specs/player-mail-commands/spec.md`](../../../openspec/specs/player-mail-commands/spec.md)): payloads,
+`MailRef`, the outcome rule, the refusal vocabulary `MailRefusalReason` / `MailRefusal`, the mail events and
+`MailSettings`. The scenarios that play them through the client's packets are the capability `command-scenarios`.
+All six are `OwnerVerified`. This entry holds no fields: the code and the capability are the source.
 
 ---
 
@@ -1737,11 +1614,13 @@ resolve + side-channel send; no sync trigger needed.
 Commands the platform sends on behalf of a player acting with their own character implement
 `OwnerVerified` and carry `ownerVerified` (spec R28): `SendChatMessageCommand`,
 `StartPrivateStoreSellCommand`, `StartPrivateStorePackageSellCommand`, `StartPrivateStoreBuyCommand`,
-`StopPrivateStoreCommand`, `BuyFromPrivateStoreCommand`, `SellToPrivateStoreCommand`, `SendPlayerMailCommand`, `AcceptMailCommand`, `StartOfflineFishingCommand`,
+`StopPrivateStoreCommand`, `BuyFromPrivateStoreCommand`, `SellToPrivateStoreCommand`, `SendPlayerMailCommand`, `AcceptMailCommand`, `ReturnMailCommand`,
+`CancelMailCommand`, `DeleteMailCommand`, `ReadMailCommand`, `StartOfflineFishingCommand`,
 `StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`,
 `TeleportCharacterCommand`, `CancelTeleportCommand`, `EnchantItemCommand`,
 `CheckEnchantItemCommand`, `EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand`, `BuyFromShopCommand`,
-`RollItemAugmentationCommand`, `CheckRollItemAugmentationCommand` and `ApplyItemAugmentationCommand`.
+`RollItemAugmentationCommand`, `CheckRollItemAugmentationCommand` and `ApplyItemAugmentationCommand`. `DeleteMailCommand` and `ReadMailCommand` move no item: they are owner-scoped but carry
+no field, and `isOwnerVerified()` is always `false`.
 
 - `true` means the platform verified, against fresh user-portal data, that the acting user owns
   the character. Everything else sends `false`: staff actions, socially linked characters, the
@@ -1780,6 +1659,9 @@ Mapping:
 | `SendMailCommand`                   | `character` (recipient)                                   |
 | `SendPlayerMailCommand`             | `character` (sender + recipient)                          |
 | `AcceptMailCommand`                 | `character` (receiver, and sender when COD paid)          |
+| `ReturnMailCommand`                 | none: the items stay in the mail, `MailReturned` tells it |
+| `CancelMailCommand`                 | `character` (sender, who gets the items back)             |
+| `DeleteMailCommand`                 | none: the `MailDeleted` event is the signal               |
 | `ReadMailCommand`                   | none: no `requestNow`, the `MailRead` event is the signal |
 | `TelegramCharacterLinkCommand`      | none                                                      |
 | `EnchantItemCommand`                | `item` (every changed or deleted instance), `character`   |
@@ -1856,7 +1738,7 @@ to players yet, so the contract is changed directly, with no deprecated fields a
 
 ### Changes of api `0.105.0` (mail, private store)
 
-- Added: `ReadMailCommand` (`NxCommand<Void>`) and `WellKnownReadMailReasons`; see [`read-mail.md`](read-mail.md).
+- Added: `ReadMailCommand` (`NxCommand<Void>`) and `WellKnownReadMailReasons` (since replaced; contract: capability [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md)).
 - Removed (events, breaking): `PrivateStoreSnapshotEvent` and its `Offer` line, with no deprecated copy and no
   `EventTypeRegistry` binding left. Added: `PrivateStoreStateEvent`, `StoreState`, `StoreLine`, the full state of one
   trader's store; see [`039`](../039-private-store-state-event.md) (R8 for the removal, migration gate there).
@@ -1967,7 +1849,7 @@ to players yet, so the contract is changed directly, with no deprecated fields a
   `kafka.commands.mail.model`, next to `MailItem`.
 - Added (additive on the wire): `INSUFFICIENT_FEE` (`INVALID_STATE`, extensions `itemTemplateId`, `itemTemplateCount`)
   and `FEATURE_DISABLED` (`INVALID_STATE`, a fee item the host cannot charge) in both mail enums, the app's send and
-  accept fees ([`send-player-mail.md`](send-player-mail.md) R13, [`accept-mail.md`](accept-mail.md) R20). Results
+  accept fees (capability [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md)). Results
   unchanged.
 - **Breaking (source):** fees in the app settings ([`../038-app-offline-sessions.md`](../038-app-offline-sessions.md)
   R31): `ItemEnchantSettings` takes `attemptFee` (`FeeSettings`: `enabled`, `itemTemplateId`, `itemTemplateCount`;

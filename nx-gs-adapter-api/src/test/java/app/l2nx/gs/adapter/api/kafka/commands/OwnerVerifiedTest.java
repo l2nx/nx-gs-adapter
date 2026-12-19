@@ -10,6 +10,7 @@ import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassRef;
 import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import app.l2nx.gs.adapter.api.domain.item.ItemAugmentation;
 import app.l2nx.gs.adapter.api.domain.item.ItemSnapshot;
+import app.l2nx.gs.adapter.api.domain.mail.MailRef;
 import app.l2nx.gs.adapter.api.domain.shop.ShopIngredient;
 import app.l2nx.gs.adapter.api.domain.shop.ShopType;
 import app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.StartAutoHuntCommand;
@@ -32,6 +33,8 @@ import app.l2nx.gs.adapter.api.kafka.commands.item.augmentation.RollItemAugmenta
 import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.CheckEnchantItemCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.EnchantItemCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.AcceptMailCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.mail.CancelMailCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.mail.ReturnMailCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.SendPlayerMailCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.offline.fishing.CheckOfflineFishingCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.offline.fishing.StartOfflineFishingCommand;
@@ -145,6 +148,7 @@ class OwnerVerifiedTest {
                         null)),
                 Arguments.of(new SendPlayerMailCommand(
                         1L,
+                        "Olya",
                         2L,
                         "title",
                         null,
@@ -152,18 +156,31 @@ class OwnerVerifiedTest {
                         null,
                         null,
                         true,
-                        UUID.fromString("5b1f3c2e-0000-4000-8000-000000000001"),
                         Instant.parse("2026-08-11T12:00:00Z"),
+                        UUID.fromString("5b1f3c2e-0000-4000-8000-000000000001"),
                         TestInitiators.USER)),
                 Arguments.of(new AcceptMailCommand(
                         1L,
-                        10L,
-                        2L,
-                        0L,
+                        new MailRef(10L, Instant.parse("2026-08-26T12:00:00Z")),
+                        null,
                         null,
                         true,
-                        UUID.fromString("5b1f3c2e-0000-4000-8000-000000000002"),
                         Instant.parse("2026-08-11T12:00:00Z"),
+                        UUID.fromString("5b1f3c2e-0000-4000-8000-000000000002"),
+                        TestInitiators.USER)),
+                Arguments.of(new ReturnMailCommand(
+                        1L,
+                        new MailRef(10L, Instant.parse("2026-08-26T12:00:00Z")),
+                        true,
+                        Instant.parse("2026-08-11T12:00:00Z"),
+                        UUID.fromString("5b1f3c2e-0000-4000-8000-000000000003"),
+                        TestInitiators.USER)),
+                Arguments.of(new CancelMailCommand(
+                        1L,
+                        new MailRef(10L, Instant.parse("2026-08-26T12:00:00Z")),
+                        true,
+                        Instant.parse("2026-08-11T12:00:00Z"),
+                        UUID.fromString("5b1f3c2e-0000-4000-8000-000000000004"),
                         TestInitiators.USER)),
                 Arguments.of(ReviveCharacterCommand.builder()
                         .characterId(5)
@@ -354,8 +371,8 @@ class OwnerVerifiedTest {
                         .initiator(TestInitiators.USER)
                         .build()),
                 Arguments.of(SendPlayerMailCommand.builder()
-                        .senderCharacterId(1L)
-                        .recipientCharacterId(2L)
+                        .characterId(1L)
+                        .receiverName("Olya")
                         .title("Hello")
                         .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000001"))
                         .deadline(Instant.parse("2026-08-11T12:00:00Z"))

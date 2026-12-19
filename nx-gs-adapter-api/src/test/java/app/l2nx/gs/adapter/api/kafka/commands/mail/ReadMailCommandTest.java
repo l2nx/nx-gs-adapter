@@ -1,89 +1,46 @@
 package app.l2nx.gs.adapter.api.kafka.commands.mail;
 
+import static app.l2nx.gs.adapter.api.WireGson.GSON;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.l2nx.gs.adapter.api.domain.mail.MailRef;
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
-import app.l2nx.gs.adapter.api.kafka.commands.mail.model.ReadMailRefusalReason;
-import com.google.gson.Gson;
-import java.util.Arrays;
-import java.util.List;
-import java.util.function.Consumer;
-import java.util.stream.Stream;
+import java.time.Instant;
 import nl.jqno.equalsverifier.EqualsVerifier;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 
 class ReadMailCommandTest {
 
-    private static ReadMailCommand.Builder valid() {
-        return ReadMailCommand.builder().characterId(1L).mailId(10L).initiator(TestInitiators.USER);
-    }
+    private static final MailRef MAIL = new MailRef(10L, Instant.parse("2026-08-26T12:00:00Z"));
 
-    private static Stream<Arguments> missingRequired() {
-        return Stream.of(
-                Arguments.of("characterId", (Consumer<ReadMailCommand.Builder>) b -> b.characterId(null)),
-                Arguments.of("mailId", (Consumer<ReadMailCommand.Builder>) b -> b.mailId(null)));
-    }
-
-    @ParameterizedTest(name = "[{index}] {0}")
-    @MethodSource("missingRequired")
-    void constructor_shouldReject_whenRequiredFieldNull(String field, Consumer<ReadMailCommand.Builder> change) {
-        ReadMailCommand.Builder builder = valid();
-        change.accept(builder);
-
-        IllegalArgumentException actual = assertThrows(IllegalArgumentException.class, builder::build);
-        assertTrue(actual.getMessage().contains(field));
+    @Test
+    void constructor_shouldReject_whenRequiredFieldMissing() {
+        assertThrows(IllegalArgumentException.class, () -> new ReadMailCommand(0L, MAIL, TestInitiators.USER));
+        assertThrows(NullPointerException.class, () -> new ReadMailCommand(1L, null, TestInitiators.USER));
+        assertThrows(NullPointerException.class, () -> new ReadMailCommand(1L, MAIL, null));
     }
 
     @Test
-    void toBuilder_shouldRoundtripAllFields() {
-        ReadMailCommand original = valid().build();
+    void ownerScoped_shouldHoldWithoutOwnerVerifiedOnTheWire() {
+        ReadMailCommand original = new ReadMailCommand(1L, MAIL, TestInitiators.USER);
 
+        String json = GSON.toJson(original);
+
+        assertTrue(original.ownerScoped());
+        assertFalse(original.isOwnerVerified());
+        assertEquals(
+                "{\"characterId\":1,\"mail\":{\"mailId\":10,\"expiresAt\":\"2026-08-26T12:00:00Z\"},\"initiator\":"
+                        + TestInitiators.USER_JSON + "}",
+                json);
+        assertEquals(original, GSON.fromJson(json, ReadMailCommand.class));
         assertEquals(original, original.toBuilder().build());
     }
 
     @Test
     void equals_shouldFollowTheContract() {
         EqualsVerifier.forClass(ReadMailCommand.class).verify();
-    }
-
-    @Test
-    void gson_shouldRoundtripCommand() {
-        Gson gson = new Gson();
-        ReadMailCommand original = valid().build();
-
-        ReadMailCommand copy = gson.fromJson(gson.toJson(original), ReadMailCommand.class);
-
-        assertEquals(original, copy);
-        assertEquals(1L, original.getCharacterId());
-        assertEquals(10L, original.getMailId());
-        assertEquals(TestInitiators.USER, original.getInitiator());
-    }
-
-    @Nested
-    class Refusal {
-
-        @Test
-        void reasons_shouldMatchTheContractedSet() {
-            assertEquals(Arrays.asList("MAIL_NOT_FOUND"), names(ReadMailRefusalReason.values()));
-        }
-
-        @Test
-        void extensionKeys_shouldBeTheWireNames() {
-            assertEquals("reason", ReadMailRefusal.REASON);
-        }
-
-        private List<String> names(Enum<?>[] values) {
-            String[] names = new String[values.length];
-            for (int i = 0; i < values.length; i++) {
-                names[i] = values[i].name();
-            }
-            return Arrays.asList(names);
-        }
     }
 }

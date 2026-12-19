@@ -1,6 +1,7 @@
 package app.l2nx.gs.adapter.api.kafka.commands.mail;
 
 import app.l2nx.gs.adapter.api.domain.fee.Fee;
+import app.l2nx.gs.adapter.api.domain.mail.MailRef;
 import app.l2nx.gs.adapter.api.kafka.commands.CommandInitiator;
 import app.l2nx.gs.adapter.api.kafka.commands.NxCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.OwnerVerified;
@@ -10,96 +11,88 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Recipient-side counterpart of {@link SendPlayerMailCommand}; all-or-nothing, idempotent per {@code idempotencyKey},
- * routed by {@code receiverCharacterId}. A live mail not matching the {@code expected*} fields is {@code MAIL_NOT_FOUND};
- * Gson bypasses the constructor, so the handler re-validates.
+ * Takes the attachments of a received mail and pays its cash on delivery; all-or-nothing, idempotent per
+ * {@code idempotencyKey}. Refusals carry {@link MailRefusal#REASON}. Gson bypasses the constructor, so the handler
+ * re-validates.
  */
 public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptMailResult> {
 
-    private final Long receiverCharacterId;
-    private final Long mailId;
-    private final Long expectedSenderCharacterId;
-    private final Long expectedCodAdena;
+    private final long characterId;
+    private final MailRef mail;
+    private final @Nullable Long codAdena;
     private final @Nullable Fee acceptedGameFee;
     private final boolean ownerVerified;
-    private final UUID idempotencyKey;
     private final Instant deadline;
+    private final UUID idempotencyKey;
     private final CommandInitiator initiator;
 
     public AcceptMailCommand(
-            Long receiverCharacterId,
-            Long mailId,
-            Long expectedSenderCharacterId,
-            Long expectedCodAdena,
+            long characterId,
+            MailRef mail,
+            @Nullable Long codAdena,
             @Nullable Fee acceptedGameFee,
             boolean ownerVerified,
-            UUID idempotencyKey,
             Instant deadline,
+            UUID idempotencyKey,
             CommandInitiator initiator) {
-        if (receiverCharacterId == null) {
-            throw new IllegalArgumentException("receiverCharacterId is required");
+        if (characterId <= 0) {
+            throw new IllegalArgumentException("characterId must be positive (got " + characterId + ")");
         }
-        if (mailId == null) {
-            throw new IllegalArgumentException("mailId is required");
+        if (codAdena != null && codAdena <= 0) {
+            throw new IllegalArgumentException("codAdena must be positive when present (got " + codAdena + ")");
         }
-        if (expectedSenderCharacterId == null) {
-            throw new IllegalArgumentException("expectedSenderCharacterId is required");
-        }
-        if (expectedCodAdena == null) {
-            throw new IllegalArgumentException("expectedCodAdena is required");
-        }
-        if (expectedCodAdena < 0) {
-            throw new IllegalArgumentException("expectedCodAdena must not be negative (got " + expectedCodAdena + ")");
-        }
-        this.receiverCharacterId = receiverCharacterId;
-        this.mailId = mailId;
-        this.expectedSenderCharacterId = expectedSenderCharacterId;
-        this.expectedCodAdena = expectedCodAdena;
+        this.characterId = characterId;
+        this.mail = Objects.requireNonNull(mail, "mail");
+        this.codAdena = codAdena;
         this.acceptedGameFee = acceptedGameFee;
         this.ownerVerified = ownerVerified;
-        this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
         this.deadline = Objects.requireNonNull(deadline, "deadline");
+        this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
         this.initiator = Objects.requireNonNull(initiator, "initiator");
     }
 
-    /** Items and adena move to and from this character; it need not be online. */
-    public Long getReceiverCharacterId() {
-        return receiverCharacterId;
+    /** The receiver: items and adena move to and from this character; it need not be online. */
+    public long getCharacterId() {
+        return characterId;
     }
 
-    public Long getMailId() {
-        return mailId;
-    }
-
-    public Long getExpectedSenderCharacterId() {
-        return expectedSenderCharacterId;
-    }
-
-    public Long getExpectedCodAdena() {
-        return expectedCodAdena;
+    public MailRef getMail() {
+        return mail;
     }
 
     /**
-     * Largest receive fee the player agreed to pay, {@code null} = no consent yet; the host charges exactly the fee it
-     * computed, never this amount.
+     * The cash on delivery the player agreed to pay, {@code null} = none; a mail that asks another amount is
+     * {@code COD_CHANGED}, refused before any packet.
+     */
+    public @Nullable Long getCodAdena() {
+        return codAdena;
+    }
+
+    /**
+     * Largest receive fee the player agreed to pay, {@code null} = no consent; a higher one is {@code
+     * GAME_FEE_REQUIRED}. The game charges its own fee, never this amount.
      */
     public @Nullable Fee getAcceptedGameFee() {
         return acceptedGameFee;
     }
 
+    /** {@code true} relaxes only the device-bound item lock. */
     @Override
     public boolean isOwnerVerified() {
         return ownerVerified;
     }
 
+    /**
+     * Checked only before the host acts: past it the host refuses with {@code COMMAND_EXPIRED}; once the packet may
+     * have been sent the real outcome is answered even past the deadline.
+     */
+    public Instant getDeadline() {
+        return deadline;
+    }
+
     /** Stable across retries, unlike {@code correlationId} (one attempt); the host deduplicates and replays by it. */
     public UUID getIdempotencyKey() {
         return idempotencyKey;
-    }
-
-    /** Past this the host refuses with {@code COMMAND_EXPIRED}; guards against Kafka backlog. */
-    public Instant getDeadline() {
-        return deadline;
     }
 
     @Override
@@ -109,14 +102,13 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
 
     public Builder toBuilder() {
         return new Builder()
-                .receiverCharacterId(receiverCharacterId)
-                .mailId(mailId)
-                .expectedSenderCharacterId(expectedSenderCharacterId)
-                .expectedCodAdena(expectedCodAdena)
+                .characterId(characterId)
+                .mail(mail)
+                .codAdena(codAdena)
                 .acceptedGameFee(acceptedGameFee)
                 .ownerVerified(ownerVerified)
-                .idempotencyKey(idempotencyKey)
                 .deadline(deadline)
+                .idempotencyKey(idempotencyKey)
                 .initiator(initiator);
     }
 
@@ -129,71 +121,51 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
         if (this == o) return true;
         if (!(o instanceof AcceptMailCommand)) return false;
         AcceptMailCommand that = (AcceptMailCommand) o;
-        return ownerVerified == that.ownerVerified
-                && Objects.equals(receiverCharacterId, that.receiverCharacterId)
-                && Objects.equals(mailId, that.mailId)
-                && Objects.equals(expectedSenderCharacterId, that.expectedSenderCharacterId)
-                && Objects.equals(expectedCodAdena, that.expectedCodAdena)
+        return characterId == that.characterId
+                && ownerVerified == that.ownerVerified
+                && Objects.equals(mail, that.mail)
+                && Objects.equals(codAdena, that.codAdena)
                 && Objects.equals(acceptedGameFee, that.acceptedGameFee)
-                && Objects.equals(idempotencyKey, that.idempotencyKey)
                 && Objects.equals(deadline, that.deadline)
+                && Objects.equals(idempotencyKey, that.idempotencyKey)
                 && Objects.equals(initiator, that.initiator);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(
-                receiverCharacterId,
-                mailId,
-                expectedSenderCharacterId,
-                expectedCodAdena,
-                acceptedGameFee,
-                ownerVerified,
-                idempotencyKey,
-                deadline,
-                initiator);
+                characterId, mail, codAdena, acceptedGameFee, ownerVerified, deadline, idempotencyKey, initiator);
     }
 
     @Override
     public String toString() {
-        return "AcceptMailCommand[receiverCharacterId=" + receiverCharacterId
-                + ", mailId=" + mailId
-                + ", expectedSenderCharacterId=" + expectedSenderCharacterId
-                + ", expectedCodAdena=" + expectedCodAdena
-                + ", acceptedGameFee=" + acceptedGameFee
-                + ", ownerVerified=" + ownerVerified
-                + ", idempotencyKey=" + idempotencyKey
-                + ", deadline=" + deadline + ", initiator=" + initiator + "]";
+        return "AcceptMailCommand[characterId=" + characterId + ", mail=" + mail + ", codAdena=" + codAdena
+                + ", acceptedGameFee=" + acceptedGameFee + ", ownerVerified=" + ownerVerified + ", deadline=" + deadline
+                + ", idempotencyKey=" + idempotencyKey + ", initiator=" + initiator + "]";
     }
 
     public static final class Builder {
-        private Long receiverCharacterId;
-        private Long mailId;
-        private Long expectedSenderCharacterId;
-        private Long expectedCodAdena;
+        private long characterId;
+        private @Nullable MailRef mail;
+        private @Nullable Long codAdena;
         private @Nullable Fee acceptedGameFee;
         private boolean ownerVerified;
-        private UUID idempotencyKey;
-        private Instant deadline;
-        private CommandInitiator initiator;
+        private @Nullable Instant deadline;
+        private @Nullable UUID idempotencyKey;
+        private @Nullable CommandInitiator initiator;
 
-        public Builder receiverCharacterId(Long receiverCharacterId) {
-            this.receiverCharacterId = receiverCharacterId;
+        public Builder characterId(long characterId) {
+            this.characterId = characterId;
             return this;
         }
 
-        public Builder mailId(Long mailId) {
-            this.mailId = mailId;
+        public Builder mail(@Nullable MailRef mail) {
+            this.mail = mail;
             return this;
         }
 
-        public Builder expectedSenderCharacterId(Long expectedSenderCharacterId) {
-            this.expectedSenderCharacterId = expectedSenderCharacterId;
-            return this;
-        }
-
-        public Builder expectedCodAdena(Long expectedCodAdena) {
-            this.expectedCodAdena = expectedCodAdena;
+        public Builder codAdena(@Nullable Long codAdena) {
+            this.codAdena = codAdena;
             return this;
         }
 
@@ -207,32 +179,24 @@ public final class AcceptMailCommand implements OwnerVerified, NxCommand<AcceptM
             return this;
         }
 
-        public Builder idempotencyKey(UUID idempotencyKey) {
-            this.idempotencyKey = idempotencyKey;
-            return this;
-        }
-
-        public Builder deadline(Instant deadline) {
+        public Builder deadline(@Nullable Instant deadline) {
             this.deadline = deadline;
             return this;
         }
 
-        public Builder initiator(CommandInitiator initiator) {
+        public Builder idempotencyKey(@Nullable UUID idempotencyKey) {
+            this.idempotencyKey = idempotencyKey;
+            return this;
+        }
+
+        public Builder initiator(@Nullable CommandInitiator initiator) {
             this.initiator = initiator;
             return this;
         }
 
         public AcceptMailCommand build() {
             return new AcceptMailCommand(
-                    receiverCharacterId,
-                    mailId,
-                    expectedSenderCharacterId,
-                    expectedCodAdena,
-                    acceptedGameFee,
-                    ownerVerified,
-                    idempotencyKey,
-                    deadline,
-                    initiator);
+                    characterId, mail, codAdena, acceptedGameFee, ownerVerified, deadline, idempotencyKey, initiator);
         }
     }
 }

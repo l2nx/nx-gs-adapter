@@ -3,6 +3,7 @@ package app.l2nx.gs.adapter.api.kafka.commands.mail;
 import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.kafka.commands.mail.model.ItemDeliveryError;
+import com.google.gson.Gson;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -57,6 +58,22 @@ class SendMailResultTest {
         assertThrows(
                 UnsupportedOperationException.class,
                 () -> result.getItemErrors().add(err));
+    }
+
+    @Test
+    void gson_shouldWriteTheContractedJson() {
+        SendMailResult result = SendMailResult.builder()
+                .createdMailIds(Arrays.asList(101L, 102L))
+                .itemErrors(Collections.singletonList(ItemDeliveryError.builder()
+                        .itemTemplateId(57L)
+                        .count(1L)
+                        .reason("x")
+                        .build()))
+                .build();
+
+        assertEquals(
+                "{\"createdMailIds\":[101,102],\"itemErrors\":[{\"itemTemplateId\":57,\"count\":1,\"reason\":\"x\"}]}",
+                new Gson().toJson(result));
     }
 
     @Test

@@ -12,7 +12,6 @@ removes its line.
 - [#34](https://github.com/l2nx/nx-gs-adapter/issues/34) Formalize captcha consequences in `SendCaptchaResult`
 - [#35](https://github.com/l2nx/nx-gs-adapter/issues/35) `HostExecutor.sync` timeout leaves the task queued
 - [#36](https://github.com/l2nx/nx-gs-adapter/issues/36) Audit the other gd-sync DTOs for the canonical/raw shape
-- [#37](https://github.com/l2nx/nx-gs-adapter/issues/37) Mail refuse / return and delete commands
 - [#38](https://github.com/l2nx/nx-gs-adapter/issues/38) Command: send a character to a peace zone
 - [#39](https://github.com/l2nx/nx-gs-adapter/issues/39) Missing config: one WARN and `DISABLED`, not an error
 - [#40](https://github.com/l2nx/nx-gs-adapter/issues/40) RecurringSchedule to RRULE

@@ -323,7 +323,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 The `rail` rows are `CommandStatus` values the command rail answers with ([`spec.md`](spec.md) R23), not constants of
 the reason enum. A missing character is `NOT_FOUND` without a reason code, as for every command; `ITEM_NOT_FOUND` and
 `MATERIAL_NOT_FOUND` are `NOT_FOUND` with a reason, so the reason tells a missing item from a missing character.
-`OUTCOME_UNKNOWN` is a problem only, no payload, as in [`accept-mail.md`](accept-mail.md): the platform treats it as
+`OUTCOME_UNKNOWN` is a problem only, no payload, as in the capability [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md) (Outcome): the platform treats it as
 final and never resends the command.
 
 ### Edge-flow table
@@ -534,7 +534,7 @@ None.
 
 - [`command-scenarios`](../../../openspec/specs/command-scenarios/spec.md)
 - [`spec.md`](spec.md), [`catalog.md`](catalog.md), [`change-character-class.md`](change-character-class.md),
-  [`teleport-character.md`](teleport-character.md), [`accept-mail.md`](accept-mail.md)
+  [`teleport-character.md`](teleport-character.md), [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md)
 - [`../038-app-offline-sessions.md`](../038-app-offline-sessions.md), [`../040-command-receipts.md`](../040-command-receipts.md),
   [`../041-settings-sync.md`](../041-settings-sync.md),
   [`../030-gamedata-sync/enchant-contract.md`](../030-gamedata-sync/enchant-contract.md)

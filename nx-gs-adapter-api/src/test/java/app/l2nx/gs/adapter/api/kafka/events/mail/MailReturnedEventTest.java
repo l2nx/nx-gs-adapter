@@ -1,8 +1,12 @@
 package app.l2nx.gs.adapter.api.kafka.events.mail;
 
+import static app.l2nx.gs.adapter.api.WireGson.GSON;
 import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.domain.item.ItemSnapshot;
+import app.l2nx.gs.adapter.api.domain.mail.MailRef;
+import app.l2nx.gs.adapter.api.kafka.events.mail.model.MailItemMovement;
+import java.time.Instant;
 import java.util.*;
 import java.util.stream.Stream;
 import nl.jqno.equalsverifier.EqualsVerifier;
@@ -12,11 +16,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class MailReturnedEventTest {
 
+    private static final MailRef MAIL = new MailRef(42L, Instant.parse("2026-06-16T12:00:00Z"));
+
     private static MailReturnedEvent.Builder valid() {
-        return MailReturnedEvent.builder()
-                .eventId(UUID.randomUUID())
-                .mailId(42L)
-                .returnedToSenderId(268437520L);
+        return MailReturnedEvent.builder().eventId(UUID.randomUUID()).mail(MAIL).returnedToSenderId(268437520L);
     }
 
     private static Stream<MailReturnedEvent.Builder> withoutAttachments() {
@@ -49,7 +52,7 @@ class MailReturnedEventTest {
         UUID eventId = UUID.randomUUID();
         MailReturnedEvent original = MailReturnedEvent.builder()
                 .eventId(eventId)
-                .mailId(42L)
+                .mail(MAIL)
                 .returnedToSenderId(268437520L)
                 .attachments(Arrays.asList(stub(1L), stub(2L)))
                 .metadata(Collections.singletonMap("k", "v"))
@@ -59,10 +62,28 @@ class MailReturnedEventTest {
 
         assertEquals(original, copy);
         assertEquals(eventId, copy.getEventId());
-        assertEquals(42L, copy.getMailId());
+        assertEquals(MAIL, copy.getMail());
         assertEquals(268437520L, copy.getReturnedToSenderId());
         assertEquals(Arrays.asList(stub(1L), stub(2L)), copy.getAttachments());
         assertEquals(Collections.singletonMap("k", "v"), copy.getMetadata());
+    }
+
+    @Test
+    void constructor_shouldReject_whenMailNull() {
+        MailReturnedEvent.Builder builder = valid().mail(null);
+
+        assertThrows(NullPointerException.class, builder::build);
+    }
+
+    @Test
+    void gson_shouldRoundtrip_whenCharacterUnknown() {
+        MailReturnedEvent original = valid().returnedToSenderId(null).build();
+
+        String json = GSON.toJson(original);
+
+        assertFalse(json.contains("returnedToSenderId"));
+        assertTrue(json.contains("\"mail\":{\"mailId\":42,\"expiresAt\":\"2026-06-16T12:00:00Z\"}"));
+        assertEquals(original, GSON.fromJson(json, MailReturnedEvent.class));
     }
 
     @Test

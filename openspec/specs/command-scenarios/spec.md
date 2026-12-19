@@ -203,6 +203,67 @@ The 557 scenario of `ApplyItemAugmentationCommand` SHALL send one apply request 
 - **WHEN** an unsuccessful answer comes with none of these messages before it, or no answer comes
 - **THEN** the scenario ends as unanswered without a hint
 
+### Requirement: Mail send finds its mail in the sent list
+
+The 557 scenario of `SendPlayerMailCommand` SHALL request the sent list, send the mail and, after a successful reply,
+request the list again; the result is the only entry whose id and expiry are absent from the first list and whose receiver
+equals the command's, ignoring case. The scenario SHALL take the id of the adena stack from its runner.
+
+#### Scenario: Sent
+
+- **WHEN** the reply is successful and the second list holds one new matching entry
+- **THEN** the scenario ends as done with its id
+
+#### Scenario: No single new entry
+
+- **WHEN** the reply is successful and no entry or more than one matches
+- **THEN** the scenario raises an error: the outcome is unknown
+
+#### Scenario: A bad item message before success
+
+- **WHEN** the message about an unsendable item and then a successful reply arrive
+- **THEN** the scenario raises an error: the mail may lack an item
+
+#### Scenario: Not sent
+
+- **WHEN** the reply is unsuccessful, or a message the request alone causes arrives without a reply
+- **THEN** the scenario ends as refused with the reason of the message, or as unanswered without one
+
+#### Scenario: The first list fails
+
+- **WHEN** the first list does not come or cannot be read
+- **THEN** the mail is not sent and the scenario ends as unanswered
+
+### Requirement: Mail actions end with the state change of their mail
+
+The 557 scenarios of accept, return, cancel, delete and read SHALL send one request and end as done with the post state
+change that names the command's mail: attachments taken or read with the received message, returned, deleted, read.
+
+#### Scenario: Another mail
+
+- **WHEN** the state change names another mail
+- **THEN** the step is to wait
+
+#### Scenario: Refused with a message
+
+- **WHEN** a message of the action's refusals arrives and no state change follows
+- **THEN** the scenario ends with the reason of that message
+
+#### Scenario: The character cannot act
+
+- **WHEN** the action-failed packet arrives
+- **THEN** the scenario ends with `ACTIONS_DISABLED`
+
+#### Scenario: A message with several meanings
+
+- **WHEN** the message has more than one cause (a bad item or too little adena, a zone or a jail, either mailbox)
+- **THEN** the scenario ends as unanswered with the likely reason as a hint, and the runner names it
+
+#### Scenario: Silence
+
+- **WHEN** no reply comes
+- **THEN** the scenario ends as unanswered without a hint
+
 ## Decisions
 
 - **A scenario belongs to its protocol, the contract does not.** Another protocol has other packets and steps, but one runner plays all of them.
@@ -216,7 +277,9 @@ The 557 scenario of `ApplyItemAugmentationCommand` SHALL send one apply request 
 - **No mark on the request that spends** (owner, 2026-12-19). It would only let a runner that lost the server before that request say that nothing was spent; without it the answer is a cautious unknown outcome, and nothing is spent twice either way.
 
 - **A life stone roll is settled by the end of the replies.** The server sends the options before it spends and takes them back with an empty result when the spend fails.
-- **An open store, a trade and fishing are `CHARACTER_BUSY`** in every scenario (owner, 2026-12-19).
+- **An open store, a trade and fishing are `CHARACTER_BUSY`** in every item scenario (owner, 2026-12-19). The mail
+  scenarios tell `STORE_OPEN` and `TRADE_OPEN` apart (approved with the mail contract, 2026-12-19): mail has a window of
+  its own for each, and works from an offline store.
 
 ## Out of scope
 

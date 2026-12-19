@@ -70,7 +70,7 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
   | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
   | `enchant`      | `maxWeapon`, `maxArmor`, `maxJewelry`: the server-wide caps the engine applies; `null` = no server-wide cap (scroll and item limits apply). Whether the engine refuses at the cap or clamps the attempt while spending the scroll is the engine's                                                                                                                                                                                                                   |
   | `attribute`    | `maxWeaponAttributes`, `maxArmorAttributes`; `oppositePairs`: `{attribute, opposite}` (an armor never holds both); `chances`: `{grade?, type, target?, chancePercent}`; `limits`: `{grade, type, target, maxPower}`, the **only** power-limit table: the host expands grade x type x target with its configuration applied (`0` = the type cannot be used on that grade); `chancePercent` is the server's base chance, per-account bonuses are not a server setting |
-  | `mail`         | `feeAdena`, `feeAdenaPerAttachment`                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+  | `mail`         | `feeAdena`, `feeAdenaPerAttachment`: the adena a sender pays for one mail is `feeAdena + feeAdenaPerAttachment * attachedLines`, every attached item line counting once; `maxTitleLength`, `maxBodyLength`, `maxAttachments`: the limits of the game; every field is nullable and `null` = unknown, so a group with every field `null` says that mail works; an absent group = the build has no mail |
   | `privateStore` | `offlineFeeItemTemplateId`, `offlineFeeItemTemplateCount`, `offlineFeePeriodHours`: the fee of the offline mode of a private store (a store with a game client is free); `null` = no offline fee                                                                                                                                                                                                                                                                    |
   | `fishing`      | `game` (fishing in the game client) and `app` (a start from the app): `{accountLimit, hwidLimit, ipLimit}`, the effective rules, so a configuration key that does not affect app starts does not change `app`; `gameReleaseDelaySeconds` (`>= 0`): how long a character that fished in the game client keeps the account and HWID slots after it stops                                                                                                              |
 
@@ -180,7 +180,7 @@ Volume: two records per server every 5 minutes.
 - `kafka.sync.settings.app.FeeSettings` (`enabled`, `itemTemplateId`, `itemTemplateCount`) as `ItemEnchantSettings.attemptFee` and
   the two groups of `AppMailSettings` (`sendFee`, `acceptFee`), the nullable `mail` domain of `AppSettings` (R11); for
   the host `FeeRules` on `ItemEnchantRules.attemptFee()` and on `MailRules` (`AppRules.mail()`). `AppMailSettings` is
-  not named `MailSettings`: that name is the game's own mail fee of `gamesettings` (`kafka.sync.settings.game`), a
+  not named `MailSettings`: that name is the game's own mail rules of `gamesettings` (`kafka.sync.settings.game`), a
   different thing.
 
 ### Edge cases
@@ -241,8 +241,7 @@ None.
 - [`038-app-offline-sessions`](038-app-offline-sessions.md): contents of `AppSettings`.
 - [`009-commands/enchant-item.md`](009-commands/enchant-item.md): the item enchant switch `character.itemEnchant`
   (R10). Enchant applicability and chances come from `CheckEnchantItemCommand`, not from `gamesettings.enchant`.
-- [`009-commands/send-player-mail.md`](009-commands/send-player-mail.md),
-  [`009-commands/accept-mail.md`](009-commands/accept-mail.md): the mail fees `mail.sendFee`, `mail.acceptFee` (R11).
+- capability [`player-mail-commands`](../../openspec/specs/player-mail-commands/spec.md): the mail fees `mail.sendFee`, `mail.acceptFee` (R11).
   The game's own mail fee in adena stays `gamesettings.mail`.
 - [`009-commands/enchant-item-attribute.md`](009-commands/enchant-item-attribute.md): the switch and fee
   `character.itemAttribute` (R12). Attribute applicability, caps and chances per item come from

@@ -1,21 +1,19 @@
 package app.l2nx.gs.adapter.api.kafka.commands.mail;
 
+import static app.l2nx.gs.adapter.api.WireGson.GSON;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.l2nx.gs.adapter.api.domain.fee.Fee;
+import app.l2nx.gs.adapter.api.domain.mail.MailRef;
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
-import app.l2nx.gs.adapter.api.kafka.commands.mail.model.AcceptMailRefusalReason;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.Nested;
+import nl.jqno.equalsverifier.EqualsVerifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -23,130 +21,73 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class AcceptMailCommandTest {
 
-    private static final Instant DEADLINE = Instant.parse("2026-08-11T12:00:00Z");
     private static final UUID KEY = UUID.fromString("5b1f3c2e-0000-4000-8000-000000000001");
 
     private static AcceptMailCommand.Builder valid() {
         return AcceptMailCommand.builder()
-                .receiverCharacterId(1L)
-                .mailId(10L)
-                .expectedSenderCharacterId(2L)
-                .expectedCodAdena(0L)
+                .characterId(1L)
+                .mail(new MailRef(10L, Instant.parse("2026-08-26T12:00:00Z")))
                 .idempotencyKey(KEY)
-                .deadline(DEADLINE)
+                .deadline(Instant.parse("2026-08-11T12:00:00Z"))
                 .initiator(TestInitiators.USER);
     }
 
     static Stream<Arguments> invalidFields() {
         return Stream.of(
-                Arguments.of(
-                        "receiverCharacterId", IllegalArgumentException.class, (Consumer<AcceptMailCommand.Builder>)
-                                b -> b.receiverCharacterId(null)),
-                Arguments.of("mailId", IllegalArgumentException.class, (Consumer<AcceptMailCommand.Builder>)
-                        b -> b.mailId(null)),
-                Arguments.of("expectedSenderCharacterId", IllegalArgumentException.class, (Consumer<
-                                AcceptMailCommand.Builder>)
-                        b -> b.expectedSenderCharacterId(null)),
-                Arguments.of("expectedCodAdena", IllegalArgumentException.class, (Consumer<AcceptMailCommand.Builder>)
-                        b -> b.expectedCodAdena(null)),
-                Arguments.of("idempotencyKey", NullPointerException.class, (Consumer<AcceptMailCommand.Builder>)
-                        b -> b.idempotencyKey(null)),
-                Arguments.of("deadline", NullPointerException.class, (Consumer<AcceptMailCommand.Builder>)
-                        b -> b.deadline(null)),
-                Arguments.of("expectedCodAdena", IllegalArgumentException.class, (Consumer<AcceptMailCommand.Builder>)
-                        b -> b.expectedCodAdena(-1L)));
+                invalid("characterId", IllegalArgumentException.class, b -> b.characterId(0L)),
+                invalid("mail", NullPointerException.class, b -> b.mail(null)),
+                invalid("codAdena", IllegalArgumentException.class, b -> b.codAdena(0L)),
+                invalid("codAdena", IllegalArgumentException.class, b -> b.codAdena(-1L)),
+                invalid("idempotencyKey", NullPointerException.class, b -> b.idempotencyKey(null)),
+                invalid("deadline", NullPointerException.class, b -> b.deadline(null)),
+                invalid("initiator", NullPointerException.class, b -> b.initiator(null)));
     }
 
-    @Nested
-    class Constructor {
+    private static Arguments invalid(
+            String field, Class<? extends Throwable> expected, Consumer<AcceptMailCommand.Builder> change) {
+        return Arguments.of(field, expected, change);
+    }
 
-        @ParameterizedTest(name = "[{index}] {0}")
-        @MethodSource("app.l2nx.gs.adapter.api.kafka.commands.mail.AcceptMailCommandTest#invalidFields")
-        void constructor_shouldReject_whenFieldInvalid(
-                String field, Class<? extends Throwable> expected, Consumer<AcceptMailCommand.Builder> change) {
-            AcceptMailCommand.Builder builder = valid();
-            change.accept(builder);
+    @ParameterizedTest(name = "[{index}] {0}")
+    @MethodSource("invalidFields")
+    void constructor_shouldReject_whenFieldInvalid(
+            String field, Class<? extends Throwable> expected, Consumer<AcceptMailCommand.Builder> change) {
+        AcceptMailCommand.Builder builder = valid();
+        change.accept(builder);
 
-            Throwable actual = assertThrows(expected, builder::build);
-            assertTrue(actual.getMessage().contains(field));
-        }
-
-        @Test
-        void constructor_shouldAccept_whenAcceptedGameFeeAbsent() {
-            assertNull(valid().build().getAcceptedGameFee());
-        }
+        Throwable actual = assertThrows(expected, builder::build);
+        assertTrue(actual.getMessage().contains(field));
     }
 
     @Test
-    void toBuilder_shouldRoundtripAllFields() {
-        AcceptMailCommand original = valid().acceptedGameFee(Fee.of(57, 500L))
-                .expectedCodAdena(900L)
+    void constructor_shouldReadAbsentConsentsAsNone() {
+        AcceptMailCommand actual = valid().build();
+
+        assertNull(actual.getCodAdena());
+        assertNull(actual.getAcceptedGameFee());
+    }
+
+    @Test
+    void gson_shouldRoundtripAllFields() {
+        AcceptMailCommand original = valid().codAdena(900L)
+                .acceptedGameFee(Fee.of(57, 500L))
                 .ownerVerified(true)
                 .build();
 
-        AcceptMailCommand copy = original.toBuilder().build();
+        String json = GSON.toJson(original);
 
-        assertEquals(original, copy);
-        assertEquals(original.hashCode(), copy.hashCode());
-        assertTrue(copy.isOwnerVerified());
-        assertEquals(1L, original.getReceiverCharacterId());
-        assertEquals(10L, original.getMailId());
-        assertEquals(2L, original.getExpectedSenderCharacterId());
-        assertEquals(900L, original.getExpectedCodAdena());
-        assertEquals(Fee.of(57, 500L), original.getAcceptedGameFee());
-        assertEquals(KEY, original.getIdempotencyKey());
-        assertEquals(DEADLINE, original.getDeadline());
-        assertEquals(TestInitiators.USER, original.getInitiator());
+        assertEquals(
+                "{\"characterId\":1,\"mail\":{\"mailId\":10,\"expiresAt\":\"2026-08-26T12:00:00Z\"},\"codAdena\":900,"
+                        + "\"acceptedGameFee\":{\"itemTemplateId\":57,\"itemTemplateCount\":500},\"ownerVerified\":true,"
+                        + "\"deadline\":\"2026-08-11T12:00:00Z\",\"idempotencyKey\":\"" + KEY + "\",\"initiator\":"
+                        + TestInitiators.USER_JSON + "}",
+                json);
+        assertEquals(original, GSON.fromJson(json, AcceptMailCommand.class));
+        assertEquals(original, original.toBuilder().build());
     }
 
-    @Nested
-    class Refusal {
-
-        @Test
-        void reasons_shouldMatchTheContractedSet() {
-            Set<String> expected = new HashSet<String>(Arrays.asList(
-                    "MAIL_NOT_FOUND",
-                    "CHARACTER_BANNED",
-                    "TRANSACTIONS_FORBIDDEN",
-                    "ITEM_LOCKED",
-                    "RECEIVE_FORBIDDEN",
-                    "NO_ATTACHMENTS",
-                    "INVENTORY_FULL",
-                    "OVERWEIGHT",
-                    "NOT_ENOUGH_ADENA",
-                    "INSUFFICIENT_FEE",
-                    "FEATURE_DISABLED",
-                    "ADENA_OVERFLOW",
-                    "RECEIVE_FEE_REQUIRED",
-                    "RECEIVER_DATA_UNAVAILABLE",
-                    "CHARACTER_BUSY",
-                    "STORE_OPEN",
-                    "RESTORE_IN_PROGRESS",
-                    "COMMAND_EXPIRED",
-                    "OUTCOME_UNKNOWN"));
-
-            assertEquals(expected, names(AcceptMailRefusalReason.values()));
-        }
-
-        @Test
-        void extensionKeys_shouldBeTheWireNames() {
-            assertEquals("reason", AcceptMailRefusal.REASON);
-            assertEquals("requiredAdena", AcceptMailRefusal.REQUIRED_ADENA);
-            assertEquals("availableAdena", AcceptMailRefusal.AVAILABLE_ADENA);
-            assertEquals("requiredSlots", AcceptMailRefusal.REQUIRED_SLOTS);
-            assertEquals("freeSlots", AcceptMailRefusal.FREE_SLOTS);
-            assertEquals("requiredWeight", AcceptMailRefusal.REQUIRED_WEIGHT);
-            assertEquals("freeWeight", AcceptMailRefusal.FREE_WEIGHT);
-            assertEquals("gameFee", AcceptMailRefusal.GAME_FEE);
-            assertEquals("appFee", AcceptMailRefusal.APP_FEE);
-        }
-
-        private Set<String> names(Enum<?>[] values) {
-            Set<String> names = new HashSet<String>();
-            for (Enum<?> value : values) {
-                names.add(value.name());
-            }
-            return names;
-        }
+    @Test
+    void equals_shouldFollowTheContract() {
+        EqualsVerifier.forClass(AcceptMailCommand.class).verify();
     }
 }

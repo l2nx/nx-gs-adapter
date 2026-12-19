@@ -190,8 +190,8 @@ Every command declares its reply via `NxCommand<R>`. The handler MUST
 return `CommandResult<R>` matching that `R` — the compiler enforces it.
 Commands should ship a dedicated `{X}Result` class rather than a shared
 `Payload` type, so the reply echoes confirmation data even for
-"void-success" commands. The exception in the code today is
-`DeleteAutoAnnouncementCommand` and `ReadMailCommand` implement `NxCommand<Void>` — nothing to echo
+"void-success" commands. The exceptions in the code today are
+`DeleteAutoAnnouncementCommand` and the mail commands return, cancel, delete and read: they implement `NxCommand<Void>` — nothing to echo
 beyond the status — which is what `CommandResult.ok()` (payload-less) exists
 for.
 
@@ -625,7 +625,7 @@ an item and its count, not a bare adena number: the item is a setting
 - **Result:** the fee actually charged and kept, summed over every attempt of the command (an
   attribute batch reports the total of its attempts). `null` when nothing was taken. Fee fields sit
   at the top level of `{X}Result`, never nested, so the platform reads them by name.
-- **Refusal:** a refusal caused by a fee (`INSUFFICIENT_FEE`, `RECEIVE_FEE_REQUIRED`, ...) puts the
+- **Refusal:** a refusal caused by a fee (`INSUFFICIENT_FEE`, `GAME_FEE_REQUIRED`, ...) puts the
   required `Fee` object under the same name in `CommandProblem.extensions` (`"appFee"`,
   `"gameFee"`); the command's `{X}Refusal` class names the key (`APP_FEE`, `GAME_FEE`). No flat
   `itemTemplateId` / `itemTemplateCount` / `feeAdena` keys.

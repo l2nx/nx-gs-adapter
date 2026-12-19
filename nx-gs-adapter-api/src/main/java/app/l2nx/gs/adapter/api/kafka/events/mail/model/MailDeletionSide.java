@@ -1,9 +1,6 @@
-package app.l2nx.gs.adapter.api.kafka.events.mail;
+package app.l2nx.gs.adapter.api.kafka.events.mail.model;
 
-/**
- * Which party deleted a mail. Each side holds an independent "deleted by me" flag, so one side can delete while the
- * other still sees the mail.
- */
+/** Each side has its own deleted flag: one side can delete while the other still sees the mail. */
 public enum MailDeletionSide {
     SENDER,
 

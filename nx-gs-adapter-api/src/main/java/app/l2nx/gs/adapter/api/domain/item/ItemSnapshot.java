@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ItemSnapshot {
 
-    private final long itemId;
+    private final @Nullable Long itemId;
     private final long itemTemplateId;
     private final @Nullable Long count;
     private final @Nullable Integer enchantLevel;
@@ -21,14 +21,14 @@ public final class ItemSnapshot {
     private final @Nullable ItemAugmentation augmentation;
 
     public ItemSnapshot(
-            long itemId,
+            @Nullable Long itemId,
             long itemTemplateId,
             @Nullable Long count,
             @Nullable Integer enchantLevel,
             @Nullable Map<Attribute, Integer> attributes,
             @Nullable ItemAugmentation augmentation) {
-        if (itemId <= 0L) {
-            throw new IllegalArgumentException("itemId must be positive, got " + itemId);
+        if (itemId != null && itemId <= 0L) {
+            throw new IllegalArgumentException("itemId must be positive when present, got " + itemId);
         }
         if (itemTemplateId <= 0L) {
             throw new IllegalArgumentException("itemTemplateId must be positive, got " + itemTemplateId);
@@ -43,8 +43,11 @@ public final class ItemSnapshot {
         this.augmentation = augmentation;
     }
 
-    /** Instance object id, NOT the catalog template id. */
-    public long getItemId() {
+    /**
+     * Instance object id, NOT the catalog template id. {@code null} only in a mail line of a host that does not see the
+     * instance; in every other place it is present.
+     */
+    public @Nullable Long getItemId() {
         return itemId;
     }
 
@@ -93,8 +96,8 @@ public final class ItemSnapshot {
         if (this == o) return true;
         if (!(o instanceof ItemSnapshot)) return false;
         ItemSnapshot that = (ItemSnapshot) o;
-        return itemId == that.itemId
-                && itemTemplateId == that.itemTemplateId
+        return itemTemplateId == that.itemTemplateId
+                && Objects.equals(itemId, that.itemId)
                 && Objects.equals(count, that.count)
                 && Objects.equals(enchantLevel, that.enchantLevel)
                 && Objects.equals(attributes, that.attributes)
@@ -117,14 +120,14 @@ public final class ItemSnapshot {
     }
 
     public static final class Builder {
-        private long itemId;
+        private @Nullable Long itemId;
         private long itemTemplateId;
         private @Nullable Long count;
         private @Nullable Integer enchantLevel;
         private @Nullable Map<Attribute, Integer> attributes;
         private @Nullable ItemAugmentation augmentation;
 
-        public Builder itemId(long itemId) {
+        public Builder itemId(@Nullable Long itemId) {
             this.itemId = itemId;
             return this;
         }

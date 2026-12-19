@@ -51,7 +51,8 @@ the slice's contract from its supporting types. The same smell exists inside cor
   | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
   | `kafka.commands.privatestore`  | `BoughtLine`, `BuyLine`, `DroppedLine`, `DroppedLineReason`, `PrivateStoreReason`, `SellLine`, `WantedLine`                                          |
   | `kafka.commands.ban`           | `WellKnownBanSubjectTypes`, `WellKnownBanTypes`                                                                                                      |
-  | `kafka.commands.mail`          | `ItemDeliveryError`, `MailItem`                                                                                                                      |
+  | `kafka.commands.mail`          | `ItemDeliveryError`, `MailItem`, `MailRefusalReason`, `PlayerMailItem`                                                                               |
+  | `kafka.events.mail`            | `MailContent`, `MailDeletionSide`, `MailItemMovement`, `MailParty`, `MailType`                                                                       |
   | `kafka.commands.captcha` (new) | `CaptchaRoundResult`, `WellKnownCaptchaOutcomes`                                                                                                     |
   | `kafka.events.privatestore`    | `SellStoreLine`, `BuyStoreLine`, `StoreState`, `TradeLine`, `PrivateStoreSide`, `PrivateStoreMetadataKey`, `PrivateStoreMetadata` |
   | `kafka.events.premiumpurchase` | `Payment`, `PurchaseItem`, `PurchaseService`, `PremiumService`                                                                                    |

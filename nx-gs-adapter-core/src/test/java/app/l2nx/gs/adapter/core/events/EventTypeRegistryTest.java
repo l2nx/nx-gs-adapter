@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import app.l2nx.gs.adapter.api.domain.character.ActivityType;
 import app.l2nx.gs.adapter.api.domain.character.CharacterSnapshot;
+import app.l2nx.gs.adapter.api.domain.mail.MailRef;
 import app.l2nx.gs.adapter.api.kafka.NxHeaders;
 import app.l2nx.gs.adapter.api.kafka.events.account.AccountAuthAttemptEvent;
 import app.l2nx.gs.adapter.api.kafka.events.account.AuthOutcomes;
@@ -30,6 +31,8 @@ import app.l2nx.gs.adapter.api.kafka.events.mail.MailDeletedEvent;
 import app.l2nx.gs.adapter.api.kafka.events.mail.MailReadEvent;
 import app.l2nx.gs.adapter.api.kafka.events.mail.MailReturnedEvent;
 import app.l2nx.gs.adapter.api.kafka.events.mail.MailSentEvent;
+import app.l2nx.gs.adapter.api.kafka.events.mail.model.MailDeletionSide;
+import app.l2nx.gs.adapter.api.kafka.events.mail.model.MailParty;
 import app.l2nx.gs.adapter.api.kafka.events.npc.NpcDeathEvent;
 import app.l2nx.gs.adapter.api.kafka.events.npc.NpcRespawnSnapshotEvent;
 import app.l2nx.gs.adapter.api.kafka.events.npc.model.NpcRespawnEntry;
@@ -181,33 +184,36 @@ class EventTypeRegistryTest {
                 keyed(
                         MailSentEvent.builder()
                                 .eventId(UUIDv7.generate())
-                                .mailId(0xCAFEBABEL)
-                                .senderCharacterId(0L)
-                                .receiverCharacterId(2L)
-                                .subject("s")
-                                .expiresAt(Instant.EPOCH)
+                                .mail(new MailRef(0xCAFEBABEL, Instant.EPOCH))
+                                .sender(MailParty.builder().build())
+                                .receiver(new MailParty(2L, null))
                                 .build(),
                         0xCAFEBABEL),
                 keyed(
                         MailAcceptedEvent.builder()
                                 .eventId(UUIDv7.generate())
-                                .mailId(0xBEEFL)
+                                .mail(new MailRef(0xBEEFL, Instant.EPOCH))
                                 .claimedByCharacterId(1L)
                                 .build(),
                         0xBEEFL),
                 keyed(
                         MailCancelledEvent.builder()
                                 .eventId(UUIDv7.generate())
-                                .mailId(0xBEEFL)
+                                .mail(new MailRef(0xBEEFL, Instant.EPOCH))
                                 .cancelledByCharacterId(1L)
                                 .build(),
                         0xBEEFL),
                 keyed(
                         MailReturnedEvent.builder()
                                 .eventId(UUIDv7.generate())
-                                .mailId(0xBEEFL)
+                                .mail(new MailRef(0xBEEFL, Instant.EPOCH))
                                 .returnedToSenderId(1L)
                                 .build(),
+                        0xBEEFL),
+                keyed(new MailReadEvent(UUIDv7.generate(), new MailRef(0xBEEFL, Instant.EPOCH)), 0xBEEFL),
+                keyed(
+                        new MailDeletedEvent(
+                                UUIDv7.generate(), new MailRef(0xBEEFL, Instant.EPOCH), MailDeletionSide.SENDER),
                         0xBEEFL),
                 keyed(
                         OlympiadMatchResultEvent.builder()

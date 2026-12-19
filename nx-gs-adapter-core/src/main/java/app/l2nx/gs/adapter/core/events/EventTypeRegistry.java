@@ -135,37 +135,37 @@ final class EventTypeRegistry {
                 families,
                 MailSentEvent.class,
                 "mail",
-                evt -> LongBytes.bigEndian(((MailSentEvent) evt).getMailId()));
+                evt -> LongBytes.bigEndian(((MailSentEvent) evt).getMail().getMailId()));
         register(
                 map,
                 families,
                 MailAcceptedEvent.class,
                 "mail",
-                evt -> LongBytes.bigEndian(((MailAcceptedEvent) evt).getMailId()));
+                evt -> LongBytes.bigEndian(((MailAcceptedEvent) evt).getMail().getMailId()));
         register(
                 map,
                 families,
                 MailCancelledEvent.class,
                 "mail",
-                evt -> LongBytes.bigEndian(((MailCancelledEvent) evt).getMailId()));
+                evt -> LongBytes.bigEndian(((MailCancelledEvent) evt).getMail().getMailId()));
         register(
                 map,
                 families,
                 MailReturnedEvent.class,
                 "mail",
-                evt -> LongBytes.bigEndian(((MailReturnedEvent) evt).getMailId()));
+                evt -> LongBytes.bigEndian(((MailReturnedEvent) evt).getMail().getMailId()));
         register(
                 map,
                 families,
                 MailReadEvent.class,
                 "mail",
-                evt -> LongBytes.bigEndian(((MailReadEvent) evt).getMailId()));
+                evt -> LongBytes.bigEndian(((MailReadEvent) evt).getMail().getMailId()));
         register(
                 map,
                 families,
                 MailDeletedEvent.class,
                 "mail",
-                evt -> LongBytes.bigEndian(((MailDeletedEvent) evt).getMailId()));
+                evt -> LongBytes.bigEndian(((MailDeletedEvent) evt).getMail().getMailId()));
         register(map, families, PrivateTradeFinishedEvent.class, "privatetrade", evt -> null);
         register(
                 map,

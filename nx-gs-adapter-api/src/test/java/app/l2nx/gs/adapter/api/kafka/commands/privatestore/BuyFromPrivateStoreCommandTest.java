@@ -81,6 +81,13 @@ class BuyFromPrivateStoreCommandTest {
                 Arguments.of("itemId duplicated across lines", IllegalArgumentException.class, (Consumer<
                                 BuyFromPrivateStoreCommand.Builder>)
                         b -> b.lines(Arrays.asList(line(1), line(1)))),
+                Arguments.of("line without itemId", IllegalArgumentException.class, (Consumer<
+                                BuyFromPrivateStoreCommand.Builder>)
+                        b -> b.lines(Collections.singletonList(BuyLine.builder()
+                                .item(ItemSnapshot.builder().itemTemplateId(57L).build())
+                                .count(1L)
+                                .unitPriceAdena(100L)
+                                .build()))),
                 Arguments.of("buyerAppFeePercent null", IllegalArgumentException.class, (Consumer<
                                 BuyFromPrivateStoreCommand.Builder>)
                         b -> b.buyerAppFeePercent(null)),

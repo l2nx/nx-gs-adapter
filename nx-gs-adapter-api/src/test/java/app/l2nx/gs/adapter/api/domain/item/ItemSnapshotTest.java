@@ -137,6 +137,17 @@ class ItemSnapshotTest {
         }
 
         @Test
+        void gson_shouldWriteItemIdAsANumberAndOmitAnUnknownOne() {
+            ItemSnapshot unknown = minimal().itemId(null).build();
+
+            assertEquals(
+                    "{\"itemId\":268500001,\"itemTemplateId\":6577}",
+                    GSON.toJson(minimal().build()));
+            assertEquals("{\"itemTemplateId\":6577}", GSON.toJson(unknown));
+            assertNull(GSON.fromJson(GSON.toJson(unknown), ItemSnapshot.class).getItemId());
+        }
+
+        @Test
         void gson_shouldTellNotReportedFromNone() {
             ItemSnapshot notReported = minimal().build();
             ItemSnapshot none = minimal().attributes(Collections.emptyMap()).build();

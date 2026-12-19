@@ -116,6 +116,28 @@ class SendMailCommandTest {
     }
 
     @Test
+    void gson_shouldWriteTheContractedJson() {
+        SendMailCommand cmd = SendMailCommand.builder()
+                .characterId(42L)
+                .author("admin")
+                .title("Reward")
+                .body("here is your loot")
+                .items(Collections.singletonList(
+                        MailItem.builder().itemTemplateId(57L).count(1_000L).build()))
+                .adena(250L)
+                .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000001"))
+                .initiator(TestInitiators.USER)
+                .build();
+
+        assertEquals(
+                "{\"characterId\":42,\"author\":\"admin\",\"title\":\"Reward\",\"body\":\"here is your loot\","
+                        + "\"items\":[{\"itemTemplateId\":57,\"count\":1000}],\"adena\":250,"
+                        + "\"idempotencyKey\":\"5b1f3c2e-0000-4000-8000-000000000001\",\"initiator\":"
+                        + TestInitiators.USER_JSON + "}",
+                new Gson().toJson(cmd));
+    }
+
+    @Test
     void gson_shouldReadIdempotencyKeyAsNull_whenOldPayload() {
         SendMailCommand cmd = new Gson()
                 .fromJson("{\"characterId\":1,\"title\":\"t\",\"items\":[],\"adena\":5}", SendMailCommand.class);

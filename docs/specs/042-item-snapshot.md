@@ -73,7 +73,7 @@ with `item`.
 
 | Field            | Type                       | Required | Notes                                                                                                               |
 | ---------------- | -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
-| `itemId`         | `long`                     | yes      | Instance object id, positive                                                                                        |
+| `itemId`         | `Long`                     | yes (a)  | Instance object id, positive. (a) `null` only in a mail line of a host that does not see the instance; present everywhere else |
 | `itemTemplateId` | `long`                     | yes      | Catalog template id, positive                                                                                       |
 | `count`          | `Long?`                    | no       | Stack size at the moment of the snapshot, not the quantity the event moved; `null` when the host does not report it |
 | `enchantLevel`   | `Integer?`                 | no       | `null` = no enchant concept, `0` = unenchanted                                                                      |
@@ -96,7 +96,7 @@ Field lists are the current DTOs. `item` is an `ItemSnapshot`.
 | Form                                     | Before                                                                                                                                                               | After                                                                                                                                                |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ChatItemSnapshot` (removed)             | `long itemObjectId`, `int itemTemplateId`, `int enchantLevel`, `Map<String, Integer> attributes`, `ItemAugmentationDbDto? augmentation`, `Long? count`               | `ChatMessageEvent.items` becomes `List<ItemSnapshot>`; `itemObjectId` is `itemId`, the element keys are `Attribute`                                  |
-| `MailItemMovement`                       | `long itemTemplateId`, `long itemId`, `long newItemId`, `long count`, `Integer? enchantLevel`, `Map<Attribute, Integer>? attributes`                                 | `ItemSnapshot item`, `long newItemId`, `long count` (moved)                                                                                          |
+| `MailItemMovement`                       | `long itemTemplateId`, `long itemId`, `long newItemId`, `long count`, `Integer? enchantLevel`, `Map<Attribute, Integer>? attributes`                                 | `ItemSnapshot item` (its `itemId` may be `null`), `Long? newItemId`, `long count` (moved)                                                            |
 | `TradeItemMovement`                      | `long itemTemplateId`, `long itemId`, `long newItemId`, `long count`, `Integer? enchantLevel`, `Map<Attribute, Integer>? attributes`                                 | `ItemSnapshot item`, `long newItemId`, `long count` (moved)                                                                                          |
 | `StoreLine`, sell side (`SellStoreLine`) | `Long? itemId`, `long itemTemplateId`, `Integer? enchantLevel`, `Map<Attribute, Integer>? attributes`, `long count`, `long unitPrice`, `long currencyItemTemplateId` | `ItemSnapshot item`, `long count`, `long unitPrice`, `long currencyItemTemplateId`                                                                   |
 | `StoreLine`, buy side (`BuyStoreLine`)   | as above, `itemId` always `null`                                                                                                                                     | `long itemTemplateId`, `Integer? enchantLevel`, `Map<Attribute, Integer>? attributes`, `long count`, `long unitPrice`, `long currencyItemTemplateId` |
@@ -196,7 +196,7 @@ as `nx-gameservers/docs/archive/093-item-snapshot-migration.md` describes.
   `kafka.sync.db.item.ItemAugmentationDbDto`, `kafka.events.privatestore.model.StoreLine`.
 
 Living specs of the migrated forms change in the same commit as the code: `009-commands/catalog.md`,
-`009-commands/accept-mail.md`, `014-events-npc.md`, `025-chat-events.md` (R18), `026-item-augmentation-sync.md`,
+`014-events-npc.md`, `025-chat-events.md` (R18), `026-item-augmentation-sync.md`,
 `039-private-store-state-event.md`, plus `nx-gs-adapter-api/CLAUDE.md`.
 
 ### Decisions

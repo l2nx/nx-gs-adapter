@@ -445,7 +445,8 @@ replies-published == 0}` is visible as a failure rather than as silence
   behalf of a player acting with their own character MUST implement it. Today:
   `BuyFromPrivateStoreCommand`, `SellToPrivateStoreCommand`, `StartPrivateStoreSellCommand`, `StartPrivateStorePackageSellCommand`,
   `StopPrivateStoreCommand`, `SendChatMessageCommand`, `SendPlayerMailCommand` (produced only for the owner of the sender; the host still validates the wire),
-  `AcceptMailCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`, `StartOfflineFishingCommand`,
+  `AcceptMailCommand`, `ReturnMailCommand`, `CancelMailCommand`, `DeleteMailCommand`, `ReadMailCommand` (the last two carry no
+  `ownerVerified` field: `isOwnerVerified()` is always `false`), `ReviveCharacterCommand`, `ChangeCharacterClassCommand`, `StartOfflineFishingCommand`,
   `StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `TeleportCharacterCommand`, `CancelTeleportCommand`. A new command of that kind implements it from
   its first release; the catalog marks each one (see `catalog.md` › Owner verification).
   - `true` — the platform verified, against fresh user-portal data, that the acting user owns the
@@ -823,6 +824,6 @@ NxCommand<Void>` is the sanctioned exception, and payload-less `CommandResult.ok
   [`docs/specs/007-per-server-sync.md`](../007-per-server-sync.md)
 - Sibling feature (`NxSync` / force-resync): [`docs/specs/021-force-resync.md`](../021-force-resync.md)
 - Follow-up command slice: [`docs/specs/009-commands/send-mail.md`](send-mail.md)
-- Follow-up command slice: [`docs/specs/009-commands/send-player-mail.md`](send-player-mail.md)
+- Follow-up command slice: capability [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md)
 - Follow-up command slice: [`docs/specs/009-commands/ban.md`](ban.md)
 - Platform side of owner verification (R28): `nx-gameservers/docs/specs/053-character-ownership.md`

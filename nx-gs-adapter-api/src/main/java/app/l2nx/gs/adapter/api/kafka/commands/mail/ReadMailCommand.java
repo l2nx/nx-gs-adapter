@@ -1,41 +1,38 @@
 package app.l2nx.gs.adapter.api.kafka.commands.mail;
 
+import app.l2nx.gs.adapter.api.domain.mail.MailRef;
 import app.l2nx.gs.adapter.api.kafka.commands.CommandInitiator;
 import app.l2nx.gs.adapter.api.kafka.commands.NxCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.OwnerVerified;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Marks one mail as read by its receiver, online or offline. Idempotent, so no idempotency key or deadline; an already
- * read mail answers {@code OK}. Gson bypasses the constructor, so the handler re-validates.
- *
- * <p>Reply {@code CommandResult<Void>}; {@code NOT_FOUND} / {@code MAIL_NOT_FOUND} when the mail is absent or
- * {@code characterId} is not its receiver.</p>
+ * Marks one mail as read by its receiver, online or offline. Changes only a flag, so no idempotency key or deadline: an
+ * already read mail answers {@code OK}. Refusals carry {@link MailRefusal#REASON}. Gson bypasses the constructor, so
+ * the handler re-validates.
  */
-public final class ReadMailCommand implements NxCommand<Void> {
+public final class ReadMailCommand implements OwnerVerified, NxCommand<Void> {
 
-    private final Long characterId;
-    private final Long mailId;
+    private final long characterId;
+    private final MailRef mail;
     private final CommandInitiator initiator;
 
-    public ReadMailCommand(Long characterId, Long mailId, CommandInitiator initiator) {
-        if (characterId == null) {
-            throw new IllegalArgumentException("characterId is required");
-        }
-        if (mailId == null) {
-            throw new IllegalArgumentException("mailId is required");
+    public ReadMailCommand(long characterId, MailRef mail, CommandInitiator initiator) {
+        if (characterId <= 0) {
+            throw new IllegalArgumentException("characterId must be positive (got " + characterId + ")");
         }
         this.characterId = characterId;
-        this.mailId = mailId;
+        this.mail = Objects.requireNonNull(mail, "mail");
         this.initiator = Objects.requireNonNull(initiator, "initiator");
     }
 
-    public Long getCharacterId() {
+    public long getCharacterId() {
         return characterId;
     }
 
-    /** Host mail id (an {@code int} in the core); the same value {@code MailReadEvent} carries. */
-    public Long getMailId() {
-        return mailId;
+    public MailRef getMail() {
+        return mail;
     }
 
     @Override
@@ -43,8 +40,17 @@ public final class ReadMailCommand implements NxCommand<Void> {
         return initiator;
     }
 
+    /**
+     * Always {@code false} and no field of the payload: the command moves no item, so there is no lock to relax.
+     * Present because {@link OwnerVerified} is what makes the command owner-scoped.
+     */
+    @Override
+    public boolean isOwnerVerified() {
+        return false;
+    }
+
     public Builder toBuilder() {
-        return new Builder().characterId(characterId).mailId(mailId).initiator(initiator);
+        return new Builder().characterId(characterId).mail(mail).initiator(initiator);
     }
 
     public static Builder builder() {
@@ -56,43 +62,43 @@ public final class ReadMailCommand implements NxCommand<Void> {
         if (this == o) return true;
         if (!(o instanceof ReadMailCommand)) return false;
         ReadMailCommand that = (ReadMailCommand) o;
-        return Objects.equals(characterId, that.characterId)
-                && Objects.equals(mailId, that.mailId)
+        return characterId == that.characterId
+                && Objects.equals(mail, that.mail)
                 && Objects.equals(initiator, that.initiator);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(characterId, mailId, initiator);
+        return Objects.hash(characterId, mail, initiator);
     }
 
     @Override
     public String toString() {
-        return "ReadMailCommand[characterId=" + characterId + ", mailId=" + mailId + ", initiator=" + initiator + "]";
+        return "ReadMailCommand[characterId=" + characterId + ", mail=" + mail + ", initiator=" + initiator + "]";
     }
 
     public static final class Builder {
-        private Long characterId;
-        private Long mailId;
-        private CommandInitiator initiator;
+        private long characterId;
+        private @Nullable MailRef mail;
+        private @Nullable CommandInitiator initiator;
 
-        public Builder characterId(Long characterId) {
+        public Builder characterId(long characterId) {
             this.characterId = characterId;
             return this;
         }
 
-        public Builder mailId(Long mailId) {
-            this.mailId = mailId;
+        public Builder mail(@Nullable MailRef mail) {
+            this.mail = mail;
             return this;
         }
 
-        public Builder initiator(CommandInitiator initiator) {
+        public Builder initiator(@Nullable CommandInitiator initiator) {
             this.initiator = initiator;
             return this;
         }
 
         public ReadMailCommand build() {
-            return new ReadMailCommand(characterId, mailId, initiator);
+            return new ReadMailCommand(characterId, mail, initiator);
         }
     }
 }

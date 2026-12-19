@@ -1,97 +1,109 @@
 package app.l2nx.gs.adapter.api.kafka.events.mail;
 
+import app.l2nx.gs.adapter.api.domain.mail.MailRef;
+import app.l2nx.gs.adapter.api.kafka.events.mail.model.MailContent;
+import app.l2nx.gs.adapter.api.kafka.events.mail.model.MailParty;
+import app.l2nx.gs.adapter.api.kafka.events.mail.model.MailType;
 import java.time.Instant;
-import java.util.*;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Mail row created on the host; one event per row, each with its own {@link #getMailId() mailId}, including bounces of rejected mails ({@link MailReturnedEvent}).
- * <p>{@link #getSubject() subject} and {@link #getBody() body} are plaintext - treat the topic as sensitive.
- * <p>{@link #getMetadata() metadata} is an optional open string-to-string map; {@code null} when absent, consumers ignore unknown keys.
+ * A mail exists on the host, including the one that comes back when another is returned ({@link MailReturnedEvent}).
+ * The host may send the event again for the same mail once it knows more: a consumer fills in what it did not know, and
+ * notifies about or counts a mail once per server and {@link MailRef}.
+ * <p>Title and body are plaintext - treat the topic as sensitive.
+ * <p>Consumers ignore unknown {@link #getMetadata() metadata} keys.
  */
 public final class MailSentEvent {
 
     private final UUID eventId;
-    private final long mailId;
-    private final long senderCharacterId;
-    private final @Nullable String senderName;
-    private final long receiverCharacterId;
-    private final String subject;
-    private final @Nullable String body;
-    private final Instant expiresAt;
-    private final long codAmount;
-    private final List<MailItemMovement> attachments;
+    private final MailRef mail;
+    private final @Nullable Instant sentAt;
+    private final @Nullable MailType type;
+    private final boolean returned;
+    private final MailParty sender;
+    private final MailParty receiver;
+    private final @Nullable String title;
+    private final @Nullable MailContent content;
     private final @Nullable Map<String, String> metadata;
 
     public MailSentEvent(
             UUID eventId,
-            long mailId,
-            long senderCharacterId,
-            @Nullable String senderName,
-            long receiverCharacterId,
-            String subject,
-            @Nullable String body,
-            Instant expiresAt,
-            long codAmount,
-            @Nullable List<MailItemMovement> attachments,
+            MailRef mail,
+            @Nullable Instant sentAt,
+            @Nullable MailType type,
+            boolean returned,
+            MailParty sender,
+            MailParty receiver,
+            @Nullable String title,
+            @Nullable MailContent content,
             @Nullable Map<String, String> metadata) {
+        Objects.requireNonNull(sender, "sender");
+        if (returned && type != MailType.PLAYER) {
+            throw new IllegalArgumentException("a returned mail must have type PLAYER (got " + type + ")");
+        }
+        if (type == MailType.SYSTEM && sender.getCharacterId() != null) {
+            throw new IllegalArgumentException(
+                    "a system mail must have no sender.characterId (got " + sender.getCharacterId() + ")");
+        }
         this.eventId = eventId;
-        this.mailId = mailId;
-        this.senderCharacterId = senderCharacterId;
-        this.senderName = senderName;
-        this.receiverCharacterId = receiverCharacterId;
-        this.subject = subject;
-        this.body = body;
-        this.expiresAt = expiresAt;
-        this.codAmount = codAmount;
-        this.attachments = freezeList(attachments);
+        this.mail = Objects.requireNonNull(mail, "mail");
+        this.sentAt = sentAt;
+        this.type = type;
+        this.returned = returned;
+        this.sender = sender;
+        this.receiver = Objects.requireNonNull(receiver, "receiver");
+        this.title = title;
+        this.content = content;
         this.metadata =
                 metadata == null ? null : Collections.unmodifiableMap(new LinkedHashMap<String, String>(metadata));
     }
 
-    /** UUIDv7; upper 48 bits encode occurredAt. */
+    /** UUIDv7; a repeat about the same {@link #getMail() mail} carries a new one. */
     public UUID getEventId() {
         return eventId;
     }
 
-    /** Host {@code messages} row PK; partition key (8-byte BE) shared by all four lifecycle events of this mail. */
-    public long getMailId() {
-        return mailId;
+    public MailRef getMail() {
+        return mail;
     }
 
-    /** {@code 0} for system / NPC mail (see {@link #getSenderName()}). */
-    public long getSenderCharacterId() {
-        return senderCharacterId;
+    /** {@code null} = the host saw the mail, not its sending. */
+    public @Nullable Instant getSentAt() {
+        return sentAt;
     }
 
-    /** {@code null} for player-to-player mail; the name then comes from char CDC. */
-    public @Nullable String getSenderName() {
-        return senderName;
+    /** {@code null} = the host cannot tell. */
+    public @Nullable MailType getType() {
+        return type;
     }
 
-    public long getReceiverCharacterId() {
-        return receiverCharacterId;
+    /** The mail came back to its sender; {@code false} also stands for not known. */
+    public boolean isReturned() {
+        return returned;
     }
 
-    public String getSubject() {
-        return subject;
+    public MailParty getSender() {
+        return sender;
     }
 
-    public @Nullable String getBody() {
-        return body;
+    public MailParty getReceiver() {
+        return receiver;
     }
 
-    public Instant getExpiresAt() {
-        return expiresAt;
+    /** {@code null}: none or not known; a host sends no empty text. */
+    public @Nullable String getTitle() {
+        return title;
     }
 
-    /** COD adena the receiver pays on accept; {@code 0} = none. */
-    public long getCodAmount() {
-        return codAmount;
-    }
-
-    public List<MailItemMovement> getAttachments() {
-        return attachments;
+    /** {@code null} = not known yet, as for a mail a client saw only in the list. */
+    public @Nullable MailContent getContent() {
+        return content;
     }
 
     public @Nullable Map<String, String> getMetadata() {
@@ -101,15 +113,14 @@ public final class MailSentEvent {
     public Builder toBuilder() {
         return new Builder()
                 .eventId(eventId)
-                .mailId(mailId)
-                .senderCharacterId(senderCharacterId)
-                .senderName(senderName)
-                .receiverCharacterId(receiverCharacterId)
-                .subject(subject)
-                .body(body)
-                .expiresAt(expiresAt)
-                .codAmount(codAmount)
-                .attachments(attachments)
+                .mail(mail)
+                .sentAt(sentAt)
+                .type(type)
+                .returned(returned)
+                .sender(sender)
+                .receiver(receiver)
+                .title(title)
+                .content(content)
                 .metadata(metadata);
     }
 
@@ -117,122 +128,89 @@ public final class MailSentEvent {
         return new Builder();
     }
 
-    private static List<MailItemMovement> freezeList(@Nullable List<MailItemMovement> src) {
-        if (src == null || src.isEmpty()) {
-            return Collections.emptyList();
-        }
-        return Collections.unmodifiableList(new ArrayList<MailItemMovement>(src));
-    }
-
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof MailSentEvent)) return false;
         MailSentEvent that = (MailSentEvent) o;
-        return mailId == that.mailId
-                && senderCharacterId == that.senderCharacterId
-                && receiverCharacterId == that.receiverCharacterId
-                && codAmount == that.codAmount
+        return returned == that.returned
                 && Objects.equals(eventId, that.eventId)
-                && Objects.equals(senderName, that.senderName)
-                && Objects.equals(subject, that.subject)
-                && Objects.equals(body, that.body)
-                && Objects.equals(expiresAt, that.expiresAt)
-                && Objects.equals(attachments, that.attachments)
+                && Objects.equals(mail, that.mail)
+                && Objects.equals(sentAt, that.sentAt)
+                && type == that.type
+                && Objects.equals(sender, that.sender)
+                && Objects.equals(receiver, that.receiver)
+                && Objects.equals(title, that.title)
+                && Objects.equals(content, that.content)
                 && Objects.equals(metadata, that.metadata);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(
-                eventId,
-                mailId,
-                senderCharacterId,
-                senderName,
-                receiverCharacterId,
-                subject,
-                body,
-                expiresAt,
-                codAmount,
-                attachments,
-                metadata);
+        return Objects.hash(eventId, mail, sentAt, type, returned, sender, receiver, title, content, metadata);
     }
 
     @Override
     public String toString() {
-        return "MailSentEvent[eventId=" + eventId
-                + ", mailId=" + mailId
-                + ", senderCharacterId=" + senderCharacterId
-                + ", senderName=" + senderName
-                + ", receiverCharacterId=" + receiverCharacterId
-                + ", subject=" + subject
-                + ", body=" + body
-                + ", expiresAt=" + expiresAt
-                + ", codAmount=" + codAmount
-                + ", attachments=" + attachments
-                + ", metadata=" + metadata + "]";
+        return "MailSentEvent[eventId=" + eventId + ", mail=" + mail + ", sentAt=" + sentAt + ", type=" + type
+                + ", returned=" + returned + ", sender=" + sender + ", receiver=" + receiver + ", title=" + title
+                + ", content=" + content + ", metadata=" + metadata + "]";
     }
 
     public static final class Builder {
-        private UUID eventId;
-        private long mailId;
-        private long senderCharacterId;
-        private @Nullable String senderName;
-        private long receiverCharacterId;
-        private String subject;
-        private @Nullable String body;
-        private Instant expiresAt;
-        private long codAmount;
-        private @Nullable List<MailItemMovement> attachments;
+        private @Nullable UUID eventId;
+        private @Nullable MailRef mail;
+        private @Nullable Instant sentAt;
+        private @Nullable MailType type;
+        private boolean returned;
+        private @Nullable MailParty sender;
+        private @Nullable MailParty receiver;
+        private @Nullable String title;
+        private @Nullable MailContent content;
         private @Nullable Map<String, String> metadata;
 
-        public Builder eventId(UUID eventId) {
+        public Builder eventId(@Nullable UUID eventId) {
             this.eventId = eventId;
             return this;
         }
 
-        public Builder mailId(long mailId) {
-            this.mailId = mailId;
+        public Builder mail(@Nullable MailRef mail) {
+            this.mail = mail;
             return this;
         }
 
-        public Builder senderCharacterId(long senderCharacterId) {
-            this.senderCharacterId = senderCharacterId;
+        public Builder sentAt(@Nullable Instant sentAt) {
+            this.sentAt = sentAt;
             return this;
         }
 
-        public Builder senderName(@Nullable String senderName) {
-            this.senderName = senderName;
+        public Builder type(@Nullable MailType type) {
+            this.type = type;
             return this;
         }
 
-        public Builder receiverCharacterId(long receiverCharacterId) {
-            this.receiverCharacterId = receiverCharacterId;
+        public Builder returned(boolean returned) {
+            this.returned = returned;
             return this;
         }
 
-        public Builder subject(String subject) {
-            this.subject = subject;
+        public Builder sender(@Nullable MailParty sender) {
+            this.sender = sender;
             return this;
         }
 
-        public Builder body(@Nullable String body) {
-            this.body = body;
+        public Builder receiver(@Nullable MailParty receiver) {
+            this.receiver = receiver;
             return this;
         }
 
-        public Builder expiresAt(Instant expiresAt) {
-            this.expiresAt = expiresAt;
+        public Builder title(@Nullable String title) {
+            this.title = title;
             return this;
         }
 
-        public Builder codAmount(long codAmount) {
-            this.codAmount = codAmount;
-            return this;
-        }
-
-        public Builder attachments(@Nullable List<MailItemMovement> attachments) {
-            this.attachments = attachments;
+        public Builder content(@Nullable MailContent content) {
+            this.content = content;
             return this;
         }
 
@@ -242,18 +220,7 @@ public final class MailSentEvent {
         }
 
         public MailSentEvent build() {
-            return new MailSentEvent(
-                    eventId,
-                    mailId,
-                    senderCharacterId,
-                    senderName,
-                    receiverCharacterId,
-                    subject,
-                    body,
-                    expiresAt,
-                    codAmount,
-                    attachments,
-                    metadata);
+            return new MailSentEvent(eventId, mail, sentAt, type, returned, sender, receiver, title, content, metadata);
         }
     }
 }

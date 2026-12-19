@@ -11,7 +11,7 @@ val libs = versionCatalogs.named("libs")
 
 // The protocol modules release together under one protocols/vX.Y.Z tag and pin each other by this fallback; the
 // publish workflow refuses a tag that differs from it.
-version = findProperty("l2-protocol.version") as String? ?: "2.3.0"
+version = findProperty("l2-protocol.version") as String? ?: "2.4.0"
 
 java {
     toolchain {

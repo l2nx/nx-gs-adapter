@@ -151,5 +151,5 @@ None.
 ## Links
 
 - Table and migration: [`037-schema-migrations`](037-schema-migrations.md)
-- Commands guarded by receipts: [`009-commands/send-player-mail.md`](009-commands/send-player-mail.md),
-  [`009-commands/accept-mail.md`](009-commands/accept-mail.md), [`009-commands/send-mail.md`](009-commands/send-mail.md)
+- Commands guarded by receipts: capability [`player-mail-commands`](../../openspec/specs/player-mail-commands/spec.md),
+  [`009-commands/send-mail.md`](009-commands/send-mail.md)
