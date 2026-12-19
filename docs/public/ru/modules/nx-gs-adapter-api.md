@@ -213,11 +213,11 @@ Stop отвечает `StopAutoHuntResult`, с `stopped = false`, если ни�
 свитком, каждый со своим шансом, `EnchantSupportOption`). `scrollType`, `failureOutcome`, шансы и `supportOptions` равны
 `null`, если хост не раскрывает их до попытки; пустой `supportOptions` — ни один камень не подходит.
 
-Отказ несёт `EnchantItemRefusalReason` под `EnchantItemRefusal.REASON`. Персонаж в игре с клиентом другого протокола, в
-офлайн-лавке или в сессии приложения получает `CHARACTER_ONLINE` (headless-хост отвечает `NO_HEADLESS_SESSION`, если у
-персонажа нет headless-сессии). `CHARACTER_BUSY` — персонажа держит другая команда, идёт собственная заточка игрока или
-лимит пакетов игры отбросил пакет команды; ничего не потрачено, новая попытка может пройти. `STORE_OR_TRADE_OPEN` —
-лавка, открытая игроком в игре. Настройка —
+Отказ несёт `EnchantItemRefusalReason` под `EnchantItemRefusal.REASON`. Персонаж в игре с клиентом другого протокола
+получает `CHARACTER_ONLINE` (headless-хост отвечает `NO_HEADLESS_SESSION`, если у персонажа нет headless-сессии).
+`CHARACTER_BUSY` — персонаж торгует (лавка или обмен, в игре или офлайн) или рыбачит (в игре или в сессии приложения),
+его держит другая команда, идёт собственная заточка игрока или лимит пакетов игры отбросил пакет команды; ничего не
+потрачено. Настройка —
 `AppRules.character().itemEnchant().enabled()` (ключ `app.character.item-enchant.enabled`, по умолчанию выключен;
 `FEATURE_DISABLED`). Хост без заточки отвечает `UNSUPPORTED_COMMAND`.
 
@@ -229,9 +229,9 @@ Stop отвечает `StopAutoHuntResult`, с `stopped = false`, если ни�
 `itemTemplateId()` и `itemTemplateCount()`, оба заданы, когда комиссия включена (ключи `<префикс>-fee.*` в
 [файле настроек приложения](/ru/adapter/configuration/#файл-настроек-приложения), по умолчанию выключены). Хост берёт комиссию
 внутри команды, в одной единице работы с действием и его receipt, поэтому повтор или падение никогда не
-списывают дважды, а отклонённая команда ничего не берёт. Заточка и вставка атрибута идут пакетами клиента, поэтому их
-комиссия проверяется до записи receipt, а берётся после исхода, за сделанные попытки; отказ и неизвестный исход не
-стоят ничего. Проверяйте комиссию вместе с тем, что команда сама берёт из
+списывают дважды, а отклонённая команда ничего не берёт. Заточка, вставка атрибута и ролл аугментации идут пакетами клиента, поэтому их
+комиссия проверяется до записи receipt, а берётся после исхода, за сделанные попытки; отказ и исход, который игра
+оставила неизвестным, не стоят ничего. Проверяйте комиссию вместе с тем, что команда сама берёт из
 того же предмета (свиток заточки, вложенная адена, наложенный платёж), и отказывайте с `INSUFFICIENT_FEE` до того,
 как что-то взято, с extension `appFee` (комиссия, которую запросила команда, объект `Fee`; ключ — константа
 `EnchantItemRefusal`, `EnchantItemAttributeRefusal`, `ItemAugmentationRefusal`, `SendPlayerMailRefusal` и
@@ -280,8 +280,8 @@ Stop отвечает `StopAutoHuntResult`, с `stopped = false`, если ни�
 пары на пределе в нём нет. Неподходящая пара — пустой список, а не отказ.
 
 Отказ несёт `EnchantItemAttributeRefusalReason` под `EnchantItemAttributeRefusal.REASON`; всё, в чём игра отказывает
-паре, включая достигнутый предел, — `STONE_NOT_APPLICABLE`. `CHARACTER_ONLINE` и `STORE_OR_TRADE_OPEN` значат то же, что
-у заточки; `CHARACTER_BUSY` — другая команда или лимит пакетов игры. Настройка —
+паре, включая достигнутый предел, — `STONE_NOT_APPLICABLE`. `CHARACTER_ONLINE` и `CHARACTER_BUSY` значат то же, что у
+заточки. Настройка —
 `AppRules.character().itemAttribute().enabled()` (ключ `app.character.item-attribute.enabled`, по умолчанию выключен;
 `FEATURE_DISABLED`), а `AppRules.character().itemAttribute().attemptFee()` берёт комиссию за каждую сделанную попытку:
 если её хватает лишь на часть попыток, проходят они и пачка останавливается с `INSUFFICIENT_FEE`, если ни на одну — это
@@ -290,8 +290,8 @@ Stop отвечает `StopAutoHuntResult`, с `stopped = false`, если ни�
 
 ## Аугментация предмета
 
-`RollItemAugmentationCommand` просит хост один раз применить камень жизни к предмету персонажа вне игры, как это делает
-окно аугментации игрового клиента. Команда называет предмет (`itemId`, `itemTemplateId`), камень жизни
+`RollItemAugmentationCommand` просит хост один раз применить камень жизни к предмету персонажа, в игре или вне её, как
+это делает окно аугментации игрового клиента. Команда называет предмет (`itemId`, `itemTemplateId`), камень жизни
 (`lifeStoneItemId`, `lifeStoneItemTemplateId`) и, когда движок берёт плату за ролл, `acceptedGameFee`, на которую
 согласился игрок; хост выполняет собственную проверку движка перед роллом, материалы, цену и ролл. На чистый предмет
 выпавшая аугментация вставляется сразу (`AugmentationRollOutcome.APPLIED`). На аугментированном предмете сборка с
@@ -302,7 +302,8 @@ Stop отвечает `StopAutoHuntResult`, с `stopped = false`, если ни�
 
 `ApplyItemAugmentationCommand` называет предмет и `candidate`, которого видел игрок; хост вставляет его, только пока
 он всё ещё кандидат персонажа, иначе отвечает `CANDIDATE_CHANGED`. У персонажа не больше одного кандидата: любой
-следующий ролл, на любом предмете и из игрового клиента тоже, заменяет или стирает его. Применение бесплатно.
+следующий ролл, на любом предмете и из игрового клиента тоже, заменяет или стирает его; ролл, которому
+отказано до трат, его не трогает. Применение бесплатно.
 
 `CheckRollItemAugmentationCommand` называет камень жизни, предмет или оба и отвечает парами, которые движок принимает
 сейчас: `CheckRollItemAugmentationResult.entries` (`AugmentationRollEntry`: id и шаблоны предмета и камня, `materials`,
@@ -312,7 +313,8 @@ Stop отвечает `StopAutoHuntResult`, с `stopped = false`, если ни�
 персонажа нет, даёт пустые `entries`, камень жизни, которого нет, — `MATERIAL_NOT_FOUND`.
 
 Отказ несёт `ItemAugmentationRefusalReason` под `ItemAugmentationRefusal.REASON`, с `appFee` / `gameFee`, где причине
-они нужны, и приходит до того, как что-то потрачено; повтор с тем же `idempotencyKey` отвечает записанным результатом,
+они нужны, и приходит до того, как что-то потрачено. `CHARACTER_ONLINE` и `CHARACTER_BUSY` значат то же, что у заточки;
+ролл отвечает `CHARACTER_BUSY` и тогда, когда собственное окно игрока в игре держит кандидата. Повтор с тем же `idempotencyKey` отвечает записанным результатом,
 а исход, который нельзя определить, — `OUTCOME_UNKNOWN`, окончательный. Настройка —
 `AppRules.character().itemAugmentation().enabled()` (ключ `app.character.item-augmentation.enabled`, по умолчанию
 выключен; `FEATURE_DISABLED`), а `AppRules.character().itemAugmentation().rollFee()` берётся за каждый ролл. Какие

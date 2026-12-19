@@ -29,8 +29,8 @@ exactly what the game client would get: the command is played as the client's ow
 (R9).
 
 An embedded host enchants a character in the game whose client speaks protocol 557, and a character out of the game,
-which it loads for the one command without placing it in the world (R8). A client of another protocol, an offline store
-and an app session are refused (`CHARACTER_ONLINE`). A headless host (nx-pulse) sends the same packets in the
+which it loads for the one command without placing it in the world (R8). A client of another protocol is refused
+(`CHARACTER_ONLINE`), and so is a character that trades or fishes (`CHARACTER_BUSY`). A headless host (nx-pulse) sends the same packets in the
 character's headless session (R12). A refusal means that nothing was spent (R10). When the game refused after it spent
 a material, or the host crashed in the middle, the answer is `OUTCOME_UNKNOWN` and the command never runs again. A retry
 with the same `idempotencyKey` never enchants twice: the embedded host answers from its receipt, the headless host
@@ -198,13 +198,14 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
     client of the same protocol without a connection, then stores and discards it. Nothing stays in the world between
     two commands: enchant has no state between attempts.
   - Both hold the character's mutation lock, the one the app-session start, the revive and the class change take.
-  - `CHARACTER_ONLINE`: a client of another protocol, an offline store, an app session (running or waiting for its
-    restore).
-  - `CHARACTER_BUSY`: nothing was spent and a new attempt may pass. The lock is held by another command; the turn did
-    not come in time or the player left before it; the player's own enchant is in progress; the game's packet rate limit
-    dropped the command's packet (the player's own attempts count towards it).
-  - `CheckEnchantItemCommand` answers in the same two cases, so the targets are shown exactly where the attempt is
-    taken.
+  - `CHARACTER_ONLINE`: a client of another protocol.
+  - `CHARACTER_BUSY`: nothing was spent. The character trades (a store or an exchange, in the game or offline) or fishes
+    (in the game, the pause between casts included, or in an app session): the host checks it before the packets, so
+    the store, the exchange and the fishing go on. Or a new attempt may pass soon: the lock is held by another command;
+    the turn did not come in time or the player left before it; the player's own enchant is in progress; the game's
+    packet rate limit dropped the command's packet (the player's own attempts count towards it).
+  - `CheckEnchantItemCommand` refuses and answers in the same cases, so the targets are shown exactly where the attempt
+    is taken.
 - [host rule] R9. One path with the client. The host MUST play the client's own packets into the game's own packet
   handlers: use the scroll, put the item, put the support item when one is named, enchant. Which packets to send and how
   to read the replies is `EnchantItemScenario` of `l2-protocol-game-p557-mapper`
@@ -304,16 +305,16 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 | `MATERIAL_NOT_FOUND`    | both    | The character has no scroll or support item with that id, its template is not the one named, or it is not an enchant scroll / enchant support item                                                                        | `NOT_FOUND`                     |
 | `ITEM_CHANGED`          | Enchant | The item's template or enchant level is not `itemTemplateId` / `expectedEnchantLevel`                                                                                                                                     | `INVALID_STATE`                 |
 | `SCROLL_NOT_APPLICABLE` | Enchant | The game does not accept the item or the support item: grade, item type, the scroll's level window, a chance of `0` — whatever its own check refuses, or a refusal it does not explain                                    | `INVALID_STATE`                 |
-| `CHARACTER_ONLINE`      | both    | Embedded host: in the game with a client of a protocol other than 557, in an offline store or in an app session (running or waiting for its restore)                                                                      | `INVALID_STATE`                 |
+| `CHARACTER_ONLINE`      | both    | Embedded host: in the game with a client of a protocol other than 557                                                                                                                                                     | `INVALID_STATE`                 |
 | `NO_HEADLESS_SESSION`   | both    | Headless host: the character has no headless session, or it ended before the enchant request reached the game                                                                                                             | `INVALID_STATE`                 |
-| `STORE_OR_TRADE_OPEN`   | Enchant | The game refuses because a store of the character is open (embedded host: a character in the game) or a trade (headless host)                                                                                             | `INVALID_STATE`                 |
+| `STORE_OR_TRADE_OPEN`   | Enchant | Not emitted by the embedded host nor by the 557 scenario, which answer `CHARACTER_BUSY`; a host of another protocol may                                                                                                   | `INVALID_STATE`                 |
 | `ACTIONS_DISABLED`      | Enchant | The game refuses because the character cannot act: dead, stunned, asleep or paralysed, in the game or logged out so                                                                                                       | `INVALID_STATE`                 |
 | `ITEM_LOCKED`           | Enchant | The game's handler refuses an item under a device-bound lock and `ownerVerified` is `false` (R15)                                                                                                                         | `FORBIDDEN`                     |
 | `INSUFFICIENT_FEE`      | Enchant | Embedded host: the character does not hold the attempt fee on top of what the attempt itself spends of the same item (R16); extension `appFee`                                                                            | `INVALID_STATE`                 |
 | `FEATURE_DISABLED`      | both    | Embedded host: `app.character.item-enchant.enabled = false`; on `EnchantItemCommand` also an attempt fee whose item the host does not know or that is not stackable (R16)                                                 | `INVALID_STATE`                 |
 | `CHARACTER_BANNED`      | both    | Active in-game ban; embedded host: a character out of the game (R14)                                                                                                                                                      | `FORBIDDEN`                     |
 | `CHARACTER_JAILED`      | both    | Jailed; embedded host: a character out of the game (R14)                                                                                                                                                                  | `FORBIDDEN`                     |
-| `CHARACTER_BUSY`        | both    | Embedded host: the lock is held by another command, the turn did not come, the player's own enchant is in progress or the game's packet rate limit dropped the packet (R8); headless host: another operation is in flight | `INVALID_STATE`                 |
+| `CHARACTER_BUSY`        | both    | Embedded host: the character trades or fishes, the lock is held by another command, the turn did not come, the player's own enchant is in progress or the game's packet rate limit dropped the packet (R8); headless host: a store is open or another operation is in flight | `INVALID_STATE`                 |
 | `OUTCOME_UNKNOWN`       | Enchant | The outcome cannot be determined: a refusal after a material was spent, a failure or a crash after the claim, or a headless session lost after the request (R11)                                                          | `INTERNAL_ERROR`                |
 | `COMMAND_EXPIRED`       | both    | `deadline` passed before the host acted (R11)                                                                                                                                                                             | rail ([`spec.md`](spec.md) R23) |
 | `VALIDATION_FAILED`     | both    | A malformed payload (R2, R5); no reason                                                                                                                                                                                   | rail                            |
@@ -380,10 +381,10 @@ A refusal reply: `status = INVALID_STATE`, `problem.extensions.reason = "ITEM_CH
 
 Order: wire validation → `COMMAND_EXPIRED` → receipt replay (R11) → `FEATURE_DISABLED` → the turn among the player's
 packets, or the load without placing in the world (`CHARACTER_ONLINE`, `CHARACTER_BUSY`, `CHARACTER_BANNED` /
-`CHARACTER_JAILED`) → under the inventory lock: receipt replay again, `ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND`,
-`ITEM_CHANGED` → the fee item check (`FEATURE_DISABLED`) and `INSUFFICIENT_FEE` (R16) → deadline again → receipt claim →
+`CHARACTER_JAILED`) → receipt replay again → trading or fishing (`CHARACTER_BUSY`) → under the inventory lock:
+`ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND`, `ITEM_CHANGED` → the fee item check (`FEATURE_DISABLED`) and `INSUFFICIENT_FEE` (R16) → deadline again → receipt claim →
 the scenario's packets, with the game's own refusals (`SCROLL_NOT_APPLICABLE`, `ACTIONS_DISABLED`,
-`STORE_OR_TRADE_OPEN`, `ITEM_LOCKED`, `CHARACTER_BUSY`) and the comparison of the materials after one (R10) → the fee of
+`ITEM_LOCKED`, `CHARACTER_BUSY`) and the comparison of the materials after one (R10) → the fee of
 the attempt → store of a character out of the game, the item rows, receipt result, `requestNow` of the touched items and
 the character.
 

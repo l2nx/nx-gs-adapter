@@ -217,8 +217,8 @@ new terms land in the nx-l2 public glossary in the delivery.
   families differ (`ITEM_CHANGED` and `SCROLL_NOT_APPLICABLE` have no place here, `STONE_NOT_APPLICABLE` none there).
 - [host rule] R8. Embedded host execution: exactly as [`enchant-item.md`](enchant-item.md) R8, for both commands. A
   character in the game whose client speaks protocol 557 takes the command in turn with its own packets; a character out
-  of the game is loaded for the one command without placing it in the world. A client of another protocol, an offline
-  store and an app session are `CHARACTER_ONLINE`. `CHARACTER_BUSY`: the lock is held by another command, the turn did
+  of the game is loaded for the one command without placing it in the world. A client of another protocol is
+  `CHARACTER_ONLINE`. `CHARACTER_BUSY`: the character trades or fishes, the lock is held by another command, the turn did
   not come in time or the player left before it, or the game's packet rate limit dropped the command's packet. An
   attribute window the player has open is cancelled by the command; its stones are not spent.
 - [host rule] R9. One path with the client ([`enchant-item.md`](enchant-item.md) R9). The host MUST play the client's
@@ -303,16 +303,16 @@ new terms land in the nx-l2 public glossary in the delivery.
 | `ITEM_NOT_FOUND`       | Enchant | The character has no item `itemId`, or its template is not `itemTemplateId`                                                                                                                                     | `NOT_FOUND`                     |
 | `MATERIAL_NOT_FOUND`   | both    | The character has no stone `stoneItemId`, its template is not `stoneItemTemplateId`, or it is not an attribute stone                                                                                            | `NOT_FOUND`                     |
 | `STONE_NOT_APPLICABLE` | Enchant | The game does not list the item for the stone or refuses the pair: grade, item kind, another attribute on a weapon, the armor's attribute count or opposite pair, the cap already reached — whatever it refuses | `INVALID_STATE`                 |
-| `CHARACTER_ONLINE`     | both    | Embedded host: in the game with a client of a protocol other than 557, in an offline store or in an app session                                                                                                 | `INVALID_STATE`                 |
+| `CHARACTER_ONLINE`     | both    | Embedded host: in the game with a client of a protocol other than 557                                                                                                                                           | `INVALID_STATE`                 |
 | `NO_HEADLESS_SESSION`  | both    | Headless host: no headless session, or it ended before the attribute request reached the game                                                                                                                   | `INVALID_STATE`                 |
-| `STORE_OR_TRADE_OPEN`  | Enchant | The game refuses because a store of the character is open (embedded host: a character in the game) or a trade (headless host)                                                                                   | `INVALID_STATE`                 |
+| `STORE_OR_TRADE_OPEN`  | Enchant | Not emitted by the embedded host nor by the 557 scenario, which answer `CHARACTER_BUSY`; a host of another protocol may                                                                                         | `INVALID_STATE`                 |
 | `ACTIONS_DISABLED`     | Enchant | The game refuses because the character cannot act: dead, stunned, asleep or paralysed, in the game or logged out so                                                                                             | `INVALID_STATE`                 |
 | `ITEM_LOCKED`          | Enchant | Reserved: a host whose engine checks the item lock on this path refuses an item under a device-bound lock when `ownerVerified` is `false`; not emitted today (R15)                                              | `FORBIDDEN`                     |
 | `INSUFFICIENT_FEE`     | Enchant | Embedded host: the character cannot pay the fee of even one attempt (R16); extension `appFee`                                                                                                                   | `INVALID_STATE`                 |
 | `FEATURE_DISABLED`     | both    | Embedded host: `app.character.item-attribute.enabled = false`; on `EnchantItemAttributeCommand` also a fee item the host does not know or that is not stackable (R16)                                           | `INVALID_STATE`                 |
 | `CHARACTER_BANNED`     | both    | Active in-game ban; embedded host: a character out of the game (R14)                                                                                                                                            | `FORBIDDEN`                     |
 | `CHARACTER_JAILED`     | both    | Jailed; embedded host: a character out of the game (R14)                                                                                                                                                        | `FORBIDDEN`                     |
-| `CHARACTER_BUSY`       | both    | Embedded host: the lock is held by another command, the turn did not come or the game's packet rate limit dropped the packet (R8); headless host: another operation is in flight                                | `INVALID_STATE`                 |
+| `CHARACTER_BUSY`       | both    | Embedded host: the character trades or fishes, the lock is held by another command, the turn did not come or the game's packet rate limit dropped the packet (R8); headless host: a store is open or another operation is in flight | `INVALID_STATE`                 |
 | `OUTCOME_UNKNOWN`      | Enchant | The outcome cannot be determined: a refusal after stones were spent, a failure or a crash after the claim, or a headless session lost after the request (R11)                                                   | `INTERNAL_ERROR`                |
 | `COMMAND_EXPIRED`      | both    | `deadline` passed before the host acted (R11)                                                                                                                                                                   | rail ([`spec.md`](spec.md) R23) |
 | `VALIDATION_FAILED`    | both    | A malformed payload (R2, R5); no reason                                                                                                                                                                         | rail                            |
@@ -386,10 +386,11 @@ A result: `{"attribute": "FIRE", "previousPower": 150, "power": 175, "successCou
 
 Order: wire validation → `COMMAND_EXPIRED` → receipt replay (R11) → `FEATURE_DISABLED` → the turn among the player's
 packets, or the load without placing in the world (`CHARACTER_ONLINE`, `CHARACTER_BUSY`, `CHARACTER_BANNED` /
-`CHARACTER_JAILED`) → under the inventory lock: receipt replay again, `ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND` → the fee
+`CHARACTER_JAILED`) → receipt replay again → trading or fishing (`CHARACTER_BUSY`) → under the inventory lock:
+`ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND` → the fee
 item check (`FEATURE_DISABLED`) and the attempts the fee covers, `INSUFFICIENT_FEE` for none (R16) → deadline again →
 receipt claim → the scenario's packets, with the game's own refusals (`STONE_NOT_APPLICABLE`, `ACTIONS_DISABLED`,
-`STORE_OR_TRADE_OPEN`, `CHARACTER_BUSY`, and `ITEM_LOCKED` once the engine checks the item lock, R15) and the comparison
+`CHARACTER_BUSY`, and `ITEM_LOCKED` once the engine checks the item lock, R15) and the comparison
 of the stones after one (R10) → the fee of the attempts made → store of a character out of the game, the item rows,
 receipt result, `requestNow` of the touched items and the character.
 

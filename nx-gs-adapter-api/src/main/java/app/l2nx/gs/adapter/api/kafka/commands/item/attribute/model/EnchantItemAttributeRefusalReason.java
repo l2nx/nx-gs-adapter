@@ -26,16 +26,13 @@ public enum EnchantItemAttributeRefusalReason {
     /** The game refuses the pair, the cap already reached included. */
     STONE_NOT_APPLICABLE,
 
-    /**
-     * Embedded host: in the game with a client of a protocol other than 557, in an offline store or in an app session
-     * (running or waiting for its restore).
-     */
+    /** Embedded host: in the game with a client of a protocol other than 557. */
     CHARACTER_ONLINE,
 
     /** Headless host: no headless session, or it ended before the attribute request reached the game. */
     NO_HEADLESS_SESSION,
 
-    /** A store of the character is open in the game; on a headless host also a trade. */
+    /** Not emitted on protocol 557, where a store or a trade is {@link #CHARACTER_BUSY}. */
     STORE_OR_TRADE_OPEN,
 
     /** The character cannot act: dead, stunned, asleep or paralysed, in the game or logged out so. */
@@ -65,8 +62,9 @@ public enum EnchantItemAttributeRefusalReason {
     CHARACTER_JAILED,
 
     /**
-     * Nothing was spent, a new batch may pass. Embedded host: another command holds the character, or the game's packet
-     * rate limit dropped the command's packet. Headless host: another operation is in flight in the session.
+     * Nothing was spent. Embedded host: the character trades (a store or an exchange, in the game or offline) or fishes
+     * (in the game or in an app session), another command holds it, or the game's packet rate limit dropped the command's
+     * packet. Headless host: a store is open, or another operation is in flight in the session.
      */
     CHARACTER_BUSY,
 

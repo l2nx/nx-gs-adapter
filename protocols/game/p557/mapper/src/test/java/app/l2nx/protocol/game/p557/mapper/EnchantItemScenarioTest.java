@@ -5,8 +5,8 @@
 package app.l2nx.protocol.game.p557.mapper;
 
 import static app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model.EnchantItemRefusalReason.ACTIONS_DISABLED;
+import static app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model.EnchantItemRefusalReason.CHARACTER_BUSY;
 import static app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model.EnchantItemRefusalReason.SCROLL_NOT_APPLICABLE;
-import static app.l2nx.gs.adapter.api.kafka.commands.item.enchant.model.EnchantItemRefusalReason.STORE_OR_TRADE_OPEN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -74,7 +74,7 @@ class EnchantItemScenarioTest {
         }
 
         @ParameterizedTest
-        @CsvSource({"1065, STORE_OR_TRADE_OPEN", "2188, CHARACTER_BUSY"})
+        @CsvSource({"1065, CHARACTER_BUSY", "2188, CHARACTER_BUSY"})
         void onPacket_shouldRefuse_whenTheScrollCannotBeUsedNow(int message, EnchantItemRefusalReason expected) {
             scenario.start();
 
@@ -231,7 +231,7 @@ class EnchantItemScenarioTest {
         void onPacket_shouldRefuse_whenAStoreIsOpen() {
             enchanting();
 
-            assertRefused(onPacket(new SSystemMsg(1688)), STORE_OR_TRADE_OPEN);
+            assertRefused(onPacket(new SSystemMsg(1688)), CHARACTER_BUSY);
         }
 
         @Test

@@ -5,8 +5,8 @@
 package app.l2nx.protocol.game.p557.mapper;
 
 import static app.l2nx.gs.adapter.api.kafka.commands.item.attribute.model.EnchantItemAttributeRefusalReason.ACTIONS_DISABLED;
+import static app.l2nx.gs.adapter.api.kafka.commands.item.attribute.model.EnchantItemAttributeRefusalReason.CHARACTER_BUSY;
 import static app.l2nx.gs.adapter.api.kafka.commands.item.attribute.model.EnchantItemAttributeRefusalReason.STONE_NOT_APPLICABLE;
-import static app.l2nx.gs.adapter.api.kafka.commands.item.attribute.model.EnchantItemAttributeRefusalReason.STORE_OR_TRADE_OPEN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -65,7 +65,7 @@ class EnchantItemAttributeScenarioTest {
         void onPacket_shouldRefuse_whenAStoreIsOpen() {
             scenario.start();
 
-            assertRefused(scenario.onPacket(bytes(new SSystemMsg(1065))), STORE_OR_TRADE_OPEN);
+            assertRefused(scenario.onPacket(bytes(new SSystemMsg(1065))), CHARACTER_BUSY);
         }
 
         @Test
@@ -162,7 +162,7 @@ class EnchantItemAttributeScenarioTest {
         }
 
         @ParameterizedTest
-        @CsvSource({"2143, STORE_OR_TRADE_OPEN", "2146, STONE_NOT_APPLICABLE", "2150, STONE_NOT_APPLICABLE"})
+        @CsvSource({"2143, CHARACTER_BUSY", "2146, STONE_NOT_APPLICABLE", "2150, STONE_NOT_APPLICABLE"})
         void onPacket_shouldRefuse_whenTheMessageIsOfThisRequestOnly(
                 int message, EnchantItemAttributeRefusalReason expected) {
             enchanting(scenario, 37);

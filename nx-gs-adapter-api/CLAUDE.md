@@ -261,8 +261,8 @@ They all live here so a host provider depends on the contracts artifact alone.
   unknown one.
 - **App fees** (`FeeRules` / `FeeSettings`: `character.itemEnchant.attemptFee`, `character.itemAttribute.attemptFee`,
   `character.itemAugmentation.rollFee`, `mail.sendFee`, `mail.acceptFee`) are
-  taken by the host inside the command, in the same unit of work as the action and its receipt (enchant and attribute
-  enchant: after the outcome, for the attempts made, never for an unknown one); a character that cannot
+  taken by the host inside the command, in the same unit of work as the action and its receipt (enchant, attribute
+  enchant and augmentation roll: after the outcome, for the attempts made, never for an unknown one); a character that cannot
   pay is refused with `INSUFFICIENT_FEE` (the `appFee` extension, a `Fee`) before anything is taken,
   an unknown or non-stackable fee item refuses the paid command with `FEATURE_DISABLED`, never runs it free. The api
   holds no item knowledge (specs `009-commands/enchant-item.md`, `send-player-mail.md`, `accept-mail.md`).

@@ -216,10 +216,10 @@ character that fits this target with this scroll, each with its chance as `Encha
 empty `supportOptions` means no support item fits.
 
 A refusal carries an `EnchantItemRefusalReason` under `EnchantItemRefusal.REASON`. A character in the game with a client
-of another protocol, in an offline store or in an app session is refused with `CHARACTER_ONLINE` (a headless host
-answers `NO_HEADLESS_SESSION` when the character has no headless session). `CHARACTER_BUSY` means that another command
-holds the character, the player's own enchant is in progress or the game's packet rate limit dropped the command's
-packet; nothing was spent, and a new attempt may pass. `STORE_OR_TRADE_OPEN` is a store the player has open in the game.
+of another protocol is refused with `CHARACTER_ONLINE` (a headless host answers `NO_HEADLESS_SESSION` when the character
+has no headless session). `CHARACTER_BUSY` means that the character trades (a store or an exchange, in the game or
+offline) or fishes (in the game or in an app session), that another command holds it, that the player's own enchant is in
+progress or that the game's packet rate limit dropped the command's packet; nothing was spent.
 The setting is `AppRules.character().itemEnchant().enabled()` (key `app.character.item-enchant.enabled`, off by default;
 `FEATURE_DISABLED`). A host without item enchant answers `UNSUPPORTED_COMMAND`.
 
@@ -231,9 +231,9 @@ enchant attempt, `AppRules.character().itemAttribute().attemptFee()` for every a
 `itemTemplateCount()`, both set whenever the fee is enabled (keys `<prefix>-fee.*` in the
 [app settings file](/adapter/configuration/#app-settings-file), off by default). The host takes the fee inside the
 command, in the same unit of work as the action and its command receipt, so a retry or a crash never charges twice
-and a refused command takes nothing. An enchant and an attribute enchant run through the client's packets, so their fee
-is checked before the receipt is claimed and charged after the outcome, for the attempts made; a refusal and an unknown
-outcome charge nothing. Check the fee together with what the command itself takes of the same item (the
+and a refused command takes nothing. An enchant, an attribute enchant and an augmentation roll run through the client's packets, so their fee
+is checked before the receipt is claimed and charged after the outcome, for the attempts made; a refusal and an outcome
+the game left unknown charge nothing. Check the fee together with what the command itself takes of the same item (the
 enchant scroll, the attached adena, the cash on delivery) and refuse with `INSUFFICIENT_FEE` before anything is
 taken, with the extension `appFee` (the fee the command asked for, a `Fee` object; the key is a constant of
 `EnchantItemRefusal`, `EnchantItemAttributeRefusal`, `ItemAugmentationRefusal`, `SendPlayerMailRefusal` and
@@ -282,8 +282,8 @@ this item and the `successChancePercent`,
 so a pair at its cap is absent. A pair that does not fit is an empty list, never a refusal.
 
 A refusal carries an `EnchantItemAttributeRefusalReason` under `EnchantItemAttributeRefusal.REASON`; whatever the
-game refuses about the pair, the cap included, is `STONE_NOT_APPLICABLE`. `CHARACTER_ONLINE` and `STORE_OR_TRADE_OPEN`
-mean the same as for item enchant; `CHARACTER_BUSY` is another command or the game's packet rate limit. The setting is
+game refuses about the pair, the cap included, is `STONE_NOT_APPLICABLE`. `CHARACTER_ONLINE` and `CHARACTER_BUSY`
+mean the same as for item enchant. The setting is
 `AppRules.character().itemAttribute().enabled()` (key `app.character.item-attribute.enabled`, off by default;
 `FEATURE_DISABLED`), and `AppRules.character().itemAttribute().attemptFee()` charges every attempt made: a fee that
 covers only some attempts runs those and stops with `INSUFFICIENT_FEE`, one that covers none is the refusal
@@ -292,8 +292,8 @@ gives an item template the subtype `ATTRIBUTE_STONE`. A host without attribute e
 
 ## Augmenting an item
 
-`RollItemAugmentationCommand` asks the host to roll a life stone once on an item of a character out of the game, as the
-game client's augmentation window does. The command names the item (`itemId`, `itemTemplateId`), the life stone
+`RollItemAugmentationCommand` asks the host to roll a life stone once on an item of a character, in the game or out of
+it, as the game client's augmentation window does. The command names the item (`itemId`, `itemTemplateId`), the life stone
 (`lifeStoneItemId`, `lifeStoneItemTemplateId`) and, when the engine charges for the roll, the `acceptedGameFee` the
 player agreed to; the host runs its engine's own pre-roll check, materials, price and roll. On a clean item the drawn
 augmentation goes on at once (`AugmentationRollOutcome.APPLIED`). On an augmented item a build with the browse mode
@@ -305,7 +305,8 @@ it draws.
 
 `ApplyItemAugmentationCommand` names the item and the `candidate` the player saw; the host puts it on only while it is
 still the character's candidate and answers `CANDIDATE_CHANGED` otherwise. A character has at most one candidate: any
-later roll, on any item and from the game client too, replaces or clears it. Applying costs nothing.
+later roll, on any item and from the game client too, replaces or clears it; a roll refused before it spends leaves it.
+Applying costs nothing.
 
 `CheckRollItemAugmentationCommand` names a life stone, an item or both and answers the pairs the engine accepts now:
 `CheckRollItemAugmentationResult.entries` (`AugmentationRollEntry`: the item and stone ids and templates, the
@@ -315,7 +316,9 @@ view even when no life stone is left. Pairs are filtered by what fits, never by 
 character does not have answers empty `entries`, a life stone it does not hold `MATERIAL_NOT_FOUND`.
 
 A refusal carries an `ItemAugmentationRefusalReason` under `ItemAugmentationRefusal.REASON`, with `appFee` /
-`gameFee` where the reason needs them, and comes before anything is spent; a retry with the same `idempotencyKey`
+`gameFee` where the reason needs them, and comes before anything is spent. `CHARACTER_ONLINE` and `CHARACTER_BUSY` mean
+the same as for item enchant; a roll is also `CHARACTER_BUSY` while the player's own window in the game holds a
+candidate. A retry with the same `idempotencyKey`
 answers the recorded result, and an outcome that cannot be determined is `OUTCOME_UNKNOWN`, final. The setting is
 `AppRules.character().itemAugmentation().enabled()` (key `app.character.item-augmentation.enabled`, off by default;
 `FEATURE_DISABLED`), and `AppRules.character().itemAugmentation().rollFee()` charges every roll. Which items are life

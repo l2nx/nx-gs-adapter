@@ -132,14 +132,14 @@ public final class EnchantItemAttributeScenario
 
     private Step<EnchantItemAttributeOutcome, EnchantItemAttributeRefusalReason> onStoneMessage(int message) {
         return message == MSG_ITEM_USE_WHILE_STORE_OPEN
-                ? new Step.Refused<>(EnchantItemAttributeRefusalReason.STORE_OR_TRADE_OPEN)
+                ? new Step.Refused<>(EnchantItemAttributeRefusalReason.CHARACTER_BUSY)
                 : new Step.Wait<>();
     }
 
     private Step<EnchantItemAttributeOutcome, EnchantItemAttributeRefusalReason> onEnchantMessage(int message) {
         switch (message) {
             case MSG_ATTRIBUTE_WHILE_STORE_OPEN -> {
-                return new Step.Refused<>(EnchantItemAttributeRefusalReason.STORE_OR_TRADE_OPEN);
+                return new Step.Refused<>(EnchantItemAttributeRefusalReason.CHARACTER_BUSY);
             }
             case MSG_ATTRIBUTE_REQUIREMENT_NOT_MET, MSG_ANOTHER_ATTRIBUTE -> {
                 return notApplicable();

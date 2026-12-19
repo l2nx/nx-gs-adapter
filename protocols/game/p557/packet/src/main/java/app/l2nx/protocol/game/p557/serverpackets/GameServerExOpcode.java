@@ -9,6 +9,7 @@ import io.netty.buffer.ByteBuf;
 
 public enum GameServerExOpcode {
     EX_AUTO_SOULSHOT(0x0C),
+    EX_VARIATION_RESULT(0x57),
     EX_ATTRIBUTE_ENCHANT_RESULT(0x62),
     EX_CHOOSE_INVENTORY_ATTRIBUTE_ITEM(0x63),
     EX_PUT_ENCHANT_TARGET_ITEM_RESULT(0x82),
@@ -16,6 +17,7 @@ public enum GameServerExOpcode {
     EX_USER_BOOKMARK(0x85),
     EX_USER_INFO_INVENWEIGHT(0x169),
     EX_CHAR_INFO(0x257),
+    EX_APPLY_VARIATION_OPTION(0x309),
     EX_ITEM_SCORE(0x390);
 
     public static final int PREFIX = 0xFE;

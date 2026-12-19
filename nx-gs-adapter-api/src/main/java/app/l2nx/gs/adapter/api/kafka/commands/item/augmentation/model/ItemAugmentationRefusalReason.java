@@ -49,12 +49,13 @@ public enum ItemAugmentationRefusalReason {
     /** The apply: no valid candidate of the character, or one other than the command's {@code candidate}. */
     CANDIDATE_CHANGED,
 
-    /** Embedded host: in the game, in an offline store or in an app session. */
+    /** Embedded host: in the game with a client of a protocol other than 557. */
     CHARACTER_ONLINE,
 
     /** Headless host: no headless session, or it ended before the request reached the game. */
     NO_HEADLESS_SESSION,
 
+    /** Not emitted on protocol 557, where a store or a trade is {@link #CHARACTER_BUSY}. */
     STORE_OR_TRADE_OPEN,
 
     /** The character cannot act: it sits, or logged out dead or with a stun, sleep or paralysis restored with it. */
@@ -73,6 +74,10 @@ public enum ItemAugmentationRefusalReason {
 
     CHARACTER_JAILED,
 
+    /**
+     * The character trades (a store or an exchange, in the game or offline) or fishes (in the game or
+     * in an app session), its own augmentation window holds a candidate, or another command holds it.
+     */
     CHARACTER_BUSY,
 
     /** A problem only, final: the outcome cannot be determined, so the command is never sent again. */

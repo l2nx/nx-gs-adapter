@@ -10,9 +10,9 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Every roll of the character, refused ones included, replaces or clears its pending candidate. Refusals precede any
- * spend and carry {@link ItemAugmentationRefusal#REASON}. Gson bypasses the constructor, so the host re-validates and
- * refuses a malformed payload with {@code VALIDATION_FAILED}.
+ * Every roll that spends replaces or clears the character's pending candidate; on a headless host a refused one does
+ * too. Refusals carry {@link ItemAugmentationRefusal#REASON}. Gson bypasses the constructor, so the host re-validates
+ * and refuses a malformed payload with {@code VALIDATION_FAILED}.
  */
 public final class RollItemAugmentationCommand implements OwnerVerified, NxCommand<RollItemAugmentationResult> {
 

@@ -258,7 +258,7 @@ Refusals SHALL carry a reason under `ItemAugmentationRefusal.REASON` from the cl
 #### Scenario: Engine refuses the character
 
 - **WHEN** a trade or store is open, or the character cannot act
-- **THEN** the roll or apply answers `STORE_OR_TRADE_OPEN` or `ACTIONS_DISABLED`
+- **THEN** the roll or apply answers `CHARACTER_BUSY` or `ACTIONS_DISABLED`
 
 ### Requirement: Refusal statuses
 
@@ -286,10 +286,10 @@ rejection as retryable; the refusal enum does not change.
 
 ### Requirement: One candidate per character
 
-Every host SHALL keep at most one candidate per character, as the engine keeps one pending variation per player: any
-roll of the character, on any item, from the client or from the app, refused rolls included, replaces or clears it, so
-only the latest roll's candidate can be applied. A roll that fails after its receipt claim loses the previous candidate,
-as a new roll in the client does; nothing restores it.
+Every host SHALL keep at most one candidate per character: any roll of the character, on any item, from the client or
+the app, replaces or clears it, so only the latest one can be applied. A roll refused before its spend keeps the stored
+candidate of an embedded host; a headless host drops its copy with every roll request, as the server does. Nothing
+restores a candidate lost to a roll that failed after the spend began.
 
 #### Scenario: Roll on another item
 
@@ -300,6 +300,11 @@ as a new roll in the client does; nothing restores it.
 
 - **WHEN** the player rolls in the app, logs in, rolls any item in the client and logs out
 - **THEN** the app candidate is gone and its apply answers `CANDIDATE_CHANGED`
+
+#### Scenario: Refused roll
+
+- **WHEN** an embedded host refuses a roll before its spend
+- **THEN** the stored candidate still applies until its own lifetime passes
 
 ### Requirement: Candidate store table
 
@@ -344,8 +349,8 @@ store, and a host test uses a fake.
 ### Requirement: Candidate retention
 
 `pruneOld(age)` SHALL delete rows whose `rolled_at` is older than `age` and whose roll receipt is settled or gone; a
-row whose roll receipt is still open is kept, so the resolver can settle that roll. An embedded host prunes with the
-server's candidate lifetime.
+row whose roll receipt is still open is kept for whoever settles that roll. An embedded host prunes with the server's
+candidate lifetime.
 
 #### Scenario: Expired candidate
 
@@ -356,34 +361,6 @@ server's candidate lifetime.
 
 - **WHEN** a row is older than the age and its roll receipt is still open
 - **THEN** the prune keeps it
-
-### Requirement: Candidate validity
-
-An embedded host SHALL judge a stored row by one rule, shared by check and apply and evaluated under the inventory lock:
-the row is valid when its `character_id` is the command's character, the item `item_id` is still in that character's
-possession with template `item_template_id`, the item's augmentation equals the row's previous options, the roll
-receipt of `roll_key` is `OK`, and the candidate lifetime has not passed since `rolledAt`. A row failing any of these is stale.
-
-#### Scenario: Stale row
-
-- **WHEN** a check or an apply finds a stale row
-- **THEN** the check does not return it and stays read-only, and the apply deletes it (a next roll or `pruneOld` removes
-  it too)
-
-#### Scenario: Roll receipt still open
-
-- **WHEN** the roll receipt of the row is still open
-- **THEN** the character is held and the command is refused before the rule runs, so the row stays
-
-#### Scenario: Item left and came back
-
-- **WHEN** the item moved to another character and back with its augmentation unchanged
-- **THEN** the row is valid and the candidate still applies
-
-#### Scenario: Object id reused
-
-- **WHEN** the item was destroyed and a new item of another template got its object id
-- **THEN** the row is stale, the check shows no candidate and the apply answers `CANDIDATE_CHANGED`
 
 ### Requirement: Apply against the stored candidate
 
@@ -403,41 +380,24 @@ for the character's state (sitting, a store or trade open, an item lock, actions
 
 ### Requirement: Client roll on an embedded host
 
-The client's roll on an embedded host SHALL delete the character's stored candidate before the roll proceeds, in the
-same engine service as the app roll. When the delete fails, the client roll is refused with a system message and the
-host logs an alert; the roll never proceeds with a stored candidate left behind.
+The client's roll on an embedded host SHALL delete the character's stored candidate after the engine's checks and right
+before the result and the spend, in the engine service the app roll runs too. When the delete fails, the roll is refused
+with a system message and the host logs an alert; the roll never proceeds with a stored candidate left behind.
 
 #### Scenario: Store failure
 
 - **WHEN** the store throws on the delete of a client roll
 - **THEN** the client roll is refused, nothing is spent, and an alert is logged
 
-### Requirement: Embedded host execution
-
-An embedded host SHALL run the commands on a character out of the world: the offline mutation lock (the one enchant and
-the app-session start take), load without placing in the world, run, store, discard. A character in the game, in an
-offline store or in an app session is `CHARACTER_ONLINE`; the lock held by another command is `CHARACTER_BUSY`. The
-check reads the character's candidate with `find` before it takes the lock.
-
-#### Scenario: Character in an offline store
-
-- **WHEN** the character runs an offline store
-- **THEN** every augmentation command answers `CHARACTER_ONLINE`
-
 ### Requirement: Order of checks
 
 An embedded host SHALL check a roll in this order:
 
-1. wire validation;
-2. `COMMAND_EXPIRED`;
-3. receipt replay;
-4. `FEATURE_DISABLED`;
-5. the offline lock (`CHARACTER_ONLINE`, `CHARACTER_BUSY`) and load;
-6. `CHARACTER_BANNED`, then `CHARACTER_JAILED`;
-7. under the inventory lock: the item and the stone, the engine's pre-roll check, the materials, `GAME_FEE_REQUIRED`,
-   the fees;
-8. the deadline again;
-9. the receipt claim, then the roll.
+1. wire validation, `COMMAND_EXPIRED`, receipt replay, `FEATURE_DISABLED`;
+2. the character's lock and presence, trading or fishing, bans;
+3. under the inventory lock: the item and the stone, the window's candidate, the engine's pre-roll check, the
+   materials, the fees;
+4. the deadline again, the receipt claim, then the packets.
 
 #### Scenario: Banned character
 
@@ -446,10 +406,10 @@ An embedded host SHALL check a roll in this order:
 
 ### Requirement: One engine path
 
-The roll and the apply SHALL be the engine's own code, the code the client's refine and apply-variation requests run,
-extracted into one engine service called by the packet handlers and the command handlers alike. Client-only state stays
-in the packet path. The command handler adds only the lock, the receipt, the `appFee` and the candidate store; the
-check calls the same pre-roll check and material and fee calculation, without a roll.
+The roll and the apply SHALL run in the packet handlers of the client's refine and apply-variation requests, with the
+engine's own checks, draw and spend. The command adds only what the handler cannot know: the named items, the consent to
+the `gameFee`, the fees' affordability, the receipt, the `appFee` and the candidate store. The check calls the same
+pre-roll check and material and fee calculation, without a roll.
 
 #### Scenario: Same rules as the client
 
@@ -458,8 +418,9 @@ check calls the same pre-roll check and material and fee calculation, without a 
 
 ### Requirement: Engine apply inputs
 
-The engine service's apply SHALL take the expected candidate and the previous augmentation, from the engine's own
-pending variation on the client path and from the stored row on the command path, and check both the same way.
+The engine's apply SHALL take the expected candidate and the previous augmentation from the engine's own pending
+variation. For a command the host puts that variation there from the valid stored row, with the previous augmentation read
+from the item itself, and takes it away after the packet.
 
 #### Scenario: Previous augmentation changed
 
@@ -483,10 +444,11 @@ fees run under the same inventory lock as the roll, so a racing second command s
 
 ### Requirement: appFee of the roll
 
-With `app.character.item-augmentation.roll-fee.enabled = true` an embedded host SHALL take `itemTemplateCount` of
-`itemTemplateId` for every roll, whatever it draws, in the same unit of work as the roll. Apply and check charge
-nothing. A fee item the host does not know or that is not stackable refuses with `FEATURE_DISABLED` and one ERROR per
-rules version.
+With `app.character.item-augmentation.roll-fee.enabled = true` an embedded host SHALL take the fee for every roll,
+whatever it draws, after its outcome is known, and check before the packets that the character can pay it on top of the
+life stone, the materials and the `gameFee`. Apply, check and an
+outcome the game left unknown charge nothing. A fee item the host does
+not know or that is not stackable refuses with `FEATURE_DISABLED` and one ERROR per rules version.
 
 #### Scenario: Roll with the fee on
 
@@ -514,24 +476,6 @@ with the required `gameFee`, nothing spent.
 - **WHEN** `acceptedGameFee` names another item template than the engine's `gameFee`, whatever its count
 - **THEN** the host answers `GAME_FEE_REQUIRED` with the required `gameFee`, nothing spent
 
-### Requirement: Roll write order
-
-An embedded host SHALL record each roll under its `idempotencyKey` in the command receipts store in this order: the
-receipt claim with the pre-state (the item's template and augmentation, the counts of the stone,
-material and fee stacks), in its own transaction; the engine's draw, in memory; the candidate write, in its own transaction before anything is
-spent; the spend (`appFee`, stone, materials, `gameFee`; their order is the host's); the receipt `OK`.
-
-#### Scenario: Candidate write by outcome
-
-- **WHEN** the draw gives a `CANDIDATE` or an `APPLIED` outcome
-- **THEN** the candidate write is the `put` with `roll_key` for `CANDIDATE`, or the `delete` of the character's candidate
-  for `APPLIED`
-
-#### Scenario: Row written before the spend
-
-- **WHEN** the host crashes after the spend and before the receipt `OK`
-- **THEN** the row of this `roll_key` exists, so the resolver can settle the roll as `CANDIDATE`
-
 ### Requirement: Apply write order
 
 An embedded host SHALL record each apply under its `idempotencyKey`: the receipt claim, the augmentation write, then the
@@ -544,35 +488,13 @@ row delete and the receipt `OK`.
 
 ### Requirement: Failed roll and retry
 
-A roll that fails with nothing spent SHALL settle its receipt `FAILED` and call `deleteIfRollKey`. A retry with the same
-key answers the recorded result.
+A roll refused with nothing spent SHALL settle its receipt `FAILED`. A retry with the same key answers the recorded
+result.
 
 #### Scenario: Retry of a finished roll
 
 - **WHEN** the platform resends a roll whose receipt is `OK`
-- **THEN** the host answers the recorded result and rolls nothing
-
-### Requirement: Recovery of a roll
-
-After a crash the receipt resolver (the job that settles unfinished receipts at boot) SHALL settle a roll from the live
-state against the pre-state: stone and materials spent with a changed augmentation is `APPLIED`; spent with an unchanged
-augmentation and a row of this `roll_key` is `CANDIDATE`; nothing spent is `FAILED` with `deleteIfRollKey`; any other
-state is `OUTCOME_UNKNOWN`.
-
-#### Scenario: Crash before the spend
-
-- **WHEN** the host crashed after the candidate `put` and before the stone was spent
-- **THEN** the resolver settles the roll `FAILED` and deletes the row of this key
-
-### Requirement: Recovery of an apply
-
-After a crash the resolver SHALL settle an apply `OK` when the item carries the candidate, `FAILED` with the candidate
-kept when the item still carries the previous augmentation, and `OUTCOME_UNKNOWN` otherwise.
-
-#### Scenario: Crash before the apply
-
-- **WHEN** the host crashed after the apply claim and the item still carries the previous augmentation
-- **THEN** the apply settles as failed and the candidate stays
+- **THEN** the host answers the recorded result, its candidate expiry included, and rolls nothing
 
 ### Requirement: Deadline
 
@@ -721,6 +643,115 @@ and `find` returns it.
 - **WHEN** a host puts a row and finds it again
 - **THEN** `rolledAt` is the value the row was built with, in whole seconds
 
+### Requirement: Acting character of an embedded host
+
+An embedded host SHALL run the roll and the apply as the client's own packets, in the server's packet handlers: between
+the packets of a character in the game whose client speaks the protocol of the scenario, or on a character out of the
+game loaded for the one command. A client of another protocol is `CHARACTER_ONLINE`; the lock held by another command is
+`CHARACTER_BUSY`. The check answers in every state in which the roll runs.
+
+#### Scenario: Character in the game
+
+- **WHEN** a roll arrives for a character in the game with a client of the scenario's protocol
+- **THEN** the roll runs between the player's packets, and the player does not get the window's result packets
+
+#### Scenario: Character out of the game
+
+- **WHEN** a roll arrives for a character out of the game
+- **THEN** the character is loaded without being placed in the world, the roll runs, the character is stored and discarded
+
+### Requirement: Trading or fishing character
+
+While the character trades (a store or an exchange, in the game or offline) or fishes (in the game, the pause between
+casts included, or in an app session), an embedded host SHALL answer the roll, the apply and the check with
+`CHARACTER_BUSY` before any packet. The store, the exchange and the fishing go on.
+
+#### Scenario: Offline store
+
+- **WHEN** the character runs an offline store
+- **THEN** every augmentation command answers `CHARACTER_BUSY`
+
+#### Scenario: Open exchange
+
+- **WHEN** a roll arrives while the player exchanges items with another player
+- **THEN** it answers `CHARACTER_BUSY` and the exchange stays open
+
+#### Scenario: Fishing
+
+- **WHEN** a command arrives while the character fishes in the game or in an app session
+- **THEN** it answers `CHARACTER_BUSY` and the fishing goes on
+
+### Requirement: Candidate of the client's window
+
+The candidate the player holds in the client's own window SHALL survive the app: while it can still be applied, a roll
+from the app answers `CHARACTER_BUSY` before any packet. The app's candidate is never left in the character's memory:
+after every roll and apply, a failed one included, it is only in the store.
+
+#### Scenario: Candidate in the window
+
+- **WHEN** the player rolled a candidate in the client and sends a roll from the app
+- **THEN** the app roll answers `CHARACTER_BUSY`, nothing is spent, and the window's candidate still applies
+
+#### Scenario: Handler failure
+
+- **WHEN** the packet handler fails in the middle of a roll from the app
+- **THEN** the answer is `OUTCOME_UNKNOWN` and the client cannot apply the options of that roll
+
+### Requirement: Candidate row validity
+
+An embedded host SHALL judge a stored row by one rule for check and apply, under the inventory lock: the character still
+holds the item `item_id` of template `item_template_id`, the item's augmentation equals the row's previous options, and
+the candidate lifetime has not passed since `rolledAt`. Any other row is stale. A row is written only for a finished
+roll, so its presence proves the payment.
+
+#### Scenario: Stale row
+
+- **WHEN** a check or an apply finds a stale row
+- **THEN** the check does not return it and stays read-only, and the apply deletes it (a next roll or `pruneOld` removes
+  it too)
+
+#### Scenario: Candidate hours later
+
+- **WHEN** an apply names a candidate older than the lifetime, after any number of logins, restarts or repeated commands
+- **THEN** it answers `CANDIDATE_CHANGED`
+
+#### Scenario: Item left and came back
+
+- **WHEN** the item moved to another character and back with its augmentation unchanged
+- **THEN** the row is valid and the candidate still applies
+
+#### Scenario: Object id reused
+
+- **WHEN** the item was destroyed and a new item of another template got its object id
+- **THEN** the row is stale, the check shows no candidate and the apply answers `CANDIDATE_CHANGED`
+
+### Requirement: Roll record order
+
+An embedded host SHALL record each roll under its `idempotencyKey` in this order: the receipt claim in its own
+transaction; the packets, in which the engine deletes the previous candidate right before the spend; the `put` of the new
+candidate for a `CANDIDATE` outcome; the `appFee`; the receipt `OK`.
+
+#### Scenario: Candidate not stored
+
+- **WHEN** the roll ran and the `put` fails
+- **THEN** the answer is `OUTCOME_UNKNOWN`, the receipt stays open, an alert is logged and no `appFee` is charged
+
+### Requirement: Unknown outcome after a claim
+
+A crash or a spend without a result after the claim SHALL leave the receipt open and answer `OUTCOME_UNKNOWN`; the
+command never runs again and the host does not derive its outcome from item rows. Rows only cast doubt: an outcome
+whose augmentation did not reach the item's row is unknown too. An open receipt holds no other command of the character.
+
+#### Scenario: Crash after the spend
+
+- **WHEN** the host crashed between the spend and the receipt `OK` and the platform resends the command
+- **THEN** the answer is `OUTCOME_UNKNOWN` and nothing is rolled
+
+#### Scenario: Augmentation not stored
+
+- **WHEN** the game reports an apply as done and the item's row does not carry the candidate
+- **THEN** the answer is `OUTCOME_UNKNOWN` and the candidate stays stored
+
 ## Decisions
 
 ### Candidate store
@@ -730,30 +761,39 @@ and `find` returns it.
   every host and every tenant the store ready, as `l2nx_command_receipts` does. Rejected: a host table through the host's
   own changelog (every tenant rebuilds the same store); host memory (a restart wipes a paid candidate); the roll receipt
   alone (a receipt cannot answer "which roll of this character is the latest").
-- **One row per character, not per item.** The engine keeps one pending variation per player and every roll clears it,
-  refused rolls included; a per-item store would let the app hold candidates the client cannot. Keyed by character, a
+- **One row per character, not per item.** The engine keeps one pending variation per player and every roll replaces or
+  clears it; a per-item store would let the app hold candidates the client cannot. Keyed by character, a
   roll on any item replaces the row by construction.
 - **The row binds the item's template and the stone's template.** Object ids are reused after an item is destroyed, so
   the template makes validity exact; the stone's template is stored now because a build such as Essence keeps the
   mineral with the augmentation, and a column added later would be a second db-migrations bump for every host.
-- **Write before the spend, settle after.** The receipt claim runs in its own transaction (040), so the candidate cannot
-  join it; it is written in its own transaction after the claim and before anything is spent, and the apply requires the
-  roll receipt `OK`, so an unpaid row is never applicable. A crash after the spend always finds the row. Rejected:
-  writing the row with the receipt `OK` (a crash between the spend and `OK` leaves a paid roll with no candidate).
-- **A failed roll loses the previous candidate**, as a new roll does in the client; the store does not restore it.
-  Refund follows the enchant and attribute families: a failure before the spend charges nothing.
+- **The row is written after the roll and proves the payment** (owner, 2026-12-19). The options are known only from the
+  server's reply, so the apply needs no roll receipt. The price: a crash between the spend and the write leaves a paid
+  roll with no candidate, answered `OUTCOME_UNKNOWN`. It was: the row before the spend, the receipt deciding. Rejected:
+  a hook into the engine before the spend.
+- **The previous row goes right before the spend**, in the engine, for the client and the app alike. A refused roll gives
+  no new candidate, so it leaves the old one; two paid candidates never exist at once.
+- **The app's candidate is never left in the character's memory, the window's one blocks the app roll.** Where a candidate
+  lies tells whose it is. Rejected: replacing the window's candidate, which the player has paid for.
 - **Stale rows die, valid rows survive a mismatched apply.** One validity rule serves check and apply; a stale row is
   deleted, a valid one is kept when the apply carries another candidate (an old screen or a second device), as the
-  engine keeps its pending variation on an option mismatch. `deleteIfRollKey` keeps a newer row safe from an older
-  roll's failure path.
+  engine keeps its pending variation on an option mismatch. `deleteIfRollKey` keeps a newer row safe from the
+  apply of an older one.
 - **A candidate lives one browsing run: `candidate-ttl-seconds` (default 5 minutes) from its roll.** A player who
   leaves with a good candidate in the app could otherwise roll again in the game (window 557) and pick the better of
   two; the lifetime limits the choice to the run in progress. It slides: every roll writes a new row with a new
   `rolledAt`. The host decides on its own clock from the stored `rolledAt`, never from a time the platform sends; an
   expired row answers `CANDIDATE_CHANGED`, so there is no new refusal code. The roll and check replies carry the expiry
   for the app's timer. Rejected: a fixed 30-day retention (left the abuse open), an end on app close (the host cannot
-  see the app). `pruneOld(age)` takes the same lifetime and keeps a row whose roll receipt is open, so the resolver can
-  still settle it.
+  see the app). `pruneOld(age)` takes the same lifetime and keeps a row whose roll receipt is open.
+
+### Execution on an embedded host
+
+- **The client's packets, not a path of its own** (owner, 2026-12-19). It was: the command called the engine, and a
+  resolver settled a crash from item rows, which held the character's mail, stores and transfers meanwhile. Rejected:
+  keeping it, a second copy of the engine's order and rules.
+- **A character that trades or fishes is refused with `CHARACTER_BUSY`** (owner, 2026-12-19), the same in the game and in
+  an app session, as the game itself forbids it. Rejected: running the command without stopping the session.
 
 ### Wire shape
 

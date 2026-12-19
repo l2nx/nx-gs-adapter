@@ -120,8 +120,8 @@ public final class EnchantItemScenario implements Scenario<EnchantItemOutcome, E
 
     private Step<EnchantItemOutcome, EnchantItemRefusalReason> onScrollMessage(int message) {
         return switch (message) {
-            case MSG_ITEM_USE_WHILE_STORE_OPEN -> new Step.Refused<>(EnchantItemRefusalReason.STORE_OR_TRADE_OPEN);
-            case MSG_ENCHANT_IN_PROGRESS -> new Step.Refused<>(EnchantItemRefusalReason.CHARACTER_BUSY);
+            case MSG_ITEM_USE_WHILE_STORE_OPEN, MSG_ENCHANT_IN_PROGRESS ->
+                new Step.Refused<>(EnchantItemRefusalReason.CHARACTER_BUSY);
             default -> new Step.Wait<>();
         };
     }
@@ -169,7 +169,7 @@ public final class EnchantItemScenario implements Scenario<EnchantItemOutcome, E
     private Step<EnchantItemOutcome, EnchantItemRefusalReason> onEnchantMessage(int message) {
         switch (message) {
             case MSG_ENCHANT_WHILE_STORE_OPEN -> {
-                return new Step.Refused<>(EnchantItemRefusalReason.STORE_OR_TRADE_OPEN);
+                return new Step.Refused<>(EnchantItemRefusalReason.CHARACTER_BUSY);
             }
             case MSG_ENCHANT_LEVEL_RESET -> levelReset = true;
             case MSG_ENCHANT_CONDITIONS_NOT_MET -> hint = EnchantItemRefusalReason.SCROLL_NOT_APPLICABLE;
