@@ -101,7 +101,7 @@ class ReasonPacketsTest {
             "04000000, REASON_NON_PAYMENT_CELL_PHONE",
             "40000000, REASON_ACCOUNT_MUST_BE_VERIFIED"
         })
-        void read_shouldReadTheReason_whenTheServerWritesACodeMobiusLacks(String body, AccountKickedReason expected) {
+        void read_shouldReadTheReason_whenTheCodeIsRare(String body, AccountKickedReason expected) {
             assertThat(read(body, AccountKicked::read)).isEqualTo(new AccountKicked(expected));
         }
 

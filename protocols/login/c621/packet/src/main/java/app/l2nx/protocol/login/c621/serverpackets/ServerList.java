@@ -47,23 +47,23 @@ public record ServerList(List<Server> servers, int lastServer, List<Characters> 
     }
 
     /**
-     * The layout of the character counts after the servers. The packet does not say which one a server family wrote,
+     * The layout of the character counts after the servers. The packet does not say which one the server wrote,
      * and with a single server {@link #PER_SERVER_PAIRS} and {@link #PER_SERVER_TRIPLETS} look alike.
      */
     public enum CharacterCountsLayout {
         /**
          * Marker 0, a counter, then per entry: server id, character count, pending-deletion count and the seconds left
-         * for each. Mobius High Five and Interlude, L2J Server and {@link #write}.
+         * for each. The layout of {@link #write}.
          */
         COUNTED,
         /**
-         * Marker 0xA4, no counter, one entry per listed server in list order, fields as in {@link #COUNTED}. L2J High
-         * Five forks of the Eternity line.
+         * Marker 0xA4, no counter, one entry per listed server in list order, fields as in
+         * {@link #COUNTED}.
          */
         PER_SERVER_TRIPLETS,
         /**
-         * Marker 0xA4, no counter, one entry per listed server: server id and character count. Mobius Classic and
-         * Essence; without character data only the marker is written, which reads as an empty list.
+         * Marker 0xA4, no counter, one entry per listed server: server id and character count. Without character
+         * data only the marker is written, which reads as an empty list.
          */
         PER_SERVER_PAIRS
     }
@@ -224,7 +224,7 @@ public record ServerList(List<Server> servers, int lastServer, List<Characters> 
         if (layout == CharacterCountsLayout.COUNTED) {
             return readEntries(body, body.readUnsignedByte(), true);
         }
-        // Mobius writes the pairs only when the server has character data; server ids start at 1, so a zero is padding.
+        // The pairs are written only when the server has character data; server ids start at 1, so a zero is padding.
         if (layout == CharacterCountsLayout.PER_SERVER_PAIRS
                 && body.isReadable()
                 && body.getUnsignedByte(body.readerIndex()) == 0) {
