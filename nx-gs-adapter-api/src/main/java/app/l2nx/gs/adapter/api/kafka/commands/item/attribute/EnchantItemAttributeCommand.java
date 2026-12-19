@@ -10,7 +10,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Up to {@code count} attribute enchant attempts on one item with one stone stack; the host stops earlier at the cap or
- * when stones or fee run out. Refusals precede any spend and carry {@link EnchantItemAttributeRefusal#REASON}.
+ * when stones or fee run out. A refusal carries {@link EnchantItemAttributeRefusal#REASON} and means that nothing was
+ * spent; a refusal of the game after stones were spent is {@code OUTCOME_UNKNOWN}.
  * Gson bypasses the constructor, so the host re-validates and refuses a malformed payload with {@code VALIDATION_FAILED}.
  */
 public final class EnchantItemAttributeCommand implements OwnerVerified, NxCommand<EnchantItemAttributeResult> {
@@ -86,7 +87,7 @@ public final class EnchantItemAttributeCommand implements OwnerVerified, NxComma
         return count;
     }
 
-    /** {@code true} relaxes only the device-bound item lock on a host whose engine checks it on this path. */
+    /** {@code true} opens only the device-bound item lock, for this command, on a host whose engine checks it here. */
     @Override
     public boolean isOwnerVerified() {
         return ownerVerified;

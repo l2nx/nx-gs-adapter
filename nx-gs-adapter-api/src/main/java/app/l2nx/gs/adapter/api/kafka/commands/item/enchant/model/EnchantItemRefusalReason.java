@@ -24,19 +24,22 @@ public enum EnchantItemRefusalReason {
     /** The item's template or enchant level is not the one the command names. */
     ITEM_CHANGED,
 
-    /** The engine's pre-attempt check refuses: grade, item type, level window, a zero chance, support item. */
+    /** The game does not accept the item or the support item: grade, item type, level window, a zero chance. */
     SCROLL_NOT_APPLICABLE,
 
-    /** Embedded host: in the game, in an offline store or in an app session (running or waiting for its restore). */
+    /**
+     * Embedded host: in the game with a client of a protocol other than 557, in an offline store or in an app session
+     * (running or waiting for its restore).
+     */
     CHARACTER_ONLINE,
 
     /** Headless host: no headless session, or it ended before the enchant request reached the game. */
     NO_HEADLESS_SESSION,
 
-    /** Headless host: a trade or a store of the character is open. */
+    /** A store of the character is open in the game; on a headless host also a trade. */
     STORE_OR_TRADE_OPEN,
 
-    /** The character cannot act: it logged out dead or with a stun, sleep or paralysis restored with it. */
+    /** The character cannot act: dead, stunned, asleep or paralysed, in the game or logged out so. */
     ACTIONS_DISABLED,
 
     /** A device-bound item lock, and the command is not owner-verified. */
@@ -58,9 +61,16 @@ public enum EnchantItemRefusalReason {
 
     CHARACTER_JAILED,
 
-    /** The character's lock is held by another command, or another operation is in flight in the headless session. */
+    /**
+     * Nothing was spent, a new attempt may pass. Embedded host: another command holds the character, the player's own
+     * enchant is in progress, or the game's packet rate limit dropped the command's packet. Headless host: another
+     * operation is in flight in the session.
+     */
     CHARACTER_BUSY,
 
-    /** A problem only, final: the outcome cannot be determined, so the command is never sent again. */
+    /**
+     * A problem only, final: a material may be spent (a refusal after the spend, a crash, a lost reply), so the command
+     * is never sent or run again.
+     */
     OUTCOME_UNKNOWN
 }

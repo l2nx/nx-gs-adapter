@@ -1,18 +1,21 @@
 # Commands - enchant item
 
 > Owner: @n1rmataqq. Issue: [l2nx/nx-gameservers#88](https://github.com/l2nx/nx-gameservers/issues/88). Design
-> approved 2026-12-10.
+> approved 2026-12-10; execution through the client's packets, in the game and out of it -
+> [l2nx/nx-gameservers#325](https://github.com/l2nx/nx-gameservers/issues/325), approved 2026-12-19.
 >
 > Counterparts: `nx-gameservers/docs/specs/088-item-enchant.md` (platform endpoints `POST /commands/items/enchant` and
 > `/commands/items/enchant-check`, permission, rate limits, the `gs_items` write of the reply),
 > `nx-gameservers/docs/specs/089-owner-verification.md` (when the platform sends `ownerVerified = true`), the reference
-> host's own enchant doc (engine service, receipt resolver), and `nx-pulse/docs/specs/001-headless-sessions/` (the
-> headless executor: the enchant stage per client profile, packets, inventory mirror).
+> host's own enchant doc (its steps and refusals on the packet path), and `nx-pulse/docs/specs/001-headless-sessions/`
+> (the headless executor: the enchant stage per client profile, packets, inventory mirror).
 >
 > Related: [`spec.md`](spec.md) (rail: `OwnerVerified`, `initiator`, `COMMAND_EXPIRED`, `UNSUPPORTED_COMMAND`, R29
 > bans), [`../040-command-receipts.md`](../040-command-receipts.md), [`../038-app-offline-sessions.md`](../038-app-offline-sessions.md)
 > (app settings file and snapshot), [`../041-settings-sync.md`](../041-settings-sync.md),
-> [`change-character-class.md`](change-character-class.md) (the model of an out-of-game command with receipts).
+> [`change-character-class.md`](change-character-class.md) (an out-of-game command with receipts), the capability
+> [`command-scenarios`](../../../openspec/specs/command-scenarios/spec.md) (which packets the command sends and how the
+> replies are read).
 
 ## Summary
 
@@ -22,17 +25,19 @@ enchant now, with the chance without a support item and with each support item s
 host answers with the engine's own applicability check, so the platform never repeats an engine rule (R5, R6). `EnchantItemCommand` performs one enchant attempt and answers its
 outcome: success with the new enchant level, or a failure with what the failure did to the item (`DESTROY`, `RESET`,
 `DECREASE`, `RETAIN`), the items received (crystals) and the item rows after the attempt (R1-R4). The outcome is
-exactly what the game client would get: the host runs the same engine code the client's enchant request runs (R9).
+exactly what the game client would get: the command is played as the client's own packets into the game's own handlers
+(R9).
 
-An embedded host enchants a character that is out of the game: it takes the character's offline lock, loads the
-character without placing it in the world, runs the engine's enchant and stores the result (R8); a character in the
-game or in an app session is refused (`CHARACTER_ONLINE`). A headless host (nx-pulse) enchants through the game
-protocol in the character's headless session, the way the client does (R12). Every refusal comes before anything is
-spent (R10). A retry with the same `idempotencyKey` never enchants twice: the embedded host answers from its receipt,
-the headless host deduplicates by `Correlation-Id` (R11). An embedded server offers the feature through
+An embedded host enchants a character in the game whose client speaks protocol 557, and a character out of the game,
+which it loads for the one command without placing it in the world (R8). A client of another protocol, an offline store
+and an app session are refused (`CHARACTER_ONLINE`). A headless host (nx-pulse) sends the same packets in the
+character's headless session (R12). A refusal means that nothing was spent (R10). When the game refused after it spent
+a material, or the host crashed in the middle, the answer is `OUTCOME_UNKNOWN` and the command never runs again. A retry
+with the same `idempotencyKey` never enchants twice: the embedded host answers from its receipt, the headless host
+deduplicates by `Correlation-Id` (R11). An embedded server offers the feature through
 `app.character.item-enchant.enabled`, off by default (R13), and may charge a fee per attempt
-(`app.character.item-enchant.attempt-fee.*`): taken with the attempt whatever its outcome, refused with
-`INSUFFICIENT_FEE` before anything is spent when the character cannot pay it (R16).
+(`app.character.item-enchant.attempt-fee.*`): checked before the attempt (`INSUFFICIENT_FEE`) and charged after its
+outcome, whatever that is, never for a refusal or an unknown outcome (R16).
 
 ```mermaid
 sequenceDiagram
@@ -46,19 +51,27 @@ sequenceDiagram
 
 ```mermaid
 flowchart TB
-    cmd["EnchantItemCommand"] --> gates{"deadline, enabled, receipt, offline lock, bans"}
+    cmd["EnchantItemCommand"] --> gates{"deadline, receipt, enabled"}
     gates -->|refused| problem["CommandProblem + reason, nothing spent"]
-    gates -->|passed| checks{"item, materials, expected state, item lock, engine check, fee, under one lock"}
+    gates -->|passed| who{"in the game with a 557 client?"}
+    who -->|yes| queue["the turn among the player's packets"]
+    who -->|no, out of the game| load["load without placing in the world"]
+    who -->|other client, store, app session| problem
+    queue --> checks{"named items, expected level, fee, deadline, under one lock"}
+    load --> checks
     checks -->|refused| problem
-    checks -->|passed| claim["receipt claim with the pre-state"]
-    claim --> engine["engine enchant: the client path's code, the fee charged right before the scroll is spent (R16)"]
-    engine --> result["EnchantItemResult, recorded in the receipt"]
+    checks -->|passed| claim["receipt claim"]
+    claim --> packets["the client's packets into the game's handlers"]
+    packets -->|refused, materials intact| problem
+    packets -->|refused, a material is gone, or a failure| unknown["OUTCOME_UNKNOWN, the receipt stays open"]
+    packets -->|outcome| fee["the fee of the attempt (R16)"]
+    fee --> result["EnchantItemResult, recorded in the receipt"]
 ```
 
 ## Problem
 
-A player without access to the game client wants to enchant an item of their character from the app. In the game the
-player opens the enchant window with a scroll, puts the item (and, if wanted, a support item), sees the chance and
+A player wants to enchant an item of their character from the app, without the game client or next to it. In the game
+the player opens the enchant window with a scroll, puts the item (and, if wanted, a support item), sees the chance and
 confirms. The app needs the same action: a list of what the scroll can enchant, then the attempt.
 
 Which items are enchant scrolls and enchant support items on a server, and what each enchants in general, is reference
@@ -177,38 +190,54 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   `CommandProblem.extensions`, from the closed enum `EnchantItemRefusalReason` (table below), one enum for the family.
   It is a separate enum from `ClassChangeRefusalReason` and `TeleportRefusalReason`: enchant shares only some codes with
   them.
-- [host rule] R8. Embedded host execution: no character in the world. The host takes the character's mutation lock for
-  offline characters (the one the app-session start, the revive and the class change take), loads the out-of-game
-  character without placing it in the world, runs the enchant, stores the character and discards the loaded object. A
-  character in the game with a client, in an offline store or in an app session (running or waiting for its restore)
-  is `CHARACTER_ONLINE`; the lock held by another command is `CHARACTER_BUSY`. Nothing stays in the world between two
-  commands: enchant has no state between attempts.
-- [host rule] R9. One engine path. The enchant MUST be the engine's own enchant code, the same code the client's enchant
-  request runs: the host extracts the body of its enchant packet handlers into one engine service, the client packets
-  and the command handler both call it, and the order of checks, spends and the roll stays as it is on the client
-  path. Its side effects (achievements and listeners, announcements, enchant skills of the item, the enchant log) run
-  inside that service; what needs a client (a packet to send) is a no-op without one. The command handler adds only
-  the lock, the receipt and the mapping of the engine's outcome; it never calls the scroll's spend or the item's
-  destruction itself. `CheckEnchantItemCommand` calls the same service's pre-attempt check and chance calculation,
-  without a roll, for every item of the character, and for each target with every support item stack it holds.
-- [host rule] R10. Every refusal comes before anything is spent. Every data check of the command (the item and the
-  materials present and owned, their templates, `expectedEnchantLevel`, the item lock, the engine's pre-attempt check)
-  runs under the same inventory lock as the attempt, so a second command racing the first sees the first one's result
-  (`ITEM_CHANGED`), never the state before it. The engine's pre-attempt check runs before the attempt, so an engine
-  refusal after the scroll is spent is unreachable for honest input.
+- [host rule] R8. Embedded host execution: in the game and out of it (owner, 2026-12-19).
+  - **In the game, a client of protocol 557:** the command takes its turn among the packets of that client, so it never
+    crosses the player's own. The player sees the outcome and the new inventory in the client; the enchant windows the
+    player did not open stay hidden.
+  - **Out of the game:** the host loads the character for the one command without placing it in the world, behind a
+    client of the same protocol without a connection, then stores and discards it. Nothing stays in the world between
+    two commands: enchant has no state between attempts.
+  - Both hold the character's mutation lock, the one the app-session start, the revive and the class change take.
+  - `CHARACTER_ONLINE`: a client of another protocol, an offline store, an app session (running or waiting for its
+    restore).
+  - `CHARACTER_BUSY`: nothing was spent and a new attempt may pass. The lock is held by another command; the turn did
+    not come in time or the player left before it; the player's own enchant is in progress; the game's packet rate limit
+    dropped the command's packet (the player's own attempts count towards it).
+  - `CheckEnchantItemCommand` answers in the same two cases, so the targets are shown exactly where the attempt is
+    taken.
+- [host rule] R9. One path with the client. The host MUST play the client's own packets into the game's own packet
+  handlers: use the scroll, put the item, put the support item when one is named, enchant. Which packets to send and how
+  to read the replies is `EnchantItemScenario` of `l2-protocol-game-p557-mapper`
+  ([`command-scenarios`](../../../openspec/specs/command-scenarios/spec.md)), one scenario for embedded and headless
+  hosts. The checks, the order of spends, the roll and the side effects (achievements and listeners, announcements,
+  enchant skills of the item, the enchant log) are the handlers'; the command repeats none of them. It decides only what
+  a handler cannot know: that the named items are the ones in the inventory (a packet carries an instance id alone, and
+  the item-use request uses whatever it names), the app fee, the receipt and the deadline, and the mapping of the
+  replies into `EnchantItemResult`. `CheckEnchantItemCommand` sends no packet: it calls the engine's pre-attempt check
+  and chance calculation, without a roll, for every item of the character, and for each target with every support item
+  stack it holds.
+- [host rule] R10. A refusal means that nothing was spent. The command's own checks (the item and the materials present
+  and owned, their templates, `expectedEnchantLevel`, the fee) run before the claim under the inventory lock, held until
+  the reply, so a second command racing the first sees the first one's result (`ITEM_CHANGED`), never the state before
+  it. The game's handlers refuse after the claim, and a game can refuse after it has already spent the scroll, so the
+  host compares the counts of the scroll and the support item with those before the packets: unchanged - the reason,
+  fewer - `OUTCOME_UNKNOWN` (R11).
 - R11. Idempotency and deadline.
   - An embedded host records the outcome under `idempotencyKey` in the command receipts store
-    ([`040`](../040-command-receipts.md)): a claim with the pre-state (the item's level and template, the counts of the
-    scroll, support item and crystal stacks) before the engine call, the result after it. A retry with the same key
-    answers the recorded result (replay). After a crash the host's resolver compares the live state with the pre-state:
-    a state that tells the outcome settles the receipt with it, an ambiguous one settles `OUTCOME_UNKNOWN`, final.
+    ([`040`](../040-command-receipts.md)): a claim before the first packet, the result after the attempt. A retry with
+    the same key answers the recorded result (replay). A refusal after a material was spent, a failure of a handler, a
+    lost reply and a crash answer `OUTCOME_UNKNOWN`: the receipt stays open, a retry answers the same, and the command
+    never runs again. No resolver settles the receipt and the claim holds no pre-state: the rows do not prove how a roll
+    ended. The claim names the item and the materials for the person who looks into it; the platform gets the state of
+    the item from db-sync. An open receipt does not hold the character's other commands.
   - A headless host keeps no outcome store: it deduplicates a redelivered record by its `Correlation-Id`, and the
     platform never sends one `idempotencyKey` twice: it answers a player's retry from its own command audit
     ([`teleport-character.md`](teleport-character.md) R9). A session that ends after the enchant request reached the
     game answers `OUTCOME_UNKNOWN`.
-  - The deadline is checked only before the host acts (an embedded host: on pickup and again right before the claim;
-    a headless host: before the first packet). Once the attempt may have started, the host answers the real outcome
-    even past the deadline, never `COMMAND_EXPIRED`: "expired" would invite a retry that spends a second scroll.
+  - The deadline is checked only before the host acts (an embedded host: on pickup and again right before the claim,
+    since the turn and the load take time; a headless host: before the first packet). Once the attempt may have started,
+    the host answers the real outcome even past the deadline, never `COMMAND_EXPIRED`: "expired" would invite a retry
+    that spends a second scroll.
 - R12. Headless host (nx-pulse). The headless host enchants in the character's headless session through the
   game protocol, as the client does: put the item (and support item), read the chance the server discloses, confirm,
   read the result. Before every packet it checks its inventory mirror of the character: a mirror not loaded or not
@@ -238,12 +267,15 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   travels as `character.itemEnchant.attemptFee` (`FeeSettings`, [`041`](../041-settings-sync.md) R11), `null` from a
   host whose adapter predates it (no fee), so the app shows the price before the attempt.
 
-- [host rule] R14. Bans ([`spec.md`](spec.md) R29). An embedded host refuses a character with an active in-game BAN or
-  JAIL with `FORBIDDEN` and `CHARACTER_BANNED` / `CHARACTER_JAILED`, BAN before JAIL, on both commands. A headless host
-  acts as the player's client and the game server applies its own rules: a banned account never enters the world
-  (`NO_HEADLESS_SESSION`).
-- R15. `ownerVerified` ([`spec.md`](spec.md) R28). An embedded host relaxes only the device-bound item lock
-  with it: an item under a device-bound lock is `ITEM_LOCKED` unless `ownerVerified = true`. The platform sends `true`
+- [host rule] R14. Bans ([`spec.md`](spec.md) R29). An embedded host refuses a character out of the game with an active
+  in-game BAN or JAIL with `FORBIDDEN` and `CHARACTER_BANNED` / `CHARACTER_JAILED`, BAN before JAIL, on both commands.
+  In the game the client's own rules hold: a banned character is not there, and the handlers judge a jailed one. A
+  headless host acts as the player's client and the game server applies its own rules: a banned account never enters the
+  world (`NO_HEADLESS_SESSION`).
+- R15. `ownerVerified` ([`spec.md`](spec.md) R28). With `true` an embedded host opens the device-bound item lock where
+  the game's handler checks it, for this character and only for the packets of the command; the player's own packets are
+  checked as always. With `false` the handler's check holds and the answer is `ITEM_LOCKED`, named after the handler
+  refused: the host has no lock check of its own (owner, 2026-12-19). The platform sends `true`
   only after its fresh owner verification, which it runs only when its replica shows a device-bound item lock on the
   character (`nx-gameservers/docs/specs/089-owner-verification.md`). A headless host ignores the field: the game server
   judges the lock against the session's own client, and the platform sends `false` to it without a verification.
@@ -252,40 +284,40 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 - [host rule] R16. Attempt fee ([`038`](../038-app-offline-sessions.md) R31). With
   `app.character.item-enchant.attempt-fee.enabled = true` an embedded host takes `itemTemplateCount` of
   `itemTemplateId` from the character for every attempt, whatever its outcome (a destroyed item pays as a success
-  does). The fee is checked under the inventory lock with the other data checks (R10), counting what the attempt itself
-  spends of the same template (the scroll or the support item when the fee item is one of them): not enough is
-  `INSUFFICIENT_FEE` before the claim, nothing spent, with the extension `appFee` (the
-  fee the command asked for as a `Fee` object, from the rules it read; key of `EnchantItemRefusal`). It is charged after the claim, at
-  the moment the attempt becomes irreversible: right before the engine spends the scroll, in the same unit of work, so
-  an engine refusal before that point charges nothing. The receipt's pre-state holds the count of the fee stack and the
-  result holds the charge (`appFee`), so the resolver proves it by the stack's delta like the scroll's. A fee item the host does
-  not know or that is not stackable (038 R31) refuses the attempt with `FEATURE_DISABLED` and one ERROR per rules
-  version; the attempt never runs without its fee. `CheckEnchantItemCommand` charges nothing and does not refuse for
+  does). The fee is checked before the claim, under the inventory lock with the other checks (R10), counting what the
+  attempt itself spends of the same template (the scroll or the support item when the fee item is one of them): not
+  enough is `INSUFFICIENT_FEE`, nothing spent, with the extension `appFee` (the fee the command asked for as a `Fee`
+  object, from the rules it read; key of `EnchantItemRefusal`). It is charged after the outcome, for the attempt made
+  (owner, 2026-12-19): a refusal and an unknown outcome charge nothing. The inventory lock is held from the check to the
+  charge, so the fee cannot leave in between. A charge that still fails leaves the attempt free: the result has
+  `appFee = null` and the host raises an alert. A crash between the attempt and the charge loses the fee, never the
+  player's item. A fee item the host does not know or that is not stackable (038 R31) refuses the attempt with
+  `FEATURE_DISABLED` and one ERROR per rules version. `CheckEnchantItemCommand` charges nothing and does not refuse for
   the fee: the app knows the fee from the snapshot. A headless host charges no fee: the game server's own client path
   has none.
 
 ### Reason codes
 
-| Reason                  | Command | When                                                                                                                                                                             | Status                          |
-| ----------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `ITEM_NOT_FOUND`        | Enchant | The character has no item `itemId`                                                                                                                                               | `NOT_FOUND`                     |
-| `MATERIAL_NOT_FOUND`    | both    | The character has no scroll or support item with that id, its template is not the one named, or it is not an enchant scroll / enchant support item                               | `NOT_FOUND`                     |
-| `ITEM_CHANGED`          | Enchant | The item's template or enchant level is not `itemTemplateId` / `expectedEnchantLevel`                                                                                            | `INVALID_STATE`                 |
-| `SCROLL_NOT_APPLICABLE` | Enchant | The engine's pre-attempt check refuses: grade, item type, the scroll's level window, a chance of `0`, a support item that does not fit — whatever the engine's own check refuses | `INVALID_STATE`                 |
-| `CHARACTER_ONLINE`      | both    | Embedded host: the character is in the game, in an offline store or in an app session (running or waiting for its restore)                                                       | `INVALID_STATE`                 |
-| `NO_HEADLESS_SESSION`   | both    | Headless host: the character has no headless session, or it ended before the enchant request reached the game                                                                    | `INVALID_STATE`                 |
-| `STORE_OR_TRADE_OPEN`   | Enchant | Headless host: the engine refuses because a trade or a store of the character is open                                                                                            | `INVALID_STATE`                 |
-| `ACTIONS_DISABLED`      | Enchant | The engine refuses because the character cannot act: it logged out dead or with a stun, sleep or paralysis that is restored with it                                              | `INVALID_STATE`                 |
-| `ITEM_LOCKED`           | Enchant | The item carries a device-bound lock and `ownerVerified` is `false` (R15)                                                                                                        | `FORBIDDEN`                     |
-| `INSUFFICIENT_FEE`      | Enchant | Embedded host: the character does not hold the attempt fee on top of what the attempt itself spends of the same item (R16); extension `appFee`                                   | `INVALID_STATE`                 |
-| `FEATURE_DISABLED`      | both    | Embedded host: `app.character.item-enchant.enabled = false`; on `EnchantItemCommand` also an attempt fee whose item the host does not know or that is not stackable (R16)        | `INVALID_STATE`                 |
-| `CHARACTER_BANNED`      | both    | Active in-game ban (R14)                                                                                                                                                         | `FORBIDDEN`                     |
-| `CHARACTER_JAILED`      | both    | Jailed (R14)                                                                                                                                                                     | `FORBIDDEN`                     |
-| `CHARACTER_BUSY`        | both    | The character's lock is held by another command (embedded), or another operation is in flight in the session (headless)                                                          | `INVALID_STATE`                 |
-| `OUTCOME_UNKNOWN`       | Enchant | The outcome cannot be determined: an ambiguous recovery of the receipt, or a headless session lost after the request (R11)                                                       | `INTERNAL_ERROR`                |
-| `COMMAND_EXPIRED`       | both    | `deadline` passed before the host acted (R11)                                                                                                                                    | rail ([`spec.md`](spec.md) R23) |
-| `VALIDATION_FAILED`     | both    | A malformed payload (R2, R5); no reason                                                                                                                                          | rail                            |
-| `UNSUPPORTED_COMMAND`   | both    | A host without a handler, or a headless client profile whose enchant stage is not closed (R12)                                                                                   | rail                            |
+| Reason                  | Command | When                                                                                                                                                                                                                      | Status                          |
+| ----------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `ITEM_NOT_FOUND`        | Enchant | The character has no item `itemId`                                                                                                                                                                                        | `NOT_FOUND`                     |
+| `MATERIAL_NOT_FOUND`    | both    | The character has no scroll or support item with that id, its template is not the one named, or it is not an enchant scroll / enchant support item                                                                        | `NOT_FOUND`                     |
+| `ITEM_CHANGED`          | Enchant | The item's template or enchant level is not `itemTemplateId` / `expectedEnchantLevel`                                                                                                                                     | `INVALID_STATE`                 |
+| `SCROLL_NOT_APPLICABLE` | Enchant | The game does not accept the item or the support item: grade, item type, the scroll's level window, a chance of `0` — whatever its own check refuses, or a refusal it does not explain                                    | `INVALID_STATE`                 |
+| `CHARACTER_ONLINE`      | both    | Embedded host: in the game with a client of a protocol other than 557, in an offline store or in an app session (running or waiting for its restore)                                                                      | `INVALID_STATE`                 |
+| `NO_HEADLESS_SESSION`   | both    | Headless host: the character has no headless session, or it ended before the enchant request reached the game                                                                                                             | `INVALID_STATE`                 |
+| `STORE_OR_TRADE_OPEN`   | Enchant | The game refuses because a store of the character is open (embedded host: a character in the game) or a trade (headless host)                                                                                             | `INVALID_STATE`                 |
+| `ACTIONS_DISABLED`      | Enchant | The game refuses because the character cannot act: dead, stunned, asleep or paralysed, in the game or logged out so                                                                                                       | `INVALID_STATE`                 |
+| `ITEM_LOCKED`           | Enchant | The game's handler refuses an item under a device-bound lock and `ownerVerified` is `false` (R15)                                                                                                                         | `FORBIDDEN`                     |
+| `INSUFFICIENT_FEE`      | Enchant | Embedded host: the character does not hold the attempt fee on top of what the attempt itself spends of the same item (R16); extension `appFee`                                                                            | `INVALID_STATE`                 |
+| `FEATURE_DISABLED`      | both    | Embedded host: `app.character.item-enchant.enabled = false`; on `EnchantItemCommand` also an attempt fee whose item the host does not know or that is not stackable (R16)                                                 | `INVALID_STATE`                 |
+| `CHARACTER_BANNED`      | both    | Active in-game ban; embedded host: a character out of the game (R14)                                                                                                                                                      | `FORBIDDEN`                     |
+| `CHARACTER_JAILED`      | both    | Jailed; embedded host: a character out of the game (R14)                                                                                                                                                                  | `FORBIDDEN`                     |
+| `CHARACTER_BUSY`        | both    | Embedded host: the lock is held by another command, the turn did not come, the player's own enchant is in progress or the game's packet rate limit dropped the packet (R8); headless host: another operation is in flight | `INVALID_STATE`                 |
+| `OUTCOME_UNKNOWN`       | Enchant | The outcome cannot be determined: a refusal after a material was spent, a failure or a crash after the claim, or a headless session lost after the request (R11)                                                          | `INTERNAL_ERROR`                |
+| `COMMAND_EXPIRED`       | both    | `deadline` passed before the host acted (R11)                                                                                                                                                                             | rail ([`spec.md`](spec.md) R23) |
+| `VALIDATION_FAILED`     | both    | A malformed payload (R2, R5); no reason                                                                                                                                                                                   | rail                            |
+| `UNSUPPORTED_COMMAND`   | both    | A host without a handler, or a headless client profile whose enchant stage is not closed (R12)                                                                                                                            | rail                            |
 
 The `rail` rows are `CommandStatus` values the command rail answers with ([`spec.md`](spec.md) R23), not constants of
 the reason enum. A missing character is `NOT_FOUND` without a reason code, as for every command; `ITEM_NOT_FOUND` and
@@ -301,18 +333,21 @@ final and never resends the command.
 | Failure with a regular scroll, the item gives crystals       | `DESTROY`, `enchantLevel = null`, crystals in `received`, the crystal stack in `items`, the item in `deletedItemIds` |
 | Failure with a blessed scroll, the server saves a level      | `RESET`, `enchantLevel` the saved level, not necessarily `0`                                                         |
 | Failure with a safe scroll                                   | `RETAIN`, `enchantLevel = previousEnchantLevel`                                                                      |
-| Item outside the scroll's level window                       | Not a target of the list; the attempt is `SCROLL_NOT_APPLICABLE` before anything is spent                            |
+| Item outside the scroll's level window                       | Not a target of the list; the game refuses the attempt with `SCROLL_NOT_APPLICABLE`, nothing spent                   |
 | The last scroll of the stack                                 | Its id in `deletedItemIds`                                                                                           |
 | An equipped item destroyed                                   | The engine unequips it as on the client path; the item's skills and the character's stats follow the same code       |
 | Double click: two commands with two keys on one item         | The second sees the first's result under the lock: `ITEM_CHANGED`; one roll                                          |
 | Retry with the same `idempotencyKey` after the outcome       | Embedded host: the recorded result; headless host: never reaches it, the platform answers from its audit             |
-| Crash between the scroll spend and the result                | The resolver settles from the live state against the pre-state; ambiguous: `OUTCOME_UNKNOWN`                         |
+| Crash between the claim and the result                       | The receipt stays open: every retry answers `OUTCOME_UNKNOWN`, the command never runs again                          |
 | Headless: the player logs into the client during the attempt | The headless session is kicked: after the enchant request `OUTCOME_UNKNOWN`, before it `NO_HEADLESS_SESSION`         |
 | A server build without the handler                           | `UNSUPPORTED_COMMAND`; the snapshot has no `character.itemEnchant` group, the app hides the action                   |
 | `deadline` passes after the host acted                       | The real outcome, late; never `COMMAND_EXPIRED`                                                                      |
-| Fee on, the attempt fails and destroys the item              | The fee is spent all the same: it is the price of the attempt (R16)                                                  |
+| The game refuses, but the scroll is gone                     | `OUTCOME_UNKNOWN`, no fee; the receipt stays open                                                                    |
+| The player in the game enchants at the same moment           | `CHARACTER_BUSY`, nothing spent; a new attempt takes a new key                                                       |
+| A trade of the player in the game is open                    | No refusal: using the scroll cancels it, as with the client                                                          |
+| Fee on, the attempt fails and destroys the item              | The fee is charged all the same: it is the price of the attempt (R16)                                                |
 | Fee on, the character holds the scroll but not the fee       | `INSUFFICIENT_FEE` before the claim; nothing spent                                                                   |
-| Crash between the fee charge and the result                  | The resolver proves the fee and the scroll by their stacks' deltas against the pre-state, as for the scroll alone    |
+| Crash between the attempt and the fee charge                 | `OUTCOME_UNKNOWN`; the fee is not taken, then or later                                                               |
 
 ## Technical design
 
@@ -343,19 +378,20 @@ A refusal reply: `status = INVALID_STATE`, `problem.extensions.reason = "ITEM_CH
 
 ### Embedded host semantics (summary)
 
-Order: wire validation → `COMMAND_EXPIRED` → receipt replay (R11) → `FEATURE_DISABLED` → the offline lock
-(`CHARACTER_ONLINE`, `CHARACTER_BUSY`) → load without placing in the world → `CHARACTER_BANNED` / `CHARACTER_JAILED`
-→ under the inventory lock: `ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND`, `ITEM_CHANGED`, the engine's own checks with
-`ITEM_LOCKED` and `SCROLL_NOT_APPLICABLE` → the fee item check (`FEATURE_DISABLED`) and `INSUFFICIENT_FEE` (R16) →
-deadline again → receipt claim with the pre-state → the engine's enchant, the fee charged right before the scroll is
-spent →
-receipt result → store, discard, `requestNow` of the touched items and the character. The order inside the engine's
-checks is the engine's; the handler only maps them.
+Order: wire validation → `COMMAND_EXPIRED` → receipt replay (R11) → `FEATURE_DISABLED` → the turn among the player's
+packets, or the load without placing in the world (`CHARACTER_ONLINE`, `CHARACTER_BUSY`, `CHARACTER_BANNED` /
+`CHARACTER_JAILED`) → under the inventory lock: receipt replay again, `ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND`,
+`ITEM_CHANGED` → the fee item check (`FEATURE_DISABLED`) and `INSUFFICIENT_FEE` (R16) → deadline again → receipt claim →
+the scenario's packets, with the game's own refusals (`SCROLL_NOT_APPLICABLE`, `ACTIONS_DISABLED`,
+`STORE_OR_TRADE_OPEN`, `ITEM_LOCKED`, `CHARACTER_BUSY`) and the comparison of the materials after one (R10) → the fee of
+the attempt → store of a character out of the game, the item rows, receipt result, `requestNow` of the touched items and
+the character.
 
-Every engine gate of the client path stays where it is: the character state checks (actions disabled, online, store or
-trade open, the device-bound item lock) are false by construction for a character out of the world, except the item
-lock; ownership and enchantability of the item, the scroll's applicability and a chance above `0`, the level caps, the
-step and what a failure does are the engine's own code, never repeated by the handler or the platform.
+Every gate of the client path stays in the game's handlers: the character state checks (actions disabled, store open,
+the device-bound item lock), ownership and enchantability of the item, the scroll's applicability and a chance above
+`0`, the level caps, the step and what a failure does. Neither the command nor the platform repeats them. A handler that
+asks whether the character is online must also admit the one loaded for a command, which stays offline for everyone
+else.
 
 ### Fit for HighFive and Essence
 
@@ -375,24 +411,26 @@ on the player's behalf.
   expected level, support pair, `requestId`), their timing (parallel requests, retries) and their rate.
 - **What holds:** the platform authorizes the owner (owned characters only, checked on every request, no linked
   characters) and limits the rate; the host's commands consumer requires a user initiator (owner scope); the host checks
-  that every named instance belongs to the character and re-validates the payload; every check and the attempt run
-  under one lock (R10), so parallel requests cannot enchant a stale level; the roll and every game rule are the
-  engine's (R9); a retry never rolls twice (R11); bans hold (R14); the device-bound item lock is relaxed only with the
-  platform's fresh owner verification (R15). Enchanting in series is a game mechanic: allowed, bounded by the rate
-  limit.
+  that every named instance belongs to the character and re-validates the payload; the packets are built by the
+  scenario from the checked fields, never taken from the request; the checks and the attempt run under one lock (R10),
+  so parallel requests cannot enchant a stale level; the roll and every game rule are the game's (R9); a retry never
+  rolls twice (R11), also after a connection cut to hide a spend; bans hold (R14); the device-bound item lock opens only
+  with the platform's fresh owner verification and only for the command's packets (R15). Enchanting in series is a game
+  mechanic: allowed, bounded by the rate limit.
 - **Headless risk:** a packet built on a stale mirror would make the game server punish the player's account; the
   mirror gate refuses before the first packet (R12).
 - **Out of scope:** another local OS account, local admin, malware under the player's account, a compromised signing
   key, a captured platform or host node.
-- **Baseline:** the game client's own enchant window: the app path offers nothing the client cannot do, with the same
-  engine code and the same outcome.
+- **Baseline:** the game client's own enchant window: the app path offers nothing the client cannot do, through the same
+  handlers, the same packet rate limit and with the same outcome.
 
 ## Rollout
 
 Order: api minor release (both commands, results, `model/` types, the refusal enum, `ItemEnchantSettings` and the key in
 the catalog, and the breaking rename below; in 0.160.0 the attempt fee: `INSUFFICIENT_FEE`, `attemptFee` and its keys); nx-gameservers (endpoints, the reply's item write, the renamed token); the
-embedded host (engine service, handlers, receipt resolver, the key turned on per server in its `l2nx-app.properties`); nx-pulse per client profile once its enchant stage closes. An older host does not know the
-commands and answers `UNSUPPORTED_COMMAND`, and its snapshot has no `character.itemEnchant` group.
+embedded host (handlers, the key turned on per server in its `l2nx-app.properties`); nx-pulse per client profile once
+its enchant stage closes. An older host does not know the commands and answers `UNSUPPORTED_COMMAND`, and its snapshot
+has no `character.itemEnchant` group.
 
 **Breaking (wire): `NOT_IN_GAME` is renamed `NO_HEADLESS_SESSION`** in `TeleportRefusalReason` and
 `AutoHuntRefusalReason`, in the same api release, without a deprecated copy (`CLAUDE.md` › Breaking wire changes). No
@@ -410,20 +448,29 @@ the attribute enchant.
 **api 0.163.0: `safe` on the targets and support options** (owner, 2026-12-13). Additive: a host that has not
 restarted sends no `safe`, read as `null` (unknown), and the app then warns as before.
 
+**Client packets, in the game and out of it** (owner, 2026-12-19): the wire is unchanged, no api release. The scenario
+is in `l2-protocol-game-p557-mapper` 2.2.0; the embedded host takes it in its own release. Before that release no
+receipt of the command may be open on a server: the host no longer settles one by itself.
+
 ## Decisions
 
 - **One command family `item.enchant`, no `item.modification` family** (owner, 2026-12-10): the attribute and life
   stone designs are obsolete and are redone later after this one. Rejected: the `ItemModificationCommand` interface and
   a shared refusal enum for five commands (an interface and an enum without a second consumer).
-- **No app-phantom: offline lock, load without placing, engine call, discard** (owner, 2026-12-10, R8): enchant has no
-  state between attempts, and the out-of-game pattern is already proven by the class change. Rejected: a character held
-  in the world between clicks (needed only by a life stone re-roll; it brought spot pools, idle and supersede ends and
-  their invariants).
-- **One engine service for the packet and the command** (R9): app paths that copied packet logic drifted from the
-  client before. Rejected: a command handler next to the packet with its own copy of the logic.
-- **The engine order stays; the receipt claims a pre-state before the attempt and records the result after** (R11).
-  Rejected: moving the roll before the scroll spend so the receipt could journal the outcome first (it changes the
-  client path too).
+- **The character is enchanted where it is, and loaded for one command when it is out of the game** (owner, 2026-12-10
+  and 2026-12-19, R8): the packet path works the same for both, so the player need not leave the game. Was: a character
+  in the game is always `CHARACTER_ONLINE`. Rejected: a character held in the world between clicks (needed only by a
+  life stone re-roll; it brought spot pools, idle and supersede ends and their invariants).
+- **The command is played as the client's packets** (owner, 2026-12-19, R9): the game's checks are not repeated and
+  cannot drift from the client's. Was: one engine service called by the packet handler and by the command handler.
+  Rejected: that service (the command kept its own order of checks next to the packet and its own recovery), and a
+  command handler with a copy of the packet logic.
+- **After a failure the outcome is unknown, without a recovery from the rows** (owner, 2026-12-19, R11): the rows do not
+  prove how the roll ended, and a retry could spend the materials a second time. Was: a claim with a pre-state and a
+  resolver that compared the live state with it. Rejected: the resolver (a copy of the engine's rules), and moving the
+  roll before the scroll spend so the receipt could journal the outcome first (it changes the client path too).
+- **`ITEM_LOCKED` is the handler's answer** (owner, 2026-12-19, R15): `ownerVerified` is one mechanism for every command
+  played through packets, and whether an action has a lock is the game's to say. Rejected: a lock check in each command.
 - **Applicability from the engine: `CheckEnchantItemCommand`** (R5, R6): the platform never repeats the engine's
   check, and builds without a published enchant catalog work the same. Rejected: platform filters of the targets from a
   catalog (a copy of the engine rule that drifts). Was: no enchant catalog in the gamedata sync at all; since
@@ -455,9 +502,11 @@ restarted sends no `safe`, read as `null` (unknown), and the app then warns as b
   does, as `CheckOfflineFishingCommand`; the platform sends `false`. Rejected: a read command outside the owner scope
   (the consumer would accept a service initiator for a player's character).
 
-- **A fee per attempt, charged whatever the outcome, refused before anything is spent** (owner, 2026-12-11, R16): the
-  fee is the price of the attempt, like the scroll. Rejected: a fee only on success (a destroyed item would make the
-  attempt free) and a fee on `CheckEnchantItemCommand` (a read).
+- **A fee per attempt, checked before it and charged after its outcome, whatever that is** (owner, 2026-12-11 and
+  2026-12-19, R16): the fee is the price of the attempt, like the scroll. Was: charged right before the engine spends
+  the scroll; through packets that moment is out of reach. Rejected: taking the fee first and giving it back on a
+  refusal (a failed refund takes the player's money), a fee only on success (a destroyed item would make the attempt
+  free) and a fee on `CheckEnchantItemCommand` (a read).
 - **No recently-left-game delay for enchant** (owner, 2026-12-11): the app sessions' delay after the character left the
   game (`app.session.recently-left-game-minutes`) does not apply to an enchant attempt.
 - **The check returns every fitting support item with its chance** (owner, 2026-12-12, after the frontend review): the
@@ -468,10 +517,10 @@ restarted sends no `safe`, read as `null` (unknown), and the app then warns as b
 
 ## Out of scope
 
-- Attribute, life stone insert and re-roll, augmentation removal: separate designs after this one, on a shared engine
-  service pattern. The app-phantom session, its spot pools, `OFFLINE_PHANTOM` and its logout reasons went with the old
-  design and are not planned.
+- Attribute, life stone insert and re-roll, augmentation removal: separate designs after this one. The app-phantom
+  session, its spot pools, `OFFLINE_PHANTOM` and its logout reasons went with the old design and are not planned.
 - Multi-enchant (several items in one request).
+- A character in the game with a client of a protocol other than 557: `CHARACTER_ONLINE`.
 - Platform-side target filters from the gd-sync enchant registry: target applicability is `CheckEnchantItemCommand`.
 - Owner verification for user portals other than the one the platform supports today (a limit that existed before
   this feature): an item under a device-bound lock stays `ITEM_LOCKED` there.
@@ -482,6 +531,7 @@ None.
 
 ## Links
 
+- [`command-scenarios`](../../../openspec/specs/command-scenarios/spec.md)
 - [`spec.md`](spec.md), [`catalog.md`](catalog.md), [`change-character-class.md`](change-character-class.md),
   [`teleport-character.md`](teleport-character.md), [`accept-mail.md`](accept-mail.md)
 - [`../038-app-offline-sessions.md`](../038-app-offline-sessions.md), [`../040-command-receipts.md`](../040-command-receipts.md),

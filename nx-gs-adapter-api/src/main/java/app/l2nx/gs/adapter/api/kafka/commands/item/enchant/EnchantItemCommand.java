@@ -9,8 +9,9 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Every refusal comes before anything is spent and carries an {@link EnchantItemRefusal#REASON}. Gson bypasses the
- * constructor, so the host re-validates and refuses a malformed payload with {@code VALIDATION_FAILED}.
+ * A refusal carries an {@link EnchantItemRefusal#REASON} and means that nothing was spent; a refusal of the game after
+ * a material was spent is {@code OUTCOME_UNKNOWN}. Gson bypasses the constructor, so the host re-validates and refuses
+ * a malformed payload with {@code VALIDATION_FAILED}.
  */
 public final class EnchantItemCommand implements OwnerVerified, NxCommand<EnchantItemResult> {
 
@@ -101,7 +102,7 @@ public final class EnchantItemCommand implements OwnerVerified, NxCommand<Enchan
         return supportItemTemplateId;
     }
 
-    /** {@code true} relaxes only the device-bound item lock on an embedded host; a headless host ignores it. */
+    /** {@code true} opens only the device-bound item lock, for this command; a headless host ignores it. */
     @Override
     public boolean isOwnerVerified() {
         return ownerVerified;

@@ -714,9 +714,10 @@ Package `item.enchant`. Full contract, reason-code table, edge flows and threat 
 [`enchant-item.md`](./enchant-item.md).
 
 **Purpose.** One enchant attempt on an item of the character with an enchant scroll and, optionally, an enchant
-support item, by the engine's own enchant code (the client path's). An embedded host runs it on the character loaded
-out of the world under its offline lock and refuses a character in the game or in an app session; a headless host runs
-it in the character's headless session through the game protocol. Every refusal comes before anything is spent.
+support item, played as the client's own packets into the game's own handlers. An embedded host runs it for a character
+in the game whose client speaks protocol 557 and for a character out of the game, loaded for the one command; a client
+of another protocol, an offline store and an app session are refused. A headless host runs it in the character's headless
+session. A refusal means that nothing was spent; a refusal after a material was spent, or a crash, is `OUTCOME_UNKNOWN`.
 Owner-scoped: the player is `initiator.userId`. Idempotent by `idempotencyKey` (embedded host: command receipts,
 [`040`](../040-command-receipts.md); headless host: the platform never resends a key).
 
@@ -803,10 +804,11 @@ Package `item.attribute`. Full contract, reason-code table, stop reasons, edge f
 [`enchant-item-attribute.md`](./enchant-item-attribute.md).
 
 **Purpose.** Up to `count` attribute enchant attempts in a row on an item of the character with one attribute stone
-stack, by the engine's own attribute code (the client path's); the host stops by itself at the stone's cap, when the
+stack, played as the client's own packets into the game's own handlers; the batch ends at the stone's cap, when the
 stones or the attempt fee run out, or after `count` attempts. A failed attempt spends its stone and never lowers the
-attribute. Embedded host: the character loaded out of the world under its offline lock; headless host: the game
-protocol in the headless session. Every refusal comes before anything is spent. Owner-scoped: the player is
+attribute. Embedded host: a character in the game whose client speaks protocol 557, or one out of the game, loaded for
+the one command; headless host: the game protocol in the headless session. A refusal means that nothing was spent; a
+refusal after stones were spent, or a crash, is `OUTCOME_UNKNOWN`. Owner-scoped: the player is
 `initiator.userId`. Idempotent by `idempotencyKey` (embedded host: command receipts, [`040`](../040-command-receipts.md);
 headless host: the platform never resends a key).
 
@@ -828,19 +830,19 @@ headless host: the platform never resends a key).
 
 **Result** (`EnchantItemAttributeResult`)
 
-| Field            | Type                         | Notes                                                                                     |
-| ---------------- | ---------------------------- | ----------------------------------------------------------------------------------------- |
-| `attribute`      | `Attribute`                  | The attribute raised on the item (an armor gets the stone's opposite)                     |
-| `previousPower`  | `int`                        | Its power before the batch, `0` when the item did not carry it                            |
-| `power`          | `int`                        | Its power after the batch, `>= previousPower`                                             |
-| `successCount`   | `int`                        | Attempts that succeeded                                                                   |
-| `failCount`      | `int`                        | Attempts that failed; the total is `1..count`                                             |
-| `stopReason`     | `AttributeEnchantStopReason` | `LIMIT_REACHED` > `COUNT_DONE` > `STONES_EXHAUSTED` > `INSUFFICIENT_FEE` when several hold |
-| `received`       | `List<ReceivedItem>`         | `{itemTemplateId, count}` the batch gave; normally empty                                  |
-| `items`          | `List<ItemDbDto>`            | Rows after the batch of the items it changed (item, stone remainder, fee remainder)       |
-| `deletedItemIds` | `List<Long>`                 | Instances it deleted (exhausted stone or fee stacks)                                      |
-| `appFee`         | `Fee?`                       | The app's fee summed over every attempt; `null` when none was taken                       |
-| `observedAt`     | `Instant`                    | Host time of the rows, ordered against CDC rows (newest wins)                             |
+| Field            | Type                         | Notes                                                                                             |
+| ---------------- | ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| `attribute`      | `Attribute`                  | The attribute raised on the item (an armor gets the stone's opposite)                             |
+| `previousPower`  | `int`                        | Its power before the batch, `0` when the item did not carry it                                    |
+| `power`          | `int`                        | Its power after the batch, `>= previousPower`                                                     |
+| `successCount`   | `int`                        | Attempts that succeeded                                                                           |
+| `failCount`      | `int`                        | Attempts that failed; the total is `1..count`                                                     |
+| `stopReason`     | `AttributeEnchantStopReason` | `COUNT_DONE` > `STONES_EXHAUSTED` > `INSUFFICIENT_FEE`; `LIMIT_REACHED` when the cap cut it short |
+| `received`       | `List<ReceivedItem>`         | `{itemTemplateId, count}` the batch gave; normally empty                                          |
+| `items`          | `List<ItemDbDto>`            | Rows after the batch of the items it changed (item, stone remainder, fee remainder)               |
+| `deletedItemIds` | `List<Long>`                 | Instances it deleted (exhausted stone or fee stacks)                                              |
+| `appFee`         | `Fee?`                       | The app's fee summed over every attempt; `null` when none was taken                               |
+| `observedAt`     | `Instant`                    | Host time of the rows, ordered against CDC rows (newest wins)                                     |
 
 **Errors.** A missing character is `NOT_FOUND` without a reason. A refusal carries `extensions.reason`
 (`EnchantItemAttributeRefusal.REASON`) from the closed enum `EnchantItemAttributeRefusalReason`: `ITEM_NOT_FOUND` (also

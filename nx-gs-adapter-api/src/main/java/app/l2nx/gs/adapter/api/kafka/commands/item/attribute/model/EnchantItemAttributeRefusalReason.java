@@ -23,19 +23,22 @@ public enum EnchantItemAttributeRefusalReason {
     /** No stone with that id, a different template than named, or not an attribute stone. */
     MATERIAL_NOT_FOUND,
 
-    /** The engine's pre-attempt check refuses the pair, the cap already reached included. */
+    /** The game refuses the pair, the cap already reached included. */
     STONE_NOT_APPLICABLE,
 
-    /** Embedded host: in the game, in an offline store or in an app session. */
+    /**
+     * Embedded host: in the game with a client of a protocol other than 557, in an offline store or in an app session
+     * (running or waiting for its restore).
+     */
     CHARACTER_ONLINE,
 
     /** Headless host: no headless session, or it ended before the attribute request reached the game. */
     NO_HEADLESS_SESSION,
 
-    /** A trade or a store of the character is open. */
+    /** A store of the character is open in the game; on a headless host also a trade. */
     STORE_OR_TRADE_OPEN,
 
-    /** The character cannot act: it logged out dead or with a stun, sleep or paralysis restored with it. */
+    /** The character cannot act: dead, stunned, asleep or paralysed, in the game or logged out so. */
     ACTIONS_DISABLED,
 
     /**
@@ -61,9 +64,15 @@ public enum EnchantItemAttributeRefusalReason {
 
     CHARACTER_JAILED,
 
-    /** The character's lock is held by another command, or another operation is in flight in the headless session. */
+    /**
+     * Nothing was spent, a new batch may pass. Embedded host: another command holds the character, or the game's packet
+     * rate limit dropped the command's packet. Headless host: another operation is in flight in the session.
+     */
     CHARACTER_BUSY,
 
-    /** A problem only, final: the outcome cannot be determined, so the command is never sent again. */
+    /**
+     * A problem only, final: stones may be spent (a refusal after the spend, a crash, a lost reply), so the command is
+     * never sent or run again.
+     */
     OUTCOME_UNKNOWN
 }

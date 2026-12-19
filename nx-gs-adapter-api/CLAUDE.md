@@ -238,7 +238,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   stack with its chance, `null` = not disclosed, the target's own chance is the one without a support item (spec
   `009-commands/enchant-item.md`).
 - **Attribute enchant is a batch** (`EnchantItemAttributeCommand.count`): the result carries the success and fail counts
-  and the `AttributeEnchantStopReason` (first in declaration order when several hold); refusals carry `reason`
+  and the `AttributeEnchantStopReason` (`LIMIT_REACHED` only when the cap cut the batch short); refusals carry `reason`
   (`EnchantItemAttributeRefusal.REASON`, an `EnchantItemAttributeRefusalReason` name), a vocabulary of its own. The
   check answers flat `entries` of item and stone pairs the engine accepts now, `power < nextPower <= maxPower` (spec
   `009-commands/enchant-item-attribute.md`).
@@ -261,7 +261,8 @@ They all live here so a host provider depends on the contracts artifact alone.
   unknown one.
 - **App fees** (`FeeRules` / `FeeSettings`: `character.itemEnchant.attemptFee`, `character.itemAttribute.attemptFee`,
   `character.itemAugmentation.rollFee`, `mail.sendFee`, `mail.acceptFee`) are
-  taken by the host inside the command, in the same unit of work as the action and its receipt; a character that cannot
+  taken by the host inside the command, in the same unit of work as the action and its receipt (enchant and attribute
+  enchant: after the outcome, for the attempts made, never for an unknown one); a character that cannot
   pay is refused with `INSUFFICIENT_FEE` (the `appFee` extension, a `Fee`) before anything is taken,
   an unknown or non-stackable fee item refuses the paid command with `FEATURE_DISABLED`, never runs it free. The api
   holds no item knowledge (specs `009-commands/enchant-item.md`, `send-player-mail.md`, `accept-mail.md`).
