@@ -25,7 +25,7 @@ public sealed interface Step<R, F extends Enum<F>> {
 
     /**
      * The deciding request was sent and no answer settled it. For a runner inside the server, whose handler has ended,
-     * it is a refusal; for one outside, the answer may be lost and the outcome is unknown.
+     * it is a refusal unless something was spent; for one outside, the answer may be lost and the outcome is unknown.
      *
      * @param hint the likely refusal, {@code null} when nothing points to one
      */

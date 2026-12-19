@@ -11,7 +11,6 @@ import app.l2nx.gs.adapter.api.kafka.commands.item.attribute.model.EnchantItemAt
 import app.l2nx.protocol.codec.PacketDecodeException;
 import app.l2nx.protocol.game.p557.clientpackets.CExChooseInventoryAttributeItem;
 import app.l2nx.protocol.game.p557.clientpackets.CUseItem;
-import app.l2nx.protocol.game.p557.clientpackets.GameClientPacket;
 import app.l2nx.protocol.game.p557.serverpackets.GameServerExOpcode;
 import app.l2nx.protocol.game.p557.serverpackets.GameServerOpcode;
 import app.l2nx.protocol.game.p557.serverpackets.SExAttributeEnchantResult;
@@ -21,15 +20,13 @@ import app.l2nx.protocol.game.scenario.EnchantItemAttributeOutcome;
 import app.l2nx.protocol.game.scenario.Scenario;
 import app.l2nx.protocol.game.scenario.Step;
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Uses the stone, then enchants the item the server lists for it; an item it does not list ends in a cancel, so the
- * stone does not stay chosen. The runner has checked that the character holds both, that their templates are the
- * command's and that the stone is an attribute stone: the server really uses whatever item it is given.
+ * Uses the stone, then enchants the item the server lists for it; an unlisted item ends in a cancel, so the stone does
+ * not stay chosen. The runner has verified both items: the server uses whatever it is given.
  */
 public final class EnchantItemAttributeScenario
         implements Scenario<EnchantItemAttributeOutcome, EnchantItemAttributeRefusalReason> {
@@ -73,7 +70,7 @@ public final class EnchantItemAttributeScenario
 
     @Override
     public Step<EnchantItemAttributeOutcome, EnchantItemAttributeRefusalReason> start() {
-        return send(new CUseItem(stoneItemId, false));
+        return ClientPackets.send(new CUseItem(stoneItemId, false));
     }
 
     @Override
@@ -125,12 +122,12 @@ public final class EnchantItemAttributeScenario
             SExChooseInventoryAttributeItem window) {
         if (!window.itemObjectIds().contains(itemId)) {
             phase = Phase.CANCELLING;
-            return send(CExChooseInventoryAttributeItem.cancel());
+            return ClientPackets.send(CExChooseInventoryAttributeItem.cancel());
         }
         phase = Phase.ENCHANTING;
         stones = window.stoneCount();
         hint = null;
-        return send(new CExChooseInventoryAttributeItem(itemId, count));
+        return ClientPackets.send(new CExChooseInventoryAttributeItem(itemId, count));
     }
 
     private Step<EnchantItemAttributeOutcome, EnchantItemAttributeRefusalReason> onStoneMessage(int message) {
@@ -147,8 +144,7 @@ public final class EnchantItemAttributeScenario
             case MSG_ATTRIBUTE_REQUIREMENT_NOT_MET, MSG_ANOTHER_ATTRIBUTE -> {
                 return notApplicable();
             }
-            // Also comes after the stones are spent: before the result of a batch that met the cap early, or instead of
-            // it.
+            // Also comes after the stones are spent, before the result or instead of it.
             case MSG_ATTRIBUTE_CANCELLED -> hint = EnchantItemAttributeRefusalReason.STONE_NOT_APPLICABLE;
             case MSG_ITEMS_DISAPPEARED, MSG_ITEM_DISAPPEARED -> itemsSpent = true;
             case MSG_NOT_ENOUGH_ITEMS -> hint = EnchantItemAttributeRefusalReason.MATERIAL_NOT_FOUND;
@@ -180,11 +176,5 @@ public final class EnchantItemAttributeScenario
 
     private static Step<EnchantItemAttributeOutcome, EnchantItemAttributeRefusalReason> notApplicable() {
         return new Step.Refused<>(EnchantItemAttributeRefusalReason.STONE_NOT_APPLICABLE);
-    }
-
-    private static <R, F extends Enum<F>> Step<R, F> send(GameClientPacket packet) {
-        final ByteBuf out = Unpooled.buffer();
-        packet.encode(out);
-        return new Step.Send<>(List.of(ByteBufUtil.getBytes(out)));
     }
 }
