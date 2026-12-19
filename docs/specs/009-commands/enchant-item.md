@@ -269,8 +269,8 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
   host whose adapter predates it (no fee), so the app shows the price before the attempt.
 
 - [host rule] R14. Bans ([`spec.md`](spec.md) R29). An embedded host refuses a character out of the game with an active
-  in-game BAN or JAIL with `FORBIDDEN` and `CHARACTER_BANNED` / `CHARACTER_JAILED`, BAN before JAIL, on both commands.
-  In the game the client's own rules hold: a banned character is not there, and the handlers judge a jailed one. A
+  in-game BAN with `FORBIDDEN` and `CHARACTER_BANNED` on both commands: it could not enter the game. A jail is judged by
+  the game's own handlers alone, in and out of the game; `CHARACTER_JAILED` is for an engine whose handler checks it. A
   headless host acts as the player's client and the game server applies its own rules: a banned account never enters the
   world (`NO_HEADLESS_SESSION`).
 - R15. `ownerVerified` ([`spec.md`](spec.md) R28). With `true` an embedded host opens the device-bound item lock where
@@ -313,7 +313,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 | `INSUFFICIENT_FEE`      | Enchant | Embedded host: the character does not hold the attempt fee on top of what the attempt itself spends of the same item (R16); extension `appFee`                                                                            | `INVALID_STATE`                 |
 | `FEATURE_DISABLED`      | both    | Embedded host: `app.character.item-enchant.enabled = false`; on `EnchantItemCommand` also an attempt fee whose item the host does not know or that is not stackable (R16)                                                 | `INVALID_STATE`                 |
 | `CHARACTER_BANNED`      | both    | Active in-game ban; embedded host: a character out of the game (R14)                                                                                                                                                      | `FORBIDDEN`                     |
-| `CHARACTER_JAILED`      | both    | Jailed; embedded host: a character out of the game (R14)                                                                                                                                                                  | `FORBIDDEN`                     |
+| `CHARACTER_JAILED`      | both    | Jailed, when the game's own handler refuses it (R14)                                                                                                                                                                      | `FORBIDDEN`                     |
 | `CHARACTER_BUSY`        | both    | Embedded host: the character trades or fishes, the lock is held by another command, the turn did not come, the player's own enchant is in progress or the game's packet rate limit dropped the packet (R8); headless host: a store is open or another operation is in flight | `INVALID_STATE`                 |
 | `OUTCOME_UNKNOWN`       | Enchant | The outcome cannot be determined: a refusal after a material was spent, a failure or a crash after the claim, or a headless session lost after the request (R11)                                                          | `INTERNAL_ERROR`                |
 | `COMMAND_EXPIRED`       | both    | `deadline` passed before the host acted (R11)                                                                                                                                                                             | rail ([`spec.md`](spec.md) R23) |
@@ -380,8 +380,8 @@ A refusal reply: `status = INVALID_STATE`, `problem.extensions.reason = "ITEM_CH
 ### Embedded host semantics (summary)
 
 Order: wire validation → `COMMAND_EXPIRED` → receipt replay (R11) → `FEATURE_DISABLED` → the turn among the player's
-packets, or the load without placing in the world (`CHARACTER_ONLINE`, `CHARACTER_BUSY`, `CHARACTER_BANNED` /
-`CHARACTER_JAILED`) → receipt replay again → trading or fishing (`CHARACTER_BUSY`) → under the inventory lock:
+packets, or the load without placing in the world (`CHARACTER_ONLINE`, `CHARACTER_BUSY`,
+`CHARACTER_BANNED`) → receipt replay again → trading or fishing (`CHARACTER_BUSY`) → under the inventory lock:
 `ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND`, `ITEM_CHANGED` → the fee item check (`FEATURE_DISABLED`) and `INSUFFICIENT_FEE` (R16) → deadline again → receipt claim →
 the scenario's packets, with the game's own refusals (`SCROLL_NOT_APPLICABLE`, `ACTIONS_DISABLED`,
 `ITEM_LOCKED`, `CHARACTER_BUSY`) and the comparison of the materials after one (R10) → the fee of

@@ -469,9 +469,11 @@ replies-published == 0}` is visible as a failure rather than as silence
 
 - [host rule] R29. **Character-acting commands MUST NOT bypass in-game bans.** A host handler of any command that
   acts on a character (spends from it, moves its items, opens its store, sends mail as it) MUST refuse when the
-  character has an active in-game BAN or JAIL by account, character, HWID or IP (plus a combined "hard" key where the
-  engine has one). BAN is checked before JAIL. The reply is `FORBIDDEN` with reasons `CHARACTER_BANNED` /
-  `CHARACTER_JAILED` in `problem.extensions.reason`.
+  character has an active in-game BAN by account, character, HWID or IP (plus a combined "hard" key where the engine has
+  one). The reply is `FORBIDDEN` with reason `CHARACTER_BANNED` in `problem.extensions.reason`.
+  - A JAIL is refused (`CHARACTER_JAILED`, after the BAN) by a command that runs the host's own code. A command played
+    through the client's packets leaves it to the game's handlers: where the client is not refused, the command is not
+    either.
   - For an offline character (no network client) the host takes HWID / IP from the last persisted character values:
     the engine's client-based check sees nothing there.
   - The rail does not enforce this and the platform does not duplicate it; it only maps the two reason codes. A new

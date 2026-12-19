@@ -311,7 +311,7 @@ new terms land in the nx-l2 public glossary in the delivery.
 | `INSUFFICIENT_FEE`     | Enchant | Embedded host: the character cannot pay the fee of even one attempt (R16); extension `appFee`                                                                                                                   | `INVALID_STATE`                 |
 | `FEATURE_DISABLED`     | both    | Embedded host: `app.character.item-attribute.enabled = false`; on `EnchantItemAttributeCommand` also a fee item the host does not know or that is not stackable (R16)                                           | `INVALID_STATE`                 |
 | `CHARACTER_BANNED`     | both    | Active in-game ban; embedded host: a character out of the game (R14)                                                                                                                                            | `FORBIDDEN`                     |
-| `CHARACTER_JAILED`     | both    | Jailed; embedded host: a character out of the game (R14)                                                                                                                                                        | `FORBIDDEN`                     |
+| `CHARACTER_JAILED`     | both    | Jailed, when the game's own handler refuses it (R14)                                                                                                                                                            | `FORBIDDEN`                     |
 | `CHARACTER_BUSY`       | both    | Embedded host: the character trades or fishes, the lock is held by another command, the turn did not come or the game's packet rate limit dropped the packet (R8); headless host: a store is open or another operation is in flight | `INVALID_STATE`                 |
 | `OUTCOME_UNKNOWN`      | Enchant | The outcome cannot be determined: a refusal after stones were spent, a failure or a crash after the claim, or a headless session lost after the request (R11)                                                   | `INTERNAL_ERROR`                |
 | `COMMAND_EXPIRED`      | both    | `deadline` passed before the host acted (R11)                                                                                                                                                                   | rail ([`spec.md`](spec.md) R23) |
@@ -385,8 +385,8 @@ A result: `{"attribute": "FIRE", "previousPower": 150, "power": 175, "successCou
 ### Embedded host semantics (summary)
 
 Order: wire validation → `COMMAND_EXPIRED` → receipt replay (R11) → `FEATURE_DISABLED` → the turn among the player's
-packets, or the load without placing in the world (`CHARACTER_ONLINE`, `CHARACTER_BUSY`, `CHARACTER_BANNED` /
-`CHARACTER_JAILED`) → receipt replay again → trading or fishing (`CHARACTER_BUSY`) → under the inventory lock:
+packets, or the load without placing in the world (`CHARACTER_ONLINE`, `CHARACTER_BUSY`,
+`CHARACTER_BANNED`) → receipt replay again → trading or fishing (`CHARACTER_BUSY`) → under the inventory lock:
 `ITEM_NOT_FOUND`, `MATERIAL_NOT_FOUND` → the fee
 item check (`FEATURE_DISABLED`) and the attempts the fee covers, `INSUFFICIENT_FEE` for none (R16) → deadline again →
 receipt claim → the scenario's packets, with the game's own refusals (`STONE_NOT_APPLICABLE`, `ACTIONS_DISABLED`,
