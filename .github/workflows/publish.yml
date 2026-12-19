@@ -6,7 +6,7 @@ on:
       - '*/v*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: publish-${{ github.ref }}
@@ -15,14 +15,17 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     outputs:
       module: ${{ steps.parsed.outputs.module }}
       version: ${{ steps.parsed.outputs.version }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Verify tag is on master
         run: |
@@ -32,12 +35,12 @@ jobs:
           fi
 
       # The protocol modules build with the JDK 25 toolchain, the rest with 17.
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: ${{ startsWith(github.ref_name, 'protocols/') && '25' || '17' }}
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Parse tag → modules + version
         id: parsed
@@ -123,19 +126,32 @@ jobs:
             "-P${MODULE}.version=${VERSION}"
 
       - name: Create GitHub Release
-        run: gh release create "$GITHUB_REF_NAME" --generate-notes --title "${{ steps.parsed.outputs.module }} ${{ steps.parsed.outputs.version }}"
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes --title "$MODULE $VERSION"
         env:
           GH_TOKEN: ${{ github.token }}
+          MODULE: ${{ steps.parsed.outputs.module }}
+          VERSION: ${{ steps.parsed.outputs.version }}
 
   # Separate job so "Re-run failed jobs" retries only this push, never the publish.
   release-notes:
     needs: publish
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ vars.L2NX_CI_DOCS_CLIENT_ID }}
+          private-key: ${{ secrets.L2NX_CI_DOCS_APP_PRIVATE_KEY }}
+          owner: l2nx
+          repositories: nx-dev-web
+          permission-contents: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: l2nx/nx-dev-web
-          token: ${{ secrets.NX_INFRA_PAT }}
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Publish release notes to l2nx.dev
         env:
@@ -151,7 +167,7 @@ jobs:
             # The changelog page titles each release with an h2; the notes' own headings go one level below it.
             gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json body --jq .body | sed -E 's/^(#{1,5}) /#\1 /'
           } > "$FILE"
-          git config user.name "ci-${{ github.repository }}"
+          git config user.name "ci-$GITHUB_REPOSITORY"
           git config user.email "ci@l2nx.invalid"
           git add "$FILE"
           if git diff --cached --quiet; then
@@ -167,42 +183,43 @@ jobs:
           echo "::error::Failed to push after 5 retries"
           exit 1
 
-  # Separate job so "Re-run failed jobs" retries only the docs sync, never the publish.
-  docs:
+  docs-coverage:
     needs: publish
     runs-on: ubuntu-latest
-    # No concurrency group: it cancels pending runs; sync-docs.sh serializes released-together module tags itself.
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: source
-          fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # Here, not in front of the publish: drifted docs must not block a module release.
       - name: Verify configuration docs cover the keys read in code
-        working-directory: source
         run: |
           chmod +x gradlew
           ./gradlew :nx-gs-adapter-core:docsCoverageTest
 
-      - uses: actions/checkout@v7
-        with:
-          repository: l2nx/nx-dev-web
-          token: ${{ secrets.NX_INFRA_PAT }}
-          path: portal
-          fetch-depth: 0
-
-      - name: Publish docs to l2nx.dev
-        working-directory: portal
-        env:
-          VERSION: ${{ github.ref_name }}
-          DOCS_DENYLIST: ${{ secrets.DOCS_DENYLIST }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: bash scripts/sync-docs.sh adapter "$GITHUB_WORKSPACE/source" "$VERSION"
+  # Separate so "Re-run failed jobs" retries only the docs sync. After release-notes: a notes commit landing mid-sync
+  # moves the portal main and fails the sync.
+  docs:
+    needs: [docs-coverage, release-notes]
+    # Module tags of one release push the same docs: one sync at a time, so a check never builds on a main the
+    # previous module's push is about to move.
+    concurrency:
+      group: docs-sync
+      cancel-in-progress: false
+    uses: l2nx/nx-dev-web/.github/workflows/sync-docs.yml@main
+    with:
+      section: adapter
+      version: ${{ github.ref_name }}
+    secrets:
+      L2NX_CI_DOCS_APP_PRIVATE_KEY: ${{ secrets.L2NX_CI_DOCS_APP_PRIVATE_KEY }}
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      DOCS_DENYLIST: ${{ secrets.DOCS_DENYLIST }}
