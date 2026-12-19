@@ -27,7 +27,8 @@ Integration guide, configuration reference and changelog: **https://l2nx.dev/ada
 | `nx-gs-db-migrator-liquibase5` | `app.l2nx:nx-gs-db-migrator-liquibase5` | yes | `SchemaMigrator` on Liquibase 5.x (Java 17+); the host brings `liquibase-core` |
 | `nx-gs-log`          | —                             | no (shadow-included) | Internal logging facade — bundled into `nx-gs-kafka` and `nx-gs-adapter-core` jars |
 
-Lineage 2 wire protocols, usable without the adapter (Java 21, Netty buffers):
+Lineage 2 wire protocols (Java 21, Netty buffers). The codec and the packets are usable without the adapter; the scenario
+and mapper modules build on `nx-gs-adapter-api`:
 
 | Folder | Artifact | What it is |
 | ------ | -------- | ---------- |
@@ -35,6 +36,8 @@ Lineage 2 wire protocols, usable without the adapter (Java 21, Netty buffers):
 | `protocols/login/c621/packet` | `app.l2nx:l2-protocol-login-c621-packet` | Login protocol, revision c621 |
 | `protocols/game/p267/packet` | `app.l2nx:l2-protocol-game-p267-packet` | Game protocol of the High Five client |
 | `protocols/game/p557/packet` | `app.l2nx:l2-protocol-game-p557-packet` | Game protocol of the Essence 557 client |
+| `protocols/game/scenario` | `app.l2nx:l2-protocol-game-scenario` | Contract: how a platform command is played through client packets |
+| `protocols/game/p557/mapper` | `app.l2nx:l2-protocol-game-p557-mapper` | Platform commands played through the Essence 557 packets |
 
 Future modules:
 

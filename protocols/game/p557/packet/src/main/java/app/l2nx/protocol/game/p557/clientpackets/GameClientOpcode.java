@@ -11,6 +11,7 @@ public enum GameClientOpcode {
     VERSION(0x0E),
     ENTER_WORLD(0x11),
     CHARACTER_SELECT(0x12),
+    USE_ITEM(0x19),
     LOGIN(0x2B),
     APPEARING(0x3A),
     TARGET_UNSELECTED(0x48),

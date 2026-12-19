@@ -25,7 +25,7 @@ The 557 scenario of `EnchantItemAttributeCommand` SHALL first use the stone and 
 #### Scenario: The item is not listed
 
 - **WHEN** the list does not hold the item
-- **THEN** the scenario ends with `STONE_NOT_APPLICABLE` and the enchant request is never sent
+- **THEN** the scenario sends the cancel of the chosen stone, never the enchant of the item, and ends with `STONE_NOT_APPLICABLE` once the cancel is answered or no more replies come
 
 #### Scenario: Silence on the stone
 
@@ -49,7 +49,7 @@ The scenario SHALL end as done when the result packet arrives, whatever messages
 #### Scenario: The stones ran out
 
 - **WHEN** the result reports as many attempts as there were stones, fewer than asked
-- **THEN** the stop reason is `STONES_EXHAUSTED`
+- **THEN** the stop reason is `STONES_EXHAUSTED`, also when the last stone met the cap
 
 #### Scenario: A broken result packet
 
@@ -68,7 +68,12 @@ After the enchant request the scenario SHALL report a refusal only for a message
 #### Scenario: Cancelled without a result
 
 - **WHEN** message 2145 arrives and no more replies come
-- **THEN** the scenario ends with `STONE_NOT_APPLICABLE`
+- **THEN** the scenario ends as unanswered with the hint `STONE_NOT_APPLICABLE`
+
+#### Scenario: Items spent without a result
+
+- **WHEN** the server says that items disappeared and no result follows
+- **THEN** the scenario raises an error: the outcome is unknown
 
 #### Scenario: Silence after the request
 

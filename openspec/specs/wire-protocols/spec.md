@@ -17,11 +17,11 @@ Each protocol SHALL be published as its own artifact named `l2-protocol-<login|g
 
 ### Requirement: Protocols know nothing about the platform
 
-A protocol module MUST NOT depend on an adapter module or carry a platform command, event or DTO.
+A `packet` module and the codec MUST NOT depend on an adapter module or carry a platform command, event or DTO. Only the `scenario` and `mapper` modules know the platform commands.
 
 #### Scenario: Resolved dependencies
 
-- **WHEN** the runtime dependencies of a protocol module are resolved
+- **WHEN** the runtime dependencies of a `packet` module are resolved
 - **THEN** they contain no `nx-gs-*` artifact
 
 ### Requirement: Java 21 baseline

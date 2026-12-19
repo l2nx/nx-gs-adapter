@@ -35,4 +35,3 @@ removes its line.
 - [#87](https://github.com/l2nx/nx-gs-adapter/issues/87) Canonize the remaining EtcItemType values
 - [nx-l2#259](https://github.com/l2nx/nx-l2/issues/259) Take the wire protocols from nx-gs-adapter instead of own modules
 - [nx-pulse#49](https://github.com/l2nx/nx-pulse/issues/49) nx-pulse on the `l2-protocol-*` artifacts
-- [#90](https://github.com/l2nx/nx-gs-adapter/issues/90) Map platform commands to `p557` packets, attribute enchant first

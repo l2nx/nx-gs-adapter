@@ -58,7 +58,7 @@ jobs:
             db-migrator-liquibase5) GRADLE_MODULE="nx-gs-db-migrator-liquibase5" ;;
             protocols)
               GRADLE_MODULE="l2-protocol"
-              GRADLE_MODULES="l2-protocol-codec l2-protocol-login-c621-packet l2-protocol-game-p267-packet l2-protocol-game-p557-packet"
+              GRADLE_MODULES="l2-protocol-codec l2-protocol-login-c621-packet l2-protocol-game-p267-packet l2-protocol-game-p557-packet l2-protocol-game-scenario l2-protocol-game-p557-mapper"
               VERSION_FILE="build-logic/src/main/kotlin/l2-protocol.conventions.gradle.kts"
               ;;
             *)

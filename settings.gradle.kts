@@ -24,6 +24,8 @@ mapOf(
     "l2-protocol-login-c621-packet" to "protocols/login/c621/packet",
     "l2-protocol-game-p267-packet" to "protocols/game/p267/packet",
     "l2-protocol-game-p557-packet" to "protocols/game/p557/packet",
+    "l2-protocol-game-p557-mapper" to "protocols/game/p557/mapper",
+    "l2-protocol-game-scenario" to "protocols/game/scenario",
 ).forEach { (name, dir) ->
     include(":$name")
     project(":$name").projectDir = file(dir)

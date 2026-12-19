@@ -9,6 +9,8 @@ import io.netty.buffer.ByteBuf;
 
 public enum GameServerExOpcode {
     EX_AUTO_SOULSHOT(0x0C),
+    EX_ATTRIBUTE_ENCHANT_RESULT(0x62),
+    EX_CHOOSE_INVENTORY_ATTRIBUTE_ITEM(0x63),
     EX_USER_BOOKMARK(0x85),
     EX_USER_INFO_INVENWEIGHT(0x169),
     EX_CHAR_INFO(0x257),
