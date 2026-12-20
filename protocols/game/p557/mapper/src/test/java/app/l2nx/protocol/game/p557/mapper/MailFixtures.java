@@ -4,32 +4,18 @@
  */
 package app.l2nx.protocol.game.p557.mapper;
 
+import static app.l2nx.protocol.game.p557.mapper.PacketFixtures.bytes;
+import static app.l2nx.protocol.game.p557.mapper.PacketFixtures.written;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.l2nx.gs.adapter.api.domain.mail.MailRef;
-import app.l2nx.gs.adapter.api.kafka.commands.CommandInitiator;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.model.MailRefusalReason;
 import app.l2nx.protocol.game.p557.clientpackets.GameClientPacket;
-import app.l2nx.protocol.game.p557.serverpackets.GameServerPacket;
 import app.l2nx.protocol.game.p557.serverpackets.SSystemMsg;
 import app.l2nx.protocol.game.scenario.Step;
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.ByteBufUtil;
-import io.netty.buffer.Unpooled;
-import java.util.UUID;
-import java.util.function.Consumer;
 
 final class MailFixtures {
-    static final CommandInitiator INITIATOR = CommandInitiator.builder()
-            .source(CommandInitiator.USER_SOURCE)
-            .userId(new UUID(0, 2))
-            .build();
-
     private MailFixtures() {}
-
-    static byte[] bytes(GameServerPacket packet) {
-        return written(packet::write);
-    }
 
     static byte[] message(int id) {
         return bytes(new SSystemMsg(id));
@@ -44,11 +30,5 @@ final class MailFixtures {
 
     static void assertWaits(Step<MailRef, MailRefusalReason> step) {
         assertThat(step).isEqualTo(new Step.Wait<>());
-    }
-
-    private static byte[] written(Consumer<ByteBuf> writer) {
-        final ByteBuf out = Unpooled.buffer();
-        writer.accept(out);
-        return ByteBufUtil.getBytes(out);
     }
 }

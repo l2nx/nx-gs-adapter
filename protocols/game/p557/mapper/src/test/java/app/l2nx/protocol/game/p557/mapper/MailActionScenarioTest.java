@@ -4,11 +4,11 @@
  */
 package app.l2nx.protocol.game.p557.mapper;
 
-import static app.l2nx.protocol.game.p557.mapper.MailFixtures.INITIATOR;
 import static app.l2nx.protocol.game.p557.mapper.MailFixtures.assertSends;
 import static app.l2nx.protocol.game.p557.mapper.MailFixtures.assertWaits;
-import static app.l2nx.protocol.game.p557.mapper.MailFixtures.bytes;
 import static app.l2nx.protocol.game.p557.mapper.MailFixtures.message;
+import static app.l2nx.protocol.game.p557.mapper.PacketFixtures.INITIATOR;
+import static app.l2nx.protocol.game.p557.mapper.PacketFixtures.bytes;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

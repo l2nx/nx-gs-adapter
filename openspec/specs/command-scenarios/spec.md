@@ -264,6 +264,54 @@ change that names the command's mail: attachments taken or read with the receive
 - **WHEN** no reply comes
 - **THEN** the scenario ends as unanswered without a hint
 
+### Requirement: Equip ends with the item's new state
+
+The 557 scenario of `SetItemEquippedCommand` SHALL send one use of the item and end as done when the replies end and the last change of the named item shows it in the wanted state, with the ids of every item changed.
+
+#### Scenario: The change is taken back
+
+- **WHEN** the item is put on and a later update shows it off again, or the item is removed instead of taken off
+- **THEN** the scenario ends as unanswered
+
+#### Scenario: A weapon replaces another
+
+- **WHEN** the update lists the named weapon as worn and the old one as not worn
+- **THEN** the outcome holds both ids
+
+#### Scenario: An update about another item
+
+- **WHEN** an update does not list the named item
+- **THEN** the step is to wait
+
+#### Scenario: Silence
+
+- **WHEN** no more replies come
+- **THEN** the scenario ends as unanswered
+
+### Requirement: Use ends with the spend
+
+The 557 scenario of `UseItemCommand` SHALL send one use of the item and end as done when the server removes the named item or shows a count below the one the runner gave.
+
+#### Scenario: One piece spent
+
+- **WHEN** the update lists the named item with a lower count
+- **THEN** the scenario ends as done
+
+#### Scenario: Reuse
+
+- **WHEN** a reuse message names the template of the item or a skill it casts on use
+- **THEN** the scenario ends with `REUSE_DELAY`
+
+#### Scenario: The same count
+
+- **WHEN** an update lists the named item with an unchanged count
+- **THEN** the step is to wait
+
+#### Scenario: Silence
+
+- **WHEN** no more replies come
+- **THEN** the scenario ends as unanswered
+
 ## Decisions
 
 - **A scenario belongs to its protocol, the contract does not.** Another protocol has other packets and steps, but one runner plays all of them.
@@ -277,6 +325,8 @@ change that names the command's mail: attachments taken or read with the receive
 - **No mark on the request that spends** (owner, 2026-12-19). It would only let a runner that lost the server before that request say that nothing was spent; without it the answer is a cautious unknown outcome, and nothing is spent twice either way.
 
 - **A life stone roll is settled by the end of the replies.** The server sends the options before it spends and takes them back with an empty result when the spend fails.
+- **Equip is judged by the last change of the item, use by its count.** A server may take an item off right after it was put on; an update with the same count is no spend, so the runner gives the count read before the packet.
+- **For an equip or a use a message is a hint,** because most of them name no item. Only a reuse message with the item or a skill it casts settles the command. No remaining time is reported: for a reuse shared by a group the message carries a wrong one.
 - **An open store, a trade and fishing are `CHARACTER_BUSY`** in every item scenario (owner, 2026-12-19). The mail
   scenarios tell `STORE_OPEN` and `TRADE_OPEN` apart (approved with the mail contract, 2026-12-19): mail has a window of
   its own for each, and works from an offline store.

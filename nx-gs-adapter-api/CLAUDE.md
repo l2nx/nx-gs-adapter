@@ -53,7 +53,7 @@ assuming):
   `mail`, `npc`, `olympiad`, `premiumpurchase`, `privatestore`, `privatetrade`, `schedule`,
   `server.online` (family key `serveronline`), `sync`; `push` — facts published by platform services (not the host) to
   `<tenant>.push.events` for nx-social pushes
-- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.teleport` (`TeleportCharacterCommand`, `CancelTeleportCommand`), `character.autohunt` (`StartAutoHuntCommand`, `StopAutoHuntCommand`, `UpdateAutoHuntSettingsCommand`), `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `clan.division`, `gd`, `item`, `item.enchant` (`EnchantItemCommand`, `CheckEnchantItemCommand`), `item.attribute` (`EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand`), `item.augmentation` (`RollItemAugmentationCommand`, `CheckRollItemAugmentationCommand`, `ApplyItemAugmentationCommand`), `shop` (`BuyFromShopCommand`),
+- **commands**: `announcement`, `ban`, `captcha`, `character`, `character.revive`, `character.teleport` (`TeleportCharacterCommand`, `CancelTeleportCommand`), `character.autohunt` (`StartAutoHuntCommand`, `StopAutoHuntCommand`, `UpdateAutoHuntSettingsCommand`), `character.clazz.change` (`clazz`: `class` is a Java keyword), `chat`, `clan.division`, `gd`, `item`, `item.enchant` (`EnchantItemCommand`, `CheckEnchantItemCommand`), `item.attribute` (`EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand`), `item.augmentation` (`RollItemAugmentationCommand`, `CheckRollItemAugmentationCommand`, `ApplyItemAugmentationCommand`), `item.use` (`SetItemEquippedCommand`, `UseItemCommand`), `shop` (`BuyFromShopCommand`),
   `mail`, `offline.fishing`, `privatestore`, `session` (shared app-session refusal vocabulary, `AppSessionCheckResult`, and the session commands
   `StartSession` / `StopSession` / `SyncAccountCharacters` with `SessionCredential`, spec 009 `session.md`),
   `sync`, `telegram`
@@ -122,7 +122,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   spec 005 R12; runtime-sync-core 0.7.0+, spec 006 R5 SC1): consumers order the sync streams against command replies
   stamped with the host time of a change (`BanResult.observedAt`) by it, on one host clock.
 - **Closed vocabularies are enums, constant name on the wire.** `ActivityType`, `CharacterLockType` (`domain.character`),
-  `SessionSource`, `LogoutReason`, `KillerType`, `NpcRespawnStatus`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`, `TeleportRefusalReason`, `AutoHuntRefusalReason`, `EnchantItemRefusalReason`, `EnchantItemAttributeRefusalReason`, `AttributeEnchantStopReason`, `ItemAugmentationRefusalReason`, `AugmentationRollOutcome`, `ShopPurchaseRefusalReason`, `ShopType`, `ShopOpenerType`, `ShopLimitScope`, `PointsType`, `MailRefusalReason`, `MailType`, `MailDeletionSide`, `AutoHuntTargetMode`, `AutoHuntRangePreset`, `AutoHuntAoeMode`,
+  `SessionSource`, `LogoutReason`, `KillerType`, `NpcRespawnStatus`, `PvpKillType`, `PvpKillContext`, `Intention`, `AdapterType`, `ServerOnlineBucket`, `UsageUnit`, `AppSessionRefusalReason`, `ReviveRefusalReason`, `ClassChangeRefusalReason`, `ClanDivisionRefusalReason`, `TeleportRefusalReason`, `AutoHuntRefusalReason`, `EnchantItemRefusalReason`, `EnchantItemAttributeRefusalReason`, `AttributeEnchantStopReason`, `ItemAugmentationRefusalReason`, `AugmentationRollOutcome`, `ItemUseRefusalReason`, `ShopPurchaseRefusalReason`, `ShopType`, `ShopOpenerType`, `ShopLimitScope`, `PointsType`, `MailRefusalReason`, `MailType`, `MailDeletionSide`, `AutoHuntTargetMode`, `AutoHuntRangePreset`, `AutoHuntAoeMode`,
   `SendChatMessageRefusalReason`, `ItemSource`, `ExperienceSource`, `ClanSubunitType`, `Chronicle` (identity only, no behaviour: the names
   are the platform's stored `game_servers.chronicle` values, chronicle-dependent player wording is platform data), `ItemSkillType` (item-template and item-option
   skills: the pairing of `chancePercent` / `minEnchantLevel` with the type is checked by the builders only, spec 030
@@ -249,6 +249,11 @@ They all live here so a host provider depends on the contracts artifact alone.
   pairs and the pending `candidate`. Refusals carry `reason` (`ItemAugmentationRefusal.REASON`, an
   `ItemAugmentationRefusalReason` name; status per reason on the enum) and `appFee` / `gameFee` where the reason defines
   them. `ItemAugmentation` is compacted in engine order: no option is `null`, never `option1Id = 0`.
+- **Equip names a state, use takes one piece** (OpenSpec capability `item-use-commands`). The client has one packet for
+  both and it toggles, so `SetItemEquippedCommand.equipped` is the wanted state and an item already in it is `OK` without a
+  packet. `ItemTemplate.equippable` / `usable` are the host's own verdict (`null` = it does not know); a runner refuses
+  anything that is not `true`, because the server opens, reads or puts on whatever it is given. Refusals carry `reason`
+  (`ItemUseRefusal.REASON`, an `ItemUseRefusalReason` name; status per reason on the enum) and `reuseRemainingMs`.
 - **`NxAugmentationCandidates` is the host's only door to the candidate table**: one row per character, `put` upserts,
   `deleteIfRollKey` removes only the row of that roll, `pruneOld(age)` (hosts pass `candidateTtl()`) keeps rows whose roll receipt is open. Same
   rules as the receipts store: `Connection` methods join the host's transaction, every call throws until the schema

@@ -37,6 +37,8 @@ public final class ItemTemplate {
     private final @Nullable Boolean questItem;
     private final @Nullable Boolean petUsable;
     private final @Nullable Boolean consumable;
+    private final @Nullable Boolean equippable;
+    private final @Nullable Boolean usable;
     private final @Nullable String defaultAction;
     private final @Nullable String useHandler;
     private final @Nullable Integer duration;
@@ -66,6 +68,8 @@ public final class ItemTemplate {
             @Nullable Boolean questItem,
             @Nullable Boolean petUsable,
             @Nullable Boolean consumable,
+            @Nullable Boolean equippable,
+            @Nullable Boolean usable,
             @Nullable String defaultAction,
             @Nullable String useHandler,
             @Nullable Integer duration,
@@ -93,6 +97,8 @@ public final class ItemTemplate {
         this.questItem = questItem;
         this.petUsable = petUsable;
         this.consumable = consumable;
+        this.equippable = equippable;
+        this.usable = usable;
         this.defaultAction = defaultAction;
         this.useHandler = useHandler;
         this.duration = duration;
@@ -177,6 +183,22 @@ public final class ItemTemplate {
         return consumable;
     }
 
+    /**
+     * {@code true}: the client's use of the item puts it on the character. Arrows, bolts, lures, skins and pet equipment
+     * are {@code false}.
+     */
+    public @Nullable Boolean getEquippable() {
+        return equippable;
+    }
+
+    /**
+     * {@code true}: a use takes one piece of this very item, every skill it casts affects the character that uses it, and
+     * every effect is one the use command supports. An equippable, a quest item or one without a skill is {@code false}.
+     */
+    public @Nullable Boolean getUsable() {
+        return usable;
+    }
+
     public @Nullable String getDefaultAction() {
         return defaultAction;
     }
@@ -246,6 +268,8 @@ public final class ItemTemplate {
                 .questItem(questItem)
                 .petUsable(petUsable)
                 .consumable(consumable)
+                .equippable(equippable)
+                .usable(usable)
                 .defaultAction(defaultAction)
                 .useHandler(useHandler)
                 .duration(duration)
@@ -284,6 +308,8 @@ public final class ItemTemplate {
                 && Objects.equals(questItem, that.questItem)
                 && Objects.equals(petUsable, that.petUsable)
                 && Objects.equals(consumable, that.consumable)
+                && Objects.equals(equippable, that.equippable)
+                && Objects.equals(usable, that.usable)
                 && Objects.equals(defaultAction, that.defaultAction)
                 && Objects.equals(useHandler, that.useHandler)
                 && Objects.equals(duration, that.duration)
@@ -316,6 +342,8 @@ public final class ItemTemplate {
                 questItem,
                 petUsable,
                 consumable,
+                equippable,
+                usable,
                 defaultAction,
                 useHandler,
                 duration,
@@ -351,6 +379,8 @@ public final class ItemTemplate {
         private @Nullable Boolean questItem;
         private @Nullable Boolean petUsable;
         private @Nullable Boolean consumable;
+        private @Nullable Boolean equippable;
+        private @Nullable Boolean usable;
         private @Nullable String defaultAction;
         private @Nullable String useHandler;
         private @Nullable Integer duration;
@@ -447,6 +477,16 @@ public final class ItemTemplate {
             return this;
         }
 
+        public Builder equippable(@Nullable Boolean equippable) {
+            this.equippable = equippable;
+            return this;
+        }
+
+        public Builder usable(@Nullable Boolean usable) {
+            this.usable = usable;
+            return this;
+        }
+
         public Builder defaultAction(@Nullable String defaultAction) {
             this.defaultAction = defaultAction;
             return this;
@@ -516,6 +556,8 @@ public final class ItemTemplate {
                     questItem,
                     petUsable,
                     consumable,
+                    equippable,
+                    usable,
                     defaultAction,
                     useHandler,
                     duration,

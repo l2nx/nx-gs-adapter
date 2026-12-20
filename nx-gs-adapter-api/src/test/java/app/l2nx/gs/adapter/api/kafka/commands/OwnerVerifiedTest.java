@@ -32,6 +32,8 @@ import app.l2nx.gs.adapter.api.kafka.commands.item.augmentation.CheckRollItemAug
 import app.l2nx.gs.adapter.api.kafka.commands.item.augmentation.RollItemAugmentationCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.CheckEnchantItemCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.item.enchant.EnchantItemCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.item.use.SetItemEquippedCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.item.use.UseItemCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.AcceptMailCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.CancelMailCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.mail.ReturnMailCommand;
@@ -306,6 +308,25 @@ class OwnerVerifiedTest {
                         .ownerVerified(true)
                         .deadline(Instant.parse("2026-12-17T12:00:30Z"))
                         .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000072"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
+                Arguments.of(SetItemEquippedCommand.builder()
+                        .characterId(5)
+                        .itemId(10)
+                        .itemTemplateId(81)
+                        .equipped(true)
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-12-20T12:00:30Z"))
+                        .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000081"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
+                Arguments.of(UseItemCommand.builder()
+                        .characterId(5)
+                        .itemId(10)
+                        .itemTemplateId(81)
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-12-20T12:00:30Z"))
+                        .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000082"))
                         .initiator(TestInitiators.USER)
                         .build()),
                 Arguments.of(StartOfflineFishingCommand.builder()

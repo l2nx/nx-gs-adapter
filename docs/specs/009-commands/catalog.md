@@ -889,6 +889,13 @@ Package `item.augmentation`. Life stone augmentation from the app: the check of 
 semantics live in the OpenSpec capability
 [`item-augmentation-commands`](../../../openspec/specs/item-augmentation-commands/spec.md).
 
+### `SetItemEquippedCommand`, `UseItemCommand`
+
+Package `item.use`. A player puts an item on, takes it off, or uses one piece of a consumable. Equip names the wanted
+state, so a repeat never undoes it. The rules of `ItemTemplate.equippable` and `ItemTemplate.usable`, the refusals
+(`ItemUseRefusalReason`) and host semantics live in the OpenSpec capability
+[`item-use-commands`](../../../openspec/specs/item-use-commands/spec.md).
+
 ---
 
 ## Mail commands
@@ -1619,7 +1626,8 @@ Commands the platform sends on behalf of a player acting with their own characte
 `StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`,
 `TeleportCharacterCommand`, `CancelTeleportCommand`, `EnchantItemCommand`,
 `CheckEnchantItemCommand`, `EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand`, `BuyFromShopCommand`,
-`RollItemAugmentationCommand`, `CheckRollItemAugmentationCommand` and `ApplyItemAugmentationCommand`. `DeleteMailCommand` and `ReadMailCommand` move no item: they are owner-scoped but carry
+`RollItemAugmentationCommand`, `CheckRollItemAugmentationCommand`, `ApplyItemAugmentationCommand`,
+`SetItemEquippedCommand` and `UseItemCommand`. `DeleteMailCommand` and `ReadMailCommand` move no item: they are owner-scoped but carry
 no field, and `isOwnerVerified()` is always `false`.
 
 - `true` means the platform verified, against fresh user-portal data, that the acting user owns
@@ -1668,6 +1676,8 @@ Mapping:
 | `EnchantItemAttributeCommand`       | `item` (every changed or deleted instance), `character`   |
 | `RollItemAugmentationCommand`       | `item` (every changed or deleted instance), `character`   |
 | `ApplyItemAugmentationCommand`      | `item` (the augmented instance), `character`              |
+| `SetItemEquippedCommand`            | `item` (every item that changed place), `character`       |
+| `UseItemCommand`                    | `item` (the used stack), `character`                      |
 
 > The remaining commands added to this catalog (`announcement`, `ban`,
 > `UpsertCharacterLockCommand`, `gd`, `privatestore`, `sync`) do not state
@@ -1919,3 +1929,13 @@ to players yet, so the contract is changed directly, with no deprecated fields a
 - Rollout: release the api, core and db-migrations together, then the platform (its `EtcItemType` CHECK knows
   `LIFE_STONE`), then the hosts; a host that has not restarted answers `UNSUPPORTED_COMMAND` for the new commands and
   publishes no `character.itemAugmentation` group.
+
+### Changes of api `0.170.0` (item use)
+
+- Added (additive): `SetItemEquippedCommand`, `UseItemCommand` (wire type = class name, `OwnerVerified`), their results,
+  `ItemUseRefusal`, `ItemUseRefusalReason`; `ItemTemplate.equippable` and `ItemTemplate.usable`, `null` when the host does
+  not know. Contract: OpenSpec capability `item-use-commands`.
+- Changed (Java source and binary, not the wire): the `ItemTemplate` constructor takes the two flags after `consumable`;
+  the builder is unaffected.
+- Rollout: release the api, then the platform, then the hosts; a host that has not restarted answers
+  `UNSUPPORTED_COMMAND` and sends no flags.
