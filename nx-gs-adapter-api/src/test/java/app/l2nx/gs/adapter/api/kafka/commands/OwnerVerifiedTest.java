@@ -11,7 +11,9 @@ import app.l2nx.gs.adapter.api.domain.character.clazz.CharacterClassTier;
 import app.l2nx.gs.adapter.api.domain.item.ItemAugmentation;
 import app.l2nx.gs.adapter.api.domain.item.ItemSnapshot;
 import app.l2nx.gs.adapter.api.domain.mail.MailRef;
+import app.l2nx.gs.adapter.api.domain.shop.PointsType;
 import app.l2nx.gs.adapter.api.domain.shop.ShopIngredient;
+import app.l2nx.gs.adapter.api.domain.shop.ShopOpenerType;
 import app.l2nx.gs.adapter.api.domain.shop.ShopType;
 import app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.StartAutoHuntCommand;
 import app.l2nx.gs.adapter.api.kafka.commands.character.autohunt.StopAutoHuntCommand;
@@ -50,6 +52,9 @@ import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.BuyLine;
 import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.SellLine;
 import app.l2nx.gs.adapter.api.kafka.commands.privatestore.model.WantedLine;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.BuyFromShopCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.shop.OpenShopCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopClick;
+import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopOpener;
 import app.l2nx.gs.adapter.api.kafka.sync.db.character.AutoHuntDbDtoTest;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -58,6 +63,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -350,14 +356,29 @@ class OwnerVerifiedTest {
                         .deadline(Instant.parse("2026-10-15T12:00:00Z"))
                         .initiator(TestInitiators.USER)
                         .build()),
+                Arguments.of(OpenShopCommand.builder()
+                        .characterId(5L)
+                        .locale("ru")
+                        .opener(new ShopOpener(ShopOpenerType.NPC, 30047))
+                        .path(Arrays.asList(
+                                new ShopClick(0, null, null),
+                                new ShopClick(3, "Potions", Collections.singletonMap("count", "10"))))
+                        .ownerVerified(true)
+                        .deadline(Instant.parse("2026-12-21T12:00:00Z"))
+                        .initiator(TestInitiators.USER)
+                        .build()),
                 Arguments.of(BuyFromShopCommand.builder()
                         .characterId(5L)
+                        .locale("ru")
+                        .opener(new ShopOpener(ShopOpenerType.COMMUNITY_BOARD, null))
+                        .path(Collections.singletonList(new ShopClick(3, "Potions", null)))
                         .shopType(ShopType.MULTISELL)
                         .shopId(1_001)
-                        .entryId(3L)
-                        .count(1L)
-                        .expectedIngredients(Collections.singletonList(new ShopIngredient(57, null, 100L, null, true)))
-                        .appFeePercent(0)
+                        .entryId(0L)
+                        .amount(2L)
+                        .expectedIngredients(Arrays.asList(
+                                new ShopIngredient(57, null, 100L, null, true),
+                                new ShopIngredient(null, PointsType.PC_CAFE_POINTS, 5L, null, true)))
                         .ownerVerified(true)
                         .deadline(Instant.parse("2026-12-14T12:00:00Z"))
                         .idempotencyKey(UUID.fromString("5b1f3c2e-0000-4000-8000-000000000002"))

@@ -11,13 +11,17 @@ import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FishingSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemAttributeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemAugmentationSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemEnchantSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.PercentFeeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ReviveSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ShopSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.TradeSessionSettings;
 import app.l2nx.gs.adapter.api.spi.capability.NxAppRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppSessionRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.FeeRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.FishingSessionRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.PercentFeeRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.ShopRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.TradeSessionRules;
 import app.l2nx.gs.log.NxLog;
 import app.l2nx.gs.log.NxLogFactory;
@@ -175,7 +179,8 @@ public final class AppSettingsRuntime implements NxAppRules {
                                 toSettings(rules.character().itemAttribute().attemptFee())),
                         new ItemAugmentationSettings(
                                 rules.character().itemAugmentation().enabled(),
-                                toSettings(rules.character().itemAugmentation().rollFee()))))
+                                toSettings(rules.character().itemAugmentation().rollFee())),
+                        toSettings(rules.character().shop())))
                 .chat(new ChatSettings(
                         rules.chat().enabled(),
                         AppSettingsCatalog.channelNames(rules.chat().onlineSendChannels()),
@@ -185,6 +190,15 @@ public final class AppSettingsRuntime implements NxAppRules {
                         toSettings(rules.mail().acceptFee())))
                 .updatedAt(updatedAt)
                 .build();
+    }
+
+    private static ShopSettings toSettings(ShopRules shop) {
+        PercentFeeRules fee = shop.buyFee();
+        return new ShopSettings(
+                shop.enabled(),
+                shop.communityBoard(),
+                shop.npcTemplateIds(),
+                new PercentFeeSettings(fee.enabled(), fee.percent(), fee.itemTemplateIds()));
     }
 
     private static FeeSettings toSettings(FeeRules fee) {

@@ -11,31 +11,23 @@ import org.jspecify.annotations.Nullable;
 public final class BuyFromShopResult {
 
     private final List<PaidLine> paid;
-    private final @Nullable Fee appFee;
-    private final @Nullable Fee gameFee;
+    private final List<Fee> appFee;
     private final List<ReceivedLine> received;
 
-    public BuyFromShopResult(
-            List<PaidLine> paid, @Nullable Fee appFee, @Nullable Fee gameFee, List<ReceivedLine> received) {
+    public BuyFromShopResult(List<PaidLine> paid, List<Fee> appFee, List<ReceivedLine> received) {
         this.paid = ShopArguments.freeze(paid, "paid");
-        this.appFee = appFee;
-        this.gameFee = gameFee;
+        this.appFee = ShopArguments.freeze(appFee, "appFee");
         this.received = ShopArguments.freeze(received, "received");
     }
 
-    /** Game tax and app fee excluded; empty when every ingredient is only held. */
+    /** The game's tax included, the app fee excluded; empty when every ingredient is only held. */
     public List<PaidLine> getPaid() {
         return paid;
     }
 
-    /** The fee charged; {@code null} when none. */
-    public @Nullable Fee getAppFee() {
+    /** One per item template the fee was taken in; empty when none. */
+    public List<Fee> getAppFee() {
         return appFee;
-    }
-
-    /** Every tax the game charged on the purchase, as in its own window; null when none. */
-    public @Nullable Fee getGameFee() {
-        return gameFee;
     }
 
     /** A product with a chance appears only when it was rolled. */
@@ -44,7 +36,7 @@ public final class BuyFromShopResult {
     }
 
     public Builder toBuilder() {
-        return new Builder().paid(paid).appFee(appFee).gameFee(gameFee).received(received);
+        return new Builder().paid(paid).appFee(appFee).received(received);
     }
 
     public static Builder builder() {
@@ -58,25 +50,22 @@ public final class BuyFromShopResult {
         BuyFromShopResult that = (BuyFromShopResult) o;
         return Objects.equals(paid, that.paid)
                 && Objects.equals(appFee, that.appFee)
-                && Objects.equals(gameFee, that.gameFee)
                 && Objects.equals(received, that.received);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(paid, appFee, gameFee, received);
+        return Objects.hash(paid, appFee, received);
     }
 
     @Override
     public String toString() {
-        return "BuyFromShopResult[paid=" + paid + ", appFee=" + appFee + ", gameFee=" + gameFee + ", received="
-                + received + "]";
+        return "BuyFromShopResult[paid=" + paid + ", appFee=" + appFee + ", received=" + received + "]";
     }
 
     public static final class Builder {
         private @Nullable List<PaidLine> paid;
-        private @Nullable Fee appFee;
-        private @Nullable Fee gameFee;
+        private @Nullable List<Fee> appFee;
         private @Nullable List<ReceivedLine> received;
 
         public Builder paid(@Nullable List<PaidLine> paid) {
@@ -84,13 +73,8 @@ public final class BuyFromShopResult {
             return this;
         }
 
-        public Builder appFee(@Nullable Fee appFee) {
+        public Builder appFee(@Nullable List<Fee> appFee) {
             this.appFee = appFee;
-            return this;
-        }
-
-        public Builder gameFee(@Nullable Fee gameFee) {
-            this.gameFee = gameFee;
             return this;
         }
 
@@ -100,7 +84,7 @@ public final class BuyFromShopResult {
         }
 
         public BuyFromShopResult build() {
-            return new BuyFromShopResult(paid, appFee, gameFee, received);
+            return new BuyFromShopResult(paid, appFee, received);
         }
     }
 }

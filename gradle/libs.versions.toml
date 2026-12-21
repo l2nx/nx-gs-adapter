@@ -7,6 +7,7 @@ fastutil-core = "8.5.19"
 jspecify = "1.0.1"
 liquibase = "5.0.5"
 netty = "4.2.22.Final"
+jsoup = "1.24.1"
 lombok = "1.18.48"
 # tests
 junit = "5.14.5"
@@ -33,6 +34,7 @@ fastutil-core = { module = "it.unimi.dsi:fastutil-core", version.ref = "fastutil
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 liquibase-core = { module = "org.liquibase:liquibase-core", version.ref = "liquibase" }
 netty-buffer = { module = "io.netty:netty-buffer", version.ref = "netty" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
 # tests
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }

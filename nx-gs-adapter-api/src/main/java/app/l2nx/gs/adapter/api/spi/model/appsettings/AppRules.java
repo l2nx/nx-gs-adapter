@@ -1,6 +1,11 @@
 package app.l2nx.gs.adapter.api.spi.model.appsettings;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -34,6 +39,21 @@ public final class AppRules {
 
     public static boolean isSpotPoolName(String name) {
         return SPOT_POOL_NAME.matcher(name).matches();
+    }
+
+    /** A frozen copy of a list of item or NPC template ids: every one positive, none repeated. */
+    static List<Long> templateIds(String path, List<Long> ids) {
+        Objects.requireNonNull(ids, "AppRules." + path + " is required");
+        Set<Long> seen = new HashSet<Long>();
+        for (Long id : ids) {
+            if (id == null || id <= 0) {
+                throw new IllegalArgumentException("AppRules." + path + ": every id must be positive: " + id);
+            }
+            if (!seen.add(id)) {
+                throw new IllegalArgumentException("AppRules." + path + ": " + id + " is listed twice");
+            }
+        }
+        return Collections.unmodifiableList(new ArrayList<Long>(ids));
     }
 
     /** The values of a server without a file, or with a file that never passed validation: every feature off. */

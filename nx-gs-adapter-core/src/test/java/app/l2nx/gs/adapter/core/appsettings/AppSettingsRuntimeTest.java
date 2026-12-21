@@ -17,7 +17,9 @@ import app.l2nx.gs.adapter.api.kafka.sync.settings.app.FishingSessionSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemAttributeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemAugmentationSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ItemEnchantSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.PercentFeeSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ReviveSettings;
+import app.l2nx.gs.adapter.api.kafka.sync.settings.app.ShopSettings;
 import app.l2nx.gs.adapter.api.kafka.sync.settings.app.TradeSessionSettings;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
 import java.io.IOException;
@@ -177,7 +179,10 @@ class AppSettingsRuntimeTest {
                                     .attemptFee(f -> f.itemTemplateId(57L).itemTemplateCount(10_000L)))
                             .itemAugmentation(ia -> ia.enabled(true)
                                     .rollFee(f ->
-                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(20_000L))))
+                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(20_000L)))
+                            .shop(s -> s.enabled(true)
+                                    .npcTemplateIds(Arrays.asList(30_047L))
+                                    .buyFee(f -> f.enabled(true).percent(5).itemTemplateIds(Arrays.asList(57L)))))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.WHISPER, ChatChannel.CLAN))
                             .offlineSendChannels(EnumSet.noneOf(ChatChannel.class)))
@@ -201,7 +206,12 @@ class AppSettingsRuntimeTest {
                             new ClassChangeSettings(true),
                             new ItemEnchantSettings(true, new FeeSettings(true, 57L, 50_000L)),
                             new ItemAttributeSettings(true, new FeeSettings(false, 57L, 10_000L)),
-                            new ItemAugmentationSettings(true, new FeeSettings(true, 57L, 20_000L))))
+                            new ItemAugmentationSettings(true, new FeeSettings(true, 57L, 20_000L)),
+                            new ShopSettings(
+                                    true,
+                                    false,
+                                    Arrays.asList(30_047L),
+                                    new PercentFeeSettings(true, 5, Arrays.asList(57L)))))
                     .chat(new ChatSettings(true, Arrays.asList("WHISPER", "CLAN"), Collections.<String>emptyList()))
                     .mail(new AppMailSettings(new FeeSettings(true, 4037L, 2L), new FeeSettings(false, 57L, null)))
                     .updatedAt(Instant.parse("2026-10-23T10:00:00Z"))
@@ -227,6 +237,13 @@ class AppSettingsRuntimeTest {
             assertEquals(
                     new ItemAugmentationSettings(false, noFee),
                     actual.getCharacter().getItemAugmentation());
+            assertEquals(
+                    new ShopSettings(
+                            false,
+                            false,
+                            Collections.<Long>emptyList(),
+                            new PercentFeeSettings(false, null, Collections.<Long>emptyList())),
+                    actual.getCharacter().getShop());
             assertEquals(new AppMailSettings(noFee, noFee), actual.getMail());
             assertEquals(
                     new ChatSettings(

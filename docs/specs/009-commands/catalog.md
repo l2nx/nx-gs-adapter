@@ -1485,19 +1485,12 @@ characters of the account missing from it as deleted.
 
 ## Shop commands
 
-### `BuyFromShopCommand`
+### `OpenShopCommand`, `BuyFromShopCommand`
 
-**Purpose.** Buy `count` times one entry of a shop of the game for `characterId` from the app, addressed by the
-`shop` catalog ids (`shopType`, `shopId`, `entryId`). Contract only: no host executes it yet, every host answers
-`UNSUPPORTED_COMMAND`. Full contract, reasons and host semantics: [`buy-from-shop.md`](buy-from-shop.md).
-
-**Inputs:** `characterId`, `shopType`, `shopId`, `entryId`, `count`, `expectedIngredients`, `appFeePercent`,
-`acceptedAppFee`, `acceptedGameFee`, `ownerVerified`, `deadline`, `idempotencyKey` (R2).
-
-**Result** (`BuyFromShopResult`): `paid`, `appFee`, `gameFee`, `received` (R4).
-
-**Errors:** `VALIDATION_FAILED`, `NOT_FOUND`, `INVALID_STATE`, `FORBIDDEN`, `COMMAND_EXPIRED`,
-`UNSUPPORTED_COMMAND`, each non-OK reply with a `ShopPurchaseRefusalReason` in `REASON` (R5).
+Package `shop`. A player opens the game's shops from the app and buys one entry, by the clicks from an opener (an NPC
+dialog or the Community Board), as the game client does. Open is a read: it answers the html dialog or the shop the
+last click opened. Payloads, results, `ShopRefusalReason`, the app fee and host semantics live in the OpenSpec
+capability [`shop-commands`](../../../openspec/specs/shop-commands/spec.md).
 
 ---
 
@@ -1625,7 +1618,7 @@ Commands the platform sends on behalf of a player acting with their own characte
 `CancelMailCommand`, `DeleteMailCommand`, `ReadMailCommand`, `StartOfflineFishingCommand`,
 `StopOfflineFishingCommand`, `CheckOfflineFishingCommand`, `ReviveCharacterCommand`, `ChangeCharacterClassCommand`,
 `TeleportCharacterCommand`, `CancelTeleportCommand`, `EnchantItemCommand`,
-`CheckEnchantItemCommand`, `EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand`, `BuyFromShopCommand`,
+`CheckEnchantItemCommand`, `EnchantItemAttributeCommand`, `CheckEnchantItemAttributeCommand`, `OpenShopCommand`, `BuyFromShopCommand`,
 `RollItemAugmentationCommand`, `CheckRollItemAugmentationCommand`, `ApplyItemAugmentationCommand`,
 `SetItemEquippedCommand` and `UseItemCommand`. `DeleteMailCommand` and `ReadMailCommand` move no item: they are owner-scoped but carry
 no field, and `isOwnerVerified()` is always `false`.

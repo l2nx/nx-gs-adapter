@@ -619,12 +619,14 @@ an item and its count, not a bare adena number: the item is a setting
 | `appFee`                               | The platform's commission for the action: `AppRules` fees and percent fees of the app market. Burned; the BOHPTS «Комиссии приложения» dashboard sums every `*AppFee` of successful commands. |
 | `gameFee`                              | A charge the game itself applies by its own rules: mail postage, the peace-zone receive fee. Never counted as an app burn.                                                                    |
 | `<role>AppFee`, `<role>GameFee`        | The fee another party pays in the same command: `buyerAppFee`, `sellerAppFee`.                                                                                                                |
-| `appFeePercent`, `<role>AppFeePercent` | A percent rule the fee is computed from; a rule, not a charge.                                                                                                                                |
-| `acceptedAppFee`, `acceptedGameFee`    | On a command: the most the player consented to pay.                                                                                                                                           |
+| `<role>AppFeePercent`                  | A percent rule the fee is computed from; a rule, not a charge.                                                                                                                                |
+| `acceptedGameFee`                      | On a command: the most the player consented to pay.                                                                                                                                           |
 
 - **Result:** the fee actually charged and kept, summed over every attempt of the command (an
   attribute batch reports the total of its attempts). `null` when nothing was taken. Fee fields sit
-  at the top level of `{X}Result`, never nested, so the platform reads them by name.
+  at the top level of `{X}Result`, never nested, so the platform reads them by name. A percent fee
+  taken in several items (`PercentFeeRules`: `BuyFromShopResult.appFee`) is a list of `Fee` under the
+  same name, empty when nothing was taken; its refusal carries the same list.
 - **Refusal:** a refusal caused by a fee (`INSUFFICIENT_FEE`, `GAME_FEE_REQUIRED`, ...) puts the
   required `Fee` object under the same name in `CommandProblem.extensions` (`"appFee"`,
   `"gameFee"`); the command's `{X}Refusal` class names the key (`APP_FEE`, `GAME_FEE`). No flat

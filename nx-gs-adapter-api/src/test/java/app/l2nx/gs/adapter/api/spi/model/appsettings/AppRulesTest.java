@@ -107,7 +107,22 @@ class AppRulesTest {
                         "accept fee enabled without an item",
                         b -> b.mail(m -> m.acceptFee(f -> f.enabled(true).itemTemplateCount(10L)))),
                 invalid("fee item 0", b -> b.mail(m -> m.sendFee(f -> f.itemTemplateId(0L)))),
-                invalid("fee count -1", b -> b.mail(m -> m.acceptFee(f -> f.itemTemplateCount(-1L)))));
+                invalid("fee count -1", b -> b.mail(m -> m.acceptFee(f -> f.itemTemplateCount(-1L)))),
+                invalid(
+                        "shop buy fee enabled without a percent",
+                        b -> b.character(c ->
+                                c.shop(s -> s.buyFee(f -> f.enabled(true).itemTemplateIds(Arrays.asList(57L)))))),
+                invalid(
+                        "shop buy fee enabled without items",
+                        b -> b.character(
+                                c -> c.shop(s -> s.buyFee(f -> f.enabled(true).percent(5))))),
+                invalid("shop buy fee of 0 percent", b -> b.character(c -> c.shop(s -> s.buyFee(f -> f.percent(0))))),
+                invalid(
+                        "shop buy fee of 101 percent",
+                        b -> b.character(c -> c.shop(s -> s.buyFee(f -> f.percent(101))))),
+                invalid(
+                        "shop NPC listed twice",
+                        b -> b.character(c -> c.shop(s -> s.npcTemplateIds(Arrays.asList(30_047L, 30_047L))))));
     }
 
     static Stream<Arguments> historyReadWindows() {
@@ -169,6 +184,13 @@ class AppRulesTest {
             assertEquals(
                     Duration.ofSeconds(300),
                     actual.character().itemAugmentation().candidateTtl());
+            ShopRules shop = actual.character().shop();
+            assertFalse(shop.enabled());
+            assertFalse(shop.communityBoard());
+            assertEquals(Collections.<Long>emptyList(), shop.npcTemplateIds());
+            assertFalse(shop.buyFee().enabled());
+            assertNull(shop.buyFee().percent());
+            assertEquals(Collections.<Long>emptyList(), shop.buyFee().itemTemplateIds());
             assertFalse(actual.chat().enabled());
             assertEquals(
                     EnumSet.of(ChatChannel.CLAN, ChatChannel.ALLIANCE, ChatChannel.PARTY, ChatChannel.WHISPER),
@@ -378,7 +400,11 @@ class AppRulesTest {
                             .itemAugmentation(ia -> ia.enabled(true)
                                     .rollFee(f ->
                                             f.enabled(true).itemTemplateId(57L).itemTemplateCount(20_000L))
-                                    .candidateTtlSeconds(120)))
+                                    .candidateTtlSeconds(120))
+                            .shop(s -> s.enabled(true)
+                                    .communityBoard(true)
+                                    .npcTemplateIds(Arrays.asList(30_047L, 30_081L))
+                                    .buyFee(f -> f.enabled(true).percent(5).itemTemplateIds(Arrays.asList(57L)))))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.PARTY))
                             .offlineSendChannels(EnumSet.of(ChatChannel.WHISPER)))
@@ -477,6 +503,8 @@ class AppRulesTest {
                 ItemAttributeRules.class,
                 ItemAugmentationRules.class,
                 FeeRules.class,
+                ShopRules.class,
+                PercentFeeRules.class,
                 ChatRules.class,
                 MailRules.class
             })

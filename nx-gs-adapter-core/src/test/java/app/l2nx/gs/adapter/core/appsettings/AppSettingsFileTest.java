@@ -83,6 +83,12 @@ class AppSettingsFileTest {
                     + "app.character.item-augmentation.roll-fee.enabled=true\n"
                     + "app.character.item-augmentation.roll-fee.item-template-id=57\n"
                     + "app.character.item-augmentation.roll-fee.item-template-count=20000\n"
+                    + "app.character.shop.enabled=true\n"
+                    + "app.character.shop.npc-allowlist=30047, 30081\n"
+                    + "app.character.shop.community-board.enabled=true\n"
+                    + "app.character.shop.buy-fee.enabled=true\n"
+                    + "app.character.shop.buy-fee.percent=5\n"
+                    + "app.character.shop.buy-fee.item-template-ids=57,4037\n"
                     + "app.mail.send-fee.enabled=true\n"
                     + "app.mail.send-fee.item-template-id=4037\n"
                     + "app.mail.send-fee.item-template-count=1\n"
@@ -126,7 +132,12 @@ class AppSettingsFileTest {
                             .itemAugmentation(ia -> ia.enabled(true)
                                     .candidateTtlSeconds(120)
                                     .rollFee(f ->
-                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(20_000L))))
+                                            f.enabled(true).itemTemplateId(57L).itemTemplateCount(20_000L)))
+                            .shop(s -> s.enabled(true)
+                                    .npcTemplateIds(Arrays.asList(30_047L, 30_081L))
+                                    .communityBoard(true)
+                                    .buyFee(f ->
+                                            f.enabled(true).percent(5).itemTemplateIds(Arrays.asList(57L, 4037L)))))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.PARTY, ChatChannel.WHISPER))
                             .offlineSendChannels(EnumSet.of(ChatChannel.CLAN)))
@@ -299,6 +310,14 @@ class AppSettingsFileTest {
                             + " expected true or false, got 'yes'",
                     "app.character.item-enchant.attempt-fee.item-template-id|0|app.character.item-enchant.attempt-fee"
                             + ".item-template-id: less than 1: 0",
+                    "app.character.shop.npc-allowlist|30047,30047|app.character.shop.npc-allowlist: '30047' is listed"
+                            + " twice",
+                    "app.character.shop.npc-allowlist|30047,|app.character.shop.npc-allowlist: expected comma-separated"
+                            + " template ids, got ''",
+                    "app.character.shop.buy-fee.item-template-ids|adena|app.character.shop.buy-fee.item-template-ids:"
+                            + " not an integer: 'adena'",
+                    "app.character.shop.buy-fee.percent|0|app.character.shop.buy-fee.percent: out of range 1..100: 0",
+                    "app.character.shop.buy-fee.percent|2.5|app.character.shop.buy-fee.percent: not an integer: '2.5'",
                     "app.mail.send-fee.item-template-count|-5|app.mail.send-fee.item-template-count: less than 1: -5",
                     "app.mail.send-fee.item-template-id|2147483648|app.mail.send-fee.item-template-id: more than"
                             + " 2147483647: 2147483648",
@@ -394,6 +413,22 @@ class AppSettingsFileTest {
             assertEquals(
                     Collections.singletonList(prefix + ".enabled: true requires " + prefix + ".item-template-id and "
                             + prefix + ".item-template-count"),
+                    actual.errors());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(
+                strings = {
+                    "app.character.shop.buy-fee.percent=\napp.character.shop.buy-fee.item-template-ids=57",
+                    "app.character.shop.buy-fee.percent=5"
+                })
+        void parse_shouldRejectTheFile_whenTheShopFeeIsEnabledWithoutItsValues(String values) throws IOException {
+            AppSettingsFile.Result actual = parse("app.character.shop.buy-fee.enabled=true\n" + values + "\n");
+
+            assertNull(actual.rules());
+            assertEquals(
+                    Collections.singletonList("app.character.shop.buy-fee.enabled: true requires"
+                            + " app.character.shop.buy-fee.percent and app.character.shop.buy-fee.item-template-ids"),
                     actual.errors());
         }
 

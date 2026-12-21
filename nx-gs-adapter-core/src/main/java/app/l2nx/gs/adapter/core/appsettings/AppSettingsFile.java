@@ -3,6 +3,7 @@ package app.l2nx.gs.adapter.core.appsettings;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.AppRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.FeeRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.FishingSessionRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.PercentFeeRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.ReviveRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.ReviveTownMode;
 import app.l2nx.gs.adapter.core.appsettings.AppSettingsCatalog.Fee;
@@ -113,6 +114,20 @@ final class AppSettingsFile {
                             longOrNull(properties, fee.itemTemplateCountKey))) {
                 errors.add(fee.enabledKey + ": true requires " + fee.itemTemplateIdKey + " and "
                         + fee.itemTemplateCountKey);
+            }
+        }
+        if (!failed.contains(AppSettingsCatalog.SHOP_BUY_FEE_ENABLED)
+                && !failed.contains(AppSettingsCatalog.SHOP_BUY_FEE_PERCENT)
+                && !failed.contains(AppSettingsCatalog.SHOP_BUY_FEE_ITEM_TEMPLATE_IDS)) {
+            String percent = trimmed(properties, AppSettingsCatalog.SHOP_BUY_FEE_PERCENT);
+            String items = trimmed(properties, AppSettingsCatalog.SHOP_BUY_FEE_ITEM_TEMPLATE_IDS);
+            if (!PercentFeeRules.valuesSuffice(
+                    "true".equals(trimmed(properties, AppSettingsCatalog.SHOP_BUY_FEE_ENABLED)),
+                    percent == null ? null : AppSettingsCatalog.percent(percent),
+                    items == null ? Collections.<Long>emptyList() : AppSettingsCatalog.templateIds(items))) {
+                errors.add(AppSettingsCatalog.SHOP_BUY_FEE_ENABLED + ": true requires "
+                        + AppSettingsCatalog.SHOP_BUY_FEE_PERCENT + " and "
+                        + AppSettingsCatalog.SHOP_BUY_FEE_ITEM_TEMPLATE_IDS);
             }
         }
         return errors.isEmpty() ? Result.valid(builder.build()) : Result.invalid(errors);

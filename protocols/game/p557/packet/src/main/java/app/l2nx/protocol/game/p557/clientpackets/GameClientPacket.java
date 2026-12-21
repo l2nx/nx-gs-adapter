@@ -8,7 +8,9 @@ import io.netty.buffer.ByteBuf;
 
 /** Encodes its opcode and body; the frame header in front of it is the caller's. */
 public sealed interface GameClientPacket
-        permits CAppearing,
+        permits CAction,
+                CAppearing,
+                CBuyItem,
                 CLogin,
                 CCharacterSelect,
                 CEnterWorld,
@@ -33,7 +35,9 @@ public sealed interface GameClientPacket
                 CExUnnamed348,
                 CGameguardReply,
                 CLogout,
+                CMultiSellChoose,
                 CNetPing,
+                CPassCmdToServer,
                 CVersion,
                 CExAdenlabBossInfo,
                 CExAdenlabTranscendProb,

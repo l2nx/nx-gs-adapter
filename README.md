@@ -36,6 +36,7 @@ and mapper modules build on `nx-gs-adapter-api`:
 | `protocols/login/c621/packet` | `app.l2nx:l2-protocol-login-c621-packet` | Login protocol, revision c621 |
 | `protocols/game/p267/packet` | `app.l2nx:l2-protocol-game-p267-packet` | Game protocol of the High Five client |
 | `protocols/game/p557/packet` | `app.l2nx:l2-protocol-game-p557-packet` | Game protocol of the Essence 557 client |
+| `protocols/game/html` | `app.l2nx:l2-protocol-game-html` | Reads, clicks and sanitizes the game's html dialogs (jsoup) |
 | `protocols/game/scenario` | `app.l2nx:l2-protocol-game-scenario` | Contract: how a platform command is played through client packets |
 | `protocols/game/p557/mapper` | `app.l2nx:l2-protocol-game-p557-mapper` | Platform commands played through the Essence 557 packets |
 

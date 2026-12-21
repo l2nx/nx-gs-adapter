@@ -128,6 +128,9 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
   `app.character.item-augmentation.enabled` and the `app.character.item-augmentation.roll-fee.*` triple; `null` from a
   host whose adapter predates it, `rollFee` always present inside it. Host: `ItemAugmentationRules` on
   `CharacterRules.itemAugmentation()`. Contract: OpenSpec capability `item-augmentation-commands`.
+- R14. `CharacterSettings` MUST carry the nullable shop group `shop` (`ShopSettings`), built from `app.character.shop.*`;
+  `null` from a host whose adapter predates it, `buyFee` (`PercentFeeSettings`) always present inside it. Host:
+  `ShopRules` on `CharacterRules.shop()`. Contract: OpenSpec capability `shop-commands`.
 
 **Non-goals:**
 

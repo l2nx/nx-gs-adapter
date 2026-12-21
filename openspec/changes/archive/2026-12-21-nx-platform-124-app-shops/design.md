@@ -48,7 +48,7 @@ sequenceDiagram
   `l2-protocol-*` module. Rejected: HtmlUnit-neko (Xerces), validator.nu (W3C DOM only, no cleaner), Jericho and
   TagSoup (unmaintained), HtmlCleaner (no selectors, no allowlist cleaner).
 - **A click is its number and its label.** Number = position of the button or link in document order; the label (the
-  button's value, the link's text) is checked on replay, a mismatch answers `WINDOW_CHANGED` before the click. Rejected:
+  button's value or text, the link's text, `null` for an icon-only button) is checked on replay, a mismatch answers `WINDOW_CHANGED` before the click. Rejected:
   label only (two "Back" buttons on one page), number only (an edited page clicks the neighbour silently). A headless
   client cannot decode a host's bypass keys, so the label is the check both clients share.
 - **Html on the wire.** The dialog travels as html with `data-click` instead of bypass actions; how an app shows it is

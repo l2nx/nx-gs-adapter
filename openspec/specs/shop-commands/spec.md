@@ -1,3 +1,5 @@
+# shop-commands Specification
+
 ## Purpose
 
 Commands with which a player of the app opens the game's shops and buys in them the way the PC client does: from an
@@ -19,7 +21,7 @@ flowchart TB
     buy --> result["BuyFromShopResult, in the receipt"]
 ```
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Two commands of the shop family
 
@@ -35,7 +37,7 @@ owner-scoped.
 ### Requirement: What both commands carry
 
 Both commands SHALL carry `characterId`, `locale` (the app user's language; `null`: the server's default), `opener`
-(`ShopOpenerType` `NPC` with `npcTemplateId`, or `COMMUNITY_BOARD`), `path` (at most 8 `ShopClick`: `click`, `label`,
+(`ShopOpenerType` `NPC` with `npcTemplateId`, or `COMMUNITY_BOARD`), `path` (at most 8 `ShopClick`: `click`, `label` or `null` for a button without text,
 `values` by input name), `ownerVerified`, `deadline` and `initiator`.
 
 #### Scenario: An NPC opener without its NPC
@@ -70,7 +72,7 @@ A host SHALL open the opener and play every click of `path` in order on the dial
 
 #### Scenario: The page changed
 
-- **WHEN** the clickable at `click` is missing or its label differs from the click's `label`
+- **WHEN** the clickable at `click` is missing, does not lead to the server, or its label differs from the click's `label`, a missing one included
 - **THEN** the answer is `WINDOW_CHANGED` and no later click is sent
 
 #### Scenario: A click leads nowhere
@@ -216,3 +218,62 @@ inside the group). The host reads them as `ShopRules` on `CharacterRules.shop()`
 
 - **WHEN** a host's adapter does not know the group
 - **THEN** the snapshot has no `character.shop` and the app offers no shop
+
+## Decisions
+
+- **Clicks, not shop ids.** The command carries the clicks the player made from an opener; the host plays them from the
+  opener every time. Shops gated by the page a player sees (a guild page, a page behind a condition) stay gated, the
+  tax and the list come from the game's own handlers, and nothing about a build's pages lives in the adapter.
+  Rejected: opening a list by its id, which skips the dialog and its conditions; a catalog of paths, which drifts on
+  every html edit of a server.
+- **One language per answer.** The command carries the app user's locale; the dialog carries the language the server
+  actually served. A path is bound to its language: its labels are that language's.
+- **One shop form.** A buy list is a shop whose entry id is the product's item template and whose single ingredient is
+  adena at the price with tax, as in the `shop` catalog. Rejected: two result forms.
+- **The fee follows the other app fees.** The host reads it from the settings, no field of consent on the command; the
+  percent fee is a second kind next to the fixed `FeeSettings`. The game's own tax is taken by the game's handler and
+  is part of `paid`: there is no separate game fee. Rejected: fields of consent to a fee on the command.
+- **Which clicks a host allows is the host's rule.** A host that loads a character only for the command may refuse
+  clicks whose effect would not survive the unload; the adapter carries the refusal `ACTION_NOT_ALLOWED`, never a list
+  of bypass prefixes, which belong to a build.
+
+## Refusals in detail
+
+| Reason                             | Status              | When                                                         |
+| ---------------------------------- | ------------------- | ------------------------------------------------------------ |
+| `FEATURE_DISABLED`                 | `INVALID_STATE`     | shops off, or the Community Board opener off                 |
+| `NPC_NOT_ALLOWED`                  | `FORBIDDEN`         | the NPC is not in the host's allowlist                       |
+| `NPC_NOT_FOUND`                    | `NOT_FOUND`         | no live NPC of the template to talk to                       |
+| `TOO_FAR`                          | `INVALID_STATE`     | a character in the game is not next to the NPC               |
+| `CHARACTER_ONLINE`                 | `INVALID_STATE`     | in the game with a client whose packets the host cannot play |
+| `CHARACTER_BUSY`                   | `INVALID_STATE`     | a store, a trade, fishing, another command                   |
+| `ACTIONS_DISABLED`                 | `INVALID_STATE`     | the character cannot act (dead, stunned)                     |
+| `CHARACTER_BANNED`                 | `FORBIDDEN`         |                                                              |
+| `ACTION_NOT_ALLOWED`               | `FORBIDDEN`         | the host does not allow that click from the app              |
+| `WINDOW_CHANGED`                   | `INVALID_STATE`     | the path no longer matches the server's dialogs              |
+| `INPUT_REQUIRED`, `INPUT_INVALID`  | `VALIDATION_FAILED` | inputs of a click (`html-dialogs`)                           |
+| `PRICE_CHANGED`                    | `INVALID_STATE`     | the shop or the entry differs from what the player saw       |
+| `NOT_ENOUGH_ITEMS`                 | `INVALID_STATE`     | the character cannot pay the price                           |
+| `INSUFFICIENT_FEE`                 | `INVALID_STATE`     | the price and the app fee together are not there             |
+| `STOCK_EXHAUSTED`, `LIMIT_REACHED` | `INVALID_STATE`     | the shop's stock or a limit of the entry                     |
+| `INVENTORY_FULL`                   | `INVALID_STATE`     | the products do not fit                                      |
+| `OUTCOME_UNKNOWN`                  | `INTERNAL_ERROR`    | the purchase may have happened, its outcome is unknown       |
+
+## Out of scope
+
+- A general click on a dialog (a buffer, a teleport, a service): its answer may be no dialog at all or come later; designed
+  with quests.
+- Selling to an NPC, several buy list items per command, the Item Mall.
+- A headless client's wiring of the scenarios: l2nx/nx-pulse#52.
+
+## Threat model
+
+- **Attacker:** the player, or a script with the player's platform token; controls every field, the path, the inputs
+  and the rate.
+- **What holds:** the game's handlers run every rule of the dialog and the shop, as for the PC client; a forged path
+  only reaches what a client could click; the host refuses clicks it does not allow before sending them; inputs are
+  checked as the client checks them; the entry is checked against what the player saw, so a stale price buys nothing;
+  a retry never buys twice. A dialog is untrusted html (it can show other players' names and titles) and is cleaned
+  with the dialect's allowlist before any app shows it.
+- **Out of scope:** another local OS account, local admin, malware under the player's account, a captured node.
+- **Baseline:** the game's own dialogs and shop windows, without the walk to the NPC.

@@ -14,6 +14,7 @@ public enum GameServerOpcode {
     NPC_INFO(0x0C),
     ITEMLIST(0x11),
     STATUS_UPDATE(0x18),
+    NPC_HTML_MESSAGE(0x19),
     ACTION_FAIL(0x1F),
     SERVER_CLOSE(0x20),
     INVENTORY_UPDATE(0x21),
@@ -28,12 +29,14 @@ public enum GameServerOpcode {
     MAGIC_SKILL_LAUNCHED(0x54),
     SYSTEM_MSG(0x62),
     VALIDATE_LOCATION(0x79),
+    SHOW_BOARD(0x7B),
     CHOOSE_INVENTORY_ITEM(0x7C),
     LOGOUT_OK(0x84),
     ABNORMAL_STATUS_UPDATE(0x85),
     ENCHANT_RESULT(0x87),
     PLEDGE_INFO(0x89),
     SERVER_CLOSE_SOCKET(0xB0),
+    MULTI_SELL_LIST(0xD0),
     NET_PING(0xD9);
 
     private static final CodeTable<GameServerOpcode> BY_OPCODE = new CodeTable<>(values(), GameServerOpcode::opcode);

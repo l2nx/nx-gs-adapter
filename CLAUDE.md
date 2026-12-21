@@ -94,7 +94,8 @@ is the artifact id (`:l2-protocol-game-p557-packet`), not the folder path. A pac
 direction letter (`S_USER_INFO` → `SUserInfo`), the opcode constant the same name without the letter. The codec and the `packet` modules never
 depend on an adapter module, and no Java 8 module depends on any of them. Platform commands are played through the packets by
 scenarios (capability `command-scenarios`): the contract in `game/scenario`, one scenario per command in the protocol's
-`mapper`, next to its `packet`; these two kinds depend on `:nx-gs-adapter-api`. Their shared build is `build-logic/`. `nx-l2` still builds its own copy of them until
+`mapper`, next to its `packet`; these two kinds depend on `:nx-gs-adapter-api`. Html of the game's dialogs is read, clicked and sanitized only through
+`game/html` (`L2Html`, capability `html-dialogs`), by scenarios and by the platform alike. Their shared build is `build-logic/`. `nx-l2` still builds its own copy of them until
 [nx-l2#259](https://github.com/l2nx/nx-l2/issues/259); new `p557` records land here only.
 
 Every published `nx-gs-*` module shadow-includes `:nx-gs-log`. Library code never imports SLF4J directly:

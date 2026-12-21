@@ -27,6 +27,16 @@ its last page; an entry's points ingredients and products, sent by the client pr
 - **WHEN** the multisell list comes as three pages
 - **THEN** the shop holds the entries of all three
 
+#### Scenario: What the contract cannot carry
+
+- **WHEN** an entry asks for or gives experience or SP, asks for nothing, or is a free product of a buy list
+- **THEN** the shop is read without that entry
+
+#### Scenario: A page and a shop for one click
+
+- **WHEN** the server answers a click with a dialog and a shop
+- **THEN** the shop is the answer
+
 #### Scenario: A buy list
 
 - **WHEN** the server answers with its buy list
@@ -35,13 +45,20 @@ its last page; an entry's points ingredients and products, sent by the client pr
 ### Requirement: The purchase packet and its answer
 
 `BuyFromShopScenario` SHALL send, after the entry check, the multisell choose of `entryId` and `amount` or the buy
-list request of the product and `amount`, and end done when the inventory update shows the products, with the refusal
-the server's message names when it refuses, and unknown when nothing comes.
+list request of the product and `amount`, and end, once the replies are over, done when the server confirmed the
+purchase, with what the inventory changes show as taken and given; refused with the reason of the server's message when
+nothing was taken; unanswered when nothing came. Items taken without a confirmation MUST raise an error.
 
 #### Scenario: Bought
 
-- **WHEN** the inventory update after the purchase packet adds the products
-- **THEN** the outcome is done with what was taken and given
+- **WHEN** the server confirms the purchase: the products added, or the full item list after a multisell
+- **THEN** the outcome is done with what was taken and given, points of the price included
+
+#### Scenario: Taken without a confirmation
+
+- **WHEN** the inventory shows an ingredient taken and nothing confirms the purchase, a buy list that gave no product
+  included
+- **THEN** the scenario raises an error: the outcome is unknown
 
 #### Scenario: Not enough adena
 
@@ -51,4 +68,4 @@ the server's message names when it refuses, and unknown when nothing comes.
 #### Scenario: Nothing after the purchase
 
 - **WHEN** no reply comes to the purchase packet
-- **THEN** the outcome is unknown
+- **THEN** the scenario ends as unanswered without a hint, and the runner names the reason or answers an unknown outcome

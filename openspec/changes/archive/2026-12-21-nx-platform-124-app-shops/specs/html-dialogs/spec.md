@@ -10,12 +10,19 @@ bypass actions for the platform and the allowlist the platform sanitizes with. T
 ### Requirement: Read html as the client does
 
 `L2Html.parse` SHALL read a dialog with the client's tag set: `button`, `edit`, `multiedit`, `combobox`, `img` and `br`
-are void, the client's own tags (`fstring` and the like) are known, an unknown tag stays in the document as written.
+are void, the client's own tags (`fstring` and the like) are known, an unknown tag stays in the document as
+written. What an html parser would read as plain text to the end of the page (`script`, `textarea`, CDATA and the like, a
+comment without an end) MUST NOT hide the rest of the page: a page shows titles of other players.
 
 #### Scenario: A button without a closing tag
 
 - **WHEN** a page writes `<button value="Potions" action="bypass -h x">` followed by text and another button
 - **THEN** the text and the second button are siblings of the first button, not its children
+
+#### Scenario: A player's title opens an html tag
+
+- **WHEN** a title in the page holds `<textarea>` or `<!--` without an end
+- **THEN** the buttons after it are still clickables
 
 #### Scenario: A broken page
 
@@ -24,14 +31,24 @@ are void, the client's own tags (`fstring` and the like) are known, an unknown t
 
 ### Requirement: One numbering of clickables
 
-`clickables()` SHALL list every `button` and `a` with an `action` in document order, numbered from 0, each with its
-label (the button's `value`, the link's text, trimmed), its bypass and the names of the `$` variables the bypass
+`clickables()` SHALL list every `button` and `a` with a non-blank `action` in document order, numbered from 0, each with its
+label (the button's `value`, else its text; the link's text; trimmed, none for an icon-only one), its bypass and the names of the `$` variables the bypass
 carries.
 
 #### Scenario: Two equal labels
 
 - **WHEN** a page has two buttons labelled "Back"
 - **THEN** they get two numbers and the same label
+
+#### Scenario: A button with its text inside
+
+- **WHEN** a page writes `<Button action="bypass -h x">Exchange</Button>` without a `value`
+- **THEN** its label is `Exchange`
+
+#### Scenario: An icon-only button
+
+- **WHEN** a button has neither a `value` nor a text
+- **THEN** it is a clickable without a label
 
 #### Scenario: A bypass with inputs
 
@@ -49,6 +66,11 @@ character (`INPUT_INVALID`).
 
 - **WHEN** the button carries `$count` and the click gives no value for it
 - **THEN** the answer is `INPUT_REQUIRED` and nothing is sent
+
+#### Scenario: An action of the client itself
+
+- **WHEN** the action is not a bypass, such as `link`
+- **THEN** the answer is `NOT_A_BYPASS` and nothing is sent
 
 #### Scenario: A combobox value outside its list
 

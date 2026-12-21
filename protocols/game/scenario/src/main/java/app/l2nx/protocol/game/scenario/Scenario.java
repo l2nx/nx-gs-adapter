@@ -22,6 +22,9 @@ public interface Scenario<R, F extends Enum<F>> {
      */
     Step<R, F> onPacket(byte[] packet);
 
-    /** The server finished handling what was sent, or the runner waited long enough. Always ends the scenario. */
+    /**
+     * The server finished handling what was sent, or the runner waited long enough. Never {@link Step.Wait}: it ends the
+     * scenario or sends what comes next.
+     */
     Step<R, F> noMoreReplies();
 }

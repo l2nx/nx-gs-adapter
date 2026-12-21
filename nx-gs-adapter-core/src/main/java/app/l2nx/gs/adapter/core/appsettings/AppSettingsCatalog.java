@@ -8,6 +8,7 @@ import app.l2nx.gs.adapter.api.spi.model.appsettings.FeeRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.FishingSessionRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.HistoryRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.ItemAugmentationRules;
+import app.l2nx.gs.adapter.api.spi.model.appsettings.PercentFeeRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.PhantomRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.RestoreRules;
 import app.l2nx.gs.adapter.api.spi.model.appsettings.ReviveTownMode;
@@ -27,6 +28,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 final class AppSettingsCatalog {
@@ -58,6 +60,12 @@ final class AppSettingsCatalog {
     static final String ITEM_AUGMENTATION_ENABLED = "app.character.item-augmentation.enabled";
     static final String ITEM_AUGMENTATION_CANDIDATE_TTL_SECONDS =
             "app.character.item-augmentation.candidate-ttl-seconds";
+    static final String SHOP_ENABLED = "app.character.shop.enabled";
+    static final String SHOP_NPC_ALLOWLIST = "app.character.shop.npc-allowlist";
+    static final String SHOP_COMMUNITY_BOARD_ENABLED = "app.character.shop.community-board.enabled";
+    static final String SHOP_BUY_FEE_ENABLED = "app.character.shop.buy-fee.enabled";
+    static final String SHOP_BUY_FEE_PERCENT = "app.character.shop.buy-fee.percent";
+    static final String SHOP_BUY_FEE_ITEM_TEMPLATE_IDS = "app.character.shop.buy-fee.item-template-ids";
     static final String CHAT_ENABLED = "app.chat.enabled";
     static final String CHAT_ONLINE_SEND_CHANNELS = "app.chat.online-send-channels";
     static final String CHAT_OFFLINE_SEND_CHANNELS = "app.chat.offline-send-channels";
@@ -177,7 +185,7 @@ final class AppSettingsCatalog {
                     keys,
                     itemTemplateIdKey,
                     r -> orUnset(rules.apply(r).itemTemplateId()),
-                    (raw, b) -> change.accept(b, f -> f.itemTemplateId(itemTemplateId(raw))));
+                    (raw, b) -> change.accept(b, f -> f.itemTemplateId(templateId(raw))));
             put(
                     keys,
                     itemTemplateCountKey,
@@ -345,6 +353,36 @@ final class AppSettingsCatalog {
                 (raw, b) -> b.character(c -> c.itemAugmentation(
                         ia -> ia.candidateTtlSeconds(intIn(raw, ItemAugmentationRules.CANDIDATE_TTL_SECONDS)))));
         ITEM_AUGMENTATION_ROLL_FEE.putKeys(keys);
+        put(
+                keys,
+                SHOP_ENABLED,
+                r -> String.valueOf(r.character().shop().enabled()),
+                (raw, b) -> b.character(c -> c.shop(s -> s.enabled(bool(raw)))));
+        put(
+                keys,
+                SHOP_NPC_ALLOWLIST,
+                r -> templateIds(r.character().shop().npcTemplateIds(), NONE),
+                (raw, b) -> b.character(c -> c.shop(s -> s.npcTemplateIds(templateIds(raw)))));
+        put(
+                keys,
+                SHOP_COMMUNITY_BOARD_ENABLED,
+                r -> String.valueOf(r.character().shop().communityBoard()),
+                (raw, b) -> b.character(c -> c.shop(s -> s.communityBoard(bool(raw)))));
+        put(
+                keys,
+                SHOP_BUY_FEE_ENABLED,
+                r -> String.valueOf(r.character().shop().buyFee().enabled()),
+                (raw, b) -> b.character(c -> c.shop(s -> s.buyFee(f -> f.enabled(bool(raw))))));
+        put(
+                keys,
+                SHOP_BUY_FEE_PERCENT,
+                r -> orUnset(r.character().shop().buyFee().percent()),
+                (raw, b) -> b.character(c -> c.shop(s -> s.buyFee(f -> f.percent(percent(raw))))));
+        put(
+                keys,
+                SHOP_BUY_FEE_ITEM_TEMPLATE_IDS,
+                r -> templateIds(r.character().shop().buyFee().itemTemplateIds(), UNSET),
+                (raw, b) -> b.character(c -> c.shop(s -> s.buyFee(f -> f.itemTemplateIds(templateIds(raw))))));
         put(keys, CHAT_ENABLED, r -> String.valueOf(r.chat().enabled()), (raw, b) -> b.chat(c -> c.enabled(bool(raw))));
         put(
                 keys,
@@ -408,6 +446,31 @@ final class AppSettingsCatalog {
         return new ArrayList<String>(pools);
     }
 
+    static List<Long> templateIds(String raw) {
+        if (raw.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<Long> ids = new LinkedHashSet<Long>();
+        for (String part : raw.split(",", -1)) {
+            Long id = templateId(part.trim());
+            if (id == null) {
+                throw new InvalidValueException("expected comma-separated template ids, got ''");
+            }
+            if (!ids.add(id)) {
+                throw new InvalidValueException("'" + id + "' is listed twice");
+            }
+        }
+        return new ArrayList<Long>(ids);
+    }
+
+    private static String templateIds(List<Long> ids, String empty) {
+        return ids.isEmpty() ? empty : ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+    }
+
+    static @Nullable Integer percent(String raw) {
+        return raw.isEmpty() ? null : intIn(raw, PercentFeeRules.PERCENT);
+    }
+
     /** Empty: read-only in that character state, not the default list. */
     private static Set<ChatChannel> chatChannels(String raw, boolean offline) {
         Set<ChatChannel> channels = EnumSet.noneOf(ChatChannel.class);
@@ -462,8 +525,8 @@ final class AppSettingsCatalog {
         return value;
     }
 
-    /** An item template id is an int in the game and on the platform. */
-    private static @Nullable Long itemTemplateId(String raw) {
+    /** An item or NPC template id is an int in the game and on the platform. */
+    private static @Nullable Long templateId(String raw) {
         Long value = positiveLong(raw);
         if (value != null && value > Integer.MAX_VALUE) {
             throw new InvalidValueException("more than " + Integer.MAX_VALUE + ": " + value);
