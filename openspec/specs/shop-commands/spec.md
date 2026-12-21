@@ -106,12 +106,18 @@ the server actually served, `html` with `data-click` ids and no bypass keys), or
 ### Requirement: The player buys what they saw
 
 `BuyFromShopCommand` SHALL be refused with `PRICE_CHANGED` before the purchase packet when the shop the path opens is
-not `shopType` / `shopId`, has no `entryId`, or the entry's ingredients for one differ from `expectedIngredients`.
+not `shopType` / `shopId`, has no `entryId`, or the entry's ingredients for one differ from `expectedIngredients`, line by line as the app
+received them; only whether an ingredient is consumed is not compared.
 
 #### Scenario: The price rose
 
 - **WHEN** the live entry asks for more adena than `expectedIngredients`
 - **THEN** the answer is `PRICE_CHANGED` and nothing is spent
+
+#### Scenario: Lines that add up to the price
+
+- **WHEN** `expectedIngredients` splits or repeats an ingredient, whatever the lines add up to
+- **THEN** the answer is `PRICE_CHANGED`
 
 #### Scenario: Another list
 
@@ -155,7 +161,8 @@ that the character holds the price and the fee together, else `INSUFFICIENT_FEE`
 
 Every refusal except `OUTCOME_UNKNOWN` MUST come before the purchase packet or be the game's own refusal of it. A retry
 with the same `idempotencyKey` returns the recorded result and never buys again. No answer after the purchase packet is
-`OUTCOME_UNKNOWN`.
+`OUTCOME_UNKNOWN`, unless the host proves that nothing was taken and knows why the game was silent (a limit, the stock, a
+character that cannot act): then it answers that reason.
 
 #### Scenario: A retry
 

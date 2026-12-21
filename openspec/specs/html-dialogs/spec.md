@@ -92,7 +92,13 @@ same numbering; no bypass string of the server stays in the html.
 ### Requirement: One allowlist of the dialect
 
 `L2Html.SAFELIST` SHALL be the tags and attributes of the client's dialect that may be shown, `data-click` included;
-script, event handler attributes, `style` and `javascript:` URLs are not in it.
+script, event handler attributes, `style` and `javascript:` URLs are not in it. `L2Html.clean` MUST return html any html
+parser reads the same way: the client's void tags but `img` and `br` come with an end tag.
+
+#### Scenario: A browser reads the cleaned page
+
+- **WHEN** a page has a text after a button or an `edit`
+- **THEN** a browser shows the text after it, not inside it
 
 #### Scenario: A player's name with markup
 

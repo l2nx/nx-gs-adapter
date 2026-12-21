@@ -102,14 +102,21 @@ class BuyFromShopScenarioTest {
         }
 
         @Test
-        void onPacket_shouldBuy_whenTheSameIngredientsComeInOtherLines() {
-            final BuyFromShopScenario scenario = started(command()
-                    .expectedIngredients(List.of(
-                            new ShopIngredient(ADENA, null, 60, null, false), price(SWORD, 1), price(ADENA, 40))));
+        void onPacket_shouldBuy_whateverTheAppKnowsOfAnIngredientThatIsOnlyHeld() {
+            final BuyFromShopScenario scenario =
+                    started(command().expectedIngredients(List.of(new ShopIngredient(ADENA, null, 100, null, false))));
 
-            assertThat(scenario.onPacket(
-                            multisell(entry(ENTRY, product(POTION, 1), ingredient(SWORD, 1), ingredient(ADENA, 100)))))
+            assertThat(scenario.onPacket(multisell(entry(ENTRY, product(POTION, 1), ingredient(ADENA, 100)))))
                     .isInstanceOf(Step.Send.class);
+        }
+
+        @Test
+        void onPacket_shouldRefuse_whenTheSumOfTheLinesOverflowsToThePrice() {
+            assertPriceChanged(
+                    command()
+                            .expectedIngredients(List.of(
+                                    price(ADENA, 102), price(ADENA, Long.MAX_VALUE), price(ADENA, Long.MAX_VALUE))),
+                    entry(ENTRY, product(POTION, 1), ingredient(ADENA, 100)));
         }
 
         @ParameterizedTest(name = "{0}")

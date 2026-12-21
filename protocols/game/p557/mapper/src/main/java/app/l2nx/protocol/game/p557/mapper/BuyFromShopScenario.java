@@ -33,7 +33,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -102,7 +101,7 @@ public final class BuyFromShopScenario extends ShopPathScenario<BuyFromShopOutco
         if ((shop.shopType() != command.getShopType())
                 || (shop.shopId() != command.getShopId())
                 || (entry == null)
-                || !amounts(entry.getIngredients()).equals(amounts(command.getExpectedIngredients()))) {
+                || !price(entry.getIngredients()).equals(price(command.getExpectedIngredients()))) {
             return refused(ShopRefusalReason.PRICE_CHANGED);
         }
         chosen = entry;
@@ -203,12 +202,9 @@ public final class BuyFromShopScenario extends ShopPathScenario<BuyFromShopOutco
     }
 
     /** Whether an ingredient is only held is not compared: the packets do not tell. */
-    private static Map<ShopIngredient, Long> amounts(List<ShopIngredient> ingredients) {
+    private static List<ShopIngredient> price(List<ShopIngredient> ingredients) {
         return ingredients.stream()
-                .collect(Collectors.toMap(
-                        ingredient ->
-                                ingredient.toBuilder().count(1).consumed(true).build(),
-                        ShopIngredient::getCount,
-                        Long::sum));
+                .map(ingredient -> ingredient.toBuilder().consumed(true).build())
+                .toList();
     }
 }

@@ -31,6 +31,7 @@ public final class L2Html {
     public static final Safelist SAFELIST = new DialogSafelist();
 
     private static final String BUTTON = "button";
+    private static final List<String> CLIENT_VOID_TAGS = List.of(BUTTON, "edit", "multiedit", "combobox", "br1");
     private static final String ACTION = "action";
     private static final String CLICK_ID = "data-click";
 
@@ -71,9 +72,14 @@ public final class L2Html {
         return new L2Html(document);
     }
 
-    /** The content of the page's body with nothing but {@link #SAFELIST} in it. */
+    /**
+     * The content of the page's body with nothing but {@link #SAFELIST} in it. The client's void tags get an end tag here:
+     * any other html parser would put the rest of the page inside them.
+     */
     public static String clean(String html) {
-        return new Cleaner(SAFELIST).clean(parse(html).document).body().html();
+        final Element body = new Cleaner(SAFELIST).clean(parse(html).document).body();
+        CLIENT_VOID_TAGS.forEach(name -> body.select(name).forEach(element -> element.tag(new Tag(name))));
+        return body.html();
     }
 
     public List<Clickable> clickables() {
@@ -126,7 +132,7 @@ public final class L2Html {
 
     private static TagSet clientTags() {
         final TagSet tags = TagSet.Html();
-        for (String name : List.of(BUTTON, "edit", "multiedit", "combobox", "br1")) {
+        for (String name : CLIENT_VOID_TAGS) {
             tags.add(new Tag(name).set(Tag.Void));
         }
         return tags.add(new Tag("fstring"));

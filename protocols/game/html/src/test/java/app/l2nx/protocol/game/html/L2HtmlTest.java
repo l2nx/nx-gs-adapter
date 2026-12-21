@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -190,14 +191,23 @@ class L2HtmlTest {
                             "<table width=\"560\" cellpadding=\"0\" cellspacing=\"0\""
                                     + " background=\"L2UI_CT1.Windows_DF_TooltipBG\">",
                             "<img src=\"icon.etc_potion_i00\" width=\"32\" height=\"32\">",
-                            "<font color=\"CDB38B\" name=\"hs12\">Potions</font><br1>from 100 adena",
+                            "<font color=\"CDB38B\" name=\"hs12\">Potions</font><br1></br1>from 100 adena",
                             "<button value=\"Open\" width=\"80\" height=\"26\" back=\"L2UI_CT1.Button_DF_Down\""
-                                    + " fore=\"L2UI_CT1.Button_DF\" data-click=\"0\"> any level</td>",
+                                    + " fore=\"L2UI_CT1.Button_DF\" data-click=\"0\"></button> any level</td>",
                             "<a data-click=\"3\">Home</a>");
             assertThat(services)
                     .contains(
-                            "<edit var=\"count\" width=\"80\" height=\"12\" type=\"number\" length=\"4\">",
-                            "<combobox var=\"kind\" width=\"120\" list=\"Normal;Blessed scroll;Ancient\">");
+                            "<edit var=\"count\" width=\"80\" height=\"12\" type=\"number\" length=\"4\"></edit>",
+                            "<combobox var=\"kind\" width=\"120\" list=\"Normal;Blessed scroll;Ancient\"></combobox>");
+        }
+
+        @Test
+        void clean_shouldLeaveNothingInsideAnInput_forAParserThatDoesNotKnowTheClient() {
+            final Document browser = Jsoup.parse(L2Html.clean(page(SERVICES)));
+
+            assertThat(browser.select("button, edit, combobox"))
+                    .isNotEmpty()
+                    .allMatch(input -> input.childNodeSize() == 0);
         }
 
         @Test
@@ -227,7 +237,8 @@ class L2HtmlTest {
                     + "</td></tr></table><button value=\"Join\" action=\"bypass -h 1\"></body></html>";
 
             assertThat(L2Html.clean(L2Html.parse(html).withClickIds()))
-                    .isEqualTo("<table><tr><td>Leader </td></tr></table>" + "<button value=\"Join\" data-click=\"0\">");
+                    .isEqualTo(
+                            "<table><tr><td>Leader </td></tr></table><button value=\"Join\" data-click=\"0\"></button>");
         }
 
         @ParameterizedTest
@@ -252,7 +263,10 @@ class L2HtmlTest {
             assertThat(actual)
                     .doesNotContainIgnoringCase(
                             "script", "alert", "evil", "style", "onclick", "onerror", "onload", "href", "svg")
-                    .contains("Leader", "<button value=\"Join\" data-click=\"0\">", "<img src=\"L2UI.SquareGray\">");
+                    .contains(
+                            "Leader",
+                            "<button value=\"Join\" data-click=\"0\"></button>",
+                            "<img src=\"L2UI.SquareGray\">");
         }
     }
 
