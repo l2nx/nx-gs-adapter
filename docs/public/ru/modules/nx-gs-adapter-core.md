@@ -14,8 +14,8 @@ Runtime адаптера и точка входа для хоста. Подкл�
 app.l2nx:nx-gs-adapter-core
 ```
 
-Java 8. Тег релиза `core/vX.Y.Z`. Версии — на
-[maven-oss](https://artifacts.l2nx.online/service/rest/repository/browse/maven-oss/app/l2nx/nx-gs-adapter-core/).
+Java 8. Тег релиза `core/vX.Y.Z`. Версии — в
+[changelog](/ru/adapter/changelog/).
 
 ## Когда нужен хосту
 

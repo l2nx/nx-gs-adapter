@@ -14,8 +14,8 @@ discovers the other modules on the classpath and runs them.
 app.l2nx:nx-gs-adapter-core
 ```
 
-Java 8. Release tag `core/vX.Y.Z`. Versions on
-[maven-oss](https://artifacts.l2nx.online/service/rest/repository/browse/maven-oss/app/l2nx/nx-gs-adapter-core/).
+Java 8. Release tag `core/vX.Y.Z`. Versions are in the
+[changelog](/adapter/changelog/).
 
 ## When the host needs it
 
