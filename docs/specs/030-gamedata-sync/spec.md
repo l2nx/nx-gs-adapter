@@ -8,7 +8,7 @@ The enchant registry and the item subtype rule are in [`enchant-contract.md`](en
 
 Cross-repo: the host integration (Tier-2 providers + readiness signal), `nx-gamedata` (platform consumer of
 the `gd` stream: `nx-gamedata/docs/specs/015-l2-gamedata-storage-v3-design.md` §29,
-`nx-gamedata/openspec/specs/augmentation-catalog/spec.md` for option skills,
+`nx-gamedata/openspec/specs/item-augmentation/spec.md` for option skills,
 `nx-gamedata/docs/specs/014-item-variant-groups-design.md` for weapon special abilities), `nx-tenants` (the
 `entityName` → topic map).
 

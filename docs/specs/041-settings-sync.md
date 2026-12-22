@@ -89,7 +89,7 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
 
 - [done] R8. The canonical term for neck, ear and finger equipment is `jewelry`. The same api release renames
   `LifeStoneGrade.ACCESSORY` to `JEWELRY` (no deprecated copy); a host switches in its release, and the platform reads
-  `ACCESSORY` from a not-yet-restarted host with its own legacy mapping (`nx-gamedata/openspec/specs/augmentation-catalog/spec.md`).
+  `ACCESSORY` from a not-yet-restarted host with its own legacy mapping (`nx-gamedata/openspec/specs/item-augmentation/spec.md`).
 
 - R9. `AppSettings` MUST carry the server's chat settings in a `chat` group (`ChatSettings`), built from the
   `app.chat.*` keys of the app settings file ([`send-chat-message`](009-commands/send-chat-message.md) R33):

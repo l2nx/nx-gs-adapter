@@ -113,8 +113,8 @@ rollout (enchant-contract §6).
   `nx-gameservers`.
 - `nx-gameservers/docs/specs/052-private-store-start-commands.md` — full gate inventory, platform
   wiring (permissions, controller, audit), host handler design for the command family in §3.
-- `nx-gameservers/docs/specs/054-package-sell-offer-flag.md` — read-side filtering and package
+- `nx-gameservers/openspec/specs/private-store-trade-list/spec.md` — read-side filtering and package
   identity (`trader_id`-keyed) built on top of `Offer.packaged`.
-- `nx-gamedata/docs/specs/020-item-template-consumable-column.md` — thin spec for the
+- `nx-gamedata/openspec/specs/item-template/spec.md` — thin spec for the
   `gd.item_templates.consumable` column (adapter-owned `EXCLUDED` semantics), cross-linking back to
   `nx-gameservers` spec 051.

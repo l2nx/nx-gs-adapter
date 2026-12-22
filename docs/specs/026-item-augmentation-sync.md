@@ -14,7 +14,7 @@ The **static catalog** (option id → stat bonuses and option skills, life stone
 target groups) is synced by the host through gd-sync as the `itemoption`,
 `lifestone` and `augmentationtargetgroup` entities
 ([`augmentation-catalog`](../../openspec/specs/augmentation-catalog/spec.md);
-platform side `nx-gamedata/openspec/specs/augmentation-catalog/spec.md`). So
+platform side `nx-gamedata/openspec/specs/item-augmentation/spec.md`). So
 "what does option N grant" is answerable. What is missing is the join key: **which
 two options sit on a given item instance**. Without it the platform cannot tell
 an augmented item from a plain one — needed for the market app (sellability
