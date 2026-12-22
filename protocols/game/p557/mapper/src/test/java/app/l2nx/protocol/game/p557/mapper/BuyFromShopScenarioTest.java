@@ -303,7 +303,7 @@ class BuyFromShopScenarioTest {
     }
 
     private static BuyFromShopScenario started(BuyFromShopCommand.Builder command) {
-        final BuyFromShopScenario scenario = new BuyFromShopScenario(command.build(), NPC, bypass -> true, BEFORE);
+        final BuyFromShopScenario scenario = new BuyFromShopScenario(command.build(), NPC, bypass -> null, BEFORE);
         scenario.start();
         return scenario;
     }

@@ -7,6 +7,7 @@ package app.l2nx.protocol.game.p557.mapper;
 import app.l2nx.gs.adapter.api.domain.shop.ShopIngredient;
 import app.l2nx.gs.adapter.api.domain.shop.ShopType;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.BuyFromShopCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.shop.model.HtmlDialogButton;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopEntrySnapshot;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopRefusalReason;
 import app.l2nx.protocol.game.html.L2Html;
@@ -32,7 +33,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -55,15 +56,16 @@ public final class BuyFromShopScenario extends ShopPathScenario<BuyFromShopOutco
 
     /**
      * @param npcObjectId the NPC the runner has targeted, {@code null} to open the Community Board
-     * @param clickAllowed asked with the exact bypass right before a click is sent
+     * @param buttonType what the exact bypass opens, {@code null} when the host cannot tell; asked right before a click is
+     *     sent
      * @param countsBefore pieces of every inventory item by its object id, read just before {@link #start()}
      */
     public BuyFromShopScenario(
             BuyFromShopCommand command,
             @Nullable Integer npcObjectId,
-            Predicate<String> clickAllowed,
+            Function<String, HtmlDialogButton.@Nullable Type> buttonType,
             Map<Integer, Long> countsBefore) {
-        super(command.getPath(), npcObjectId, clickAllowed);
+        super(command.getPath(), npcObjectId, buttonType);
         this.command = command;
         this.countsBefore = new HashMap<>(countsBefore);
     }

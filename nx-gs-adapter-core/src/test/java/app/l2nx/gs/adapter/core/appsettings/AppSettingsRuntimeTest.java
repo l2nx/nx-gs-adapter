@@ -182,7 +182,7 @@ class AppSettingsRuntimeTest {
                                             f.enabled(true).itemTemplateId(57L).itemTemplateCount(20_000L)))
                             .shop(s -> s.enabled(true)
                                     .npcTemplateIds(Arrays.asList(30_047L))
-                                    .buyFee(f -> f.enabled(true).percent(5).itemTemplateIds(Arrays.asList(57L)))))
+                                    .buyFee(f -> f.enabled(true).percent(2.5).itemTemplateIds(Arrays.asList(57L)))))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.WHISPER, ChatChannel.CLAN))
                             .offlineSendChannels(EnumSet.noneOf(ChatChannel.class)))
@@ -211,7 +211,7 @@ class AppSettingsRuntimeTest {
                                     true,
                                     false,
                                     Arrays.asList(30_047L),
-                                    new PercentFeeSettings(true, 5, Arrays.asList(57L)))))
+                                    new PercentFeeSettings(true, 2.5, Arrays.asList(57L)))))
                     .chat(new ChatSettings(true, Arrays.asList("WHISPER", "CLAN"), Collections.<String>emptyList()))
                     .mail(new AppMailSettings(new FeeSettings(true, 4037L, 2L), new FeeSettings(false, 57L, null)))
                     .updatedAt(Instant.parse("2026-10-23T10:00:00Z"))

@@ -352,7 +352,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   ways. Contract: `docs/specs/030-gamedata-sync/shop-contract.md`.
 - **A shop command names the clicks, not the catalog** (OpenSpec capability `shop-commands`): `opener` + `path`, replayed
   from the opener on every command. `commands.shop.model.ShopOpener` is not the catalog's `sync.gd.shop.ShopOpener`: it
-  takes only `NPC` and `COMMUNITY_BOARD`. `HtmlDialog.html` is untrusted. `BuyFromShopResult.appFee` is a list of `Fee`
+  takes only `NPC` and `COMMUNITY_BOARD`. `HtmlDialog.html` and the labels of its `buttons` are untrusted. `BuyFromShopResult.appFee` is a list of `Fee`
   (`PercentFeeRules`, one per item template), empty when none; both commands refuse through `BuyFromShopRefusal`
   (`ShopRefusalReason`; status per reason on the enum), and `OUTCOME_UNKNOWN` is final.
 - **`SNAPSHOT_COMPLETE count=0` deletes on the platform**: all rows of the entity for that server (reconcile is

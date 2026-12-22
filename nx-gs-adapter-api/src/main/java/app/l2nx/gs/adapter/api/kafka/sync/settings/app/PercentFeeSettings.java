@@ -1,5 +1,6 @@
 package app.l2nx.gs.adapter.api.kafka.sync.settings.app;
 
+import app.l2nx.gs.adapter.api.spi.model.appsettings.PercentFeeRules;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -9,13 +10,14 @@ import org.jspecify.annotations.Nullable;
 public final class PercentFeeSettings {
 
     private final boolean enabled;
-    private final @Nullable Integer percent;
+    private final @Nullable Double percent;
     private final List<Long> itemTemplateIds;
 
-    public PercentFeeSettings(boolean enabled, @Nullable Integer percent, List<Long> itemTemplateIds) {
+    public PercentFeeSettings(boolean enabled, @Nullable Double percent, List<Long> itemTemplateIds) {
         Objects.requireNonNull(itemTemplateIds, "PercentFeeSettings.itemTemplateIds is required");
-        if (percent != null && (percent < 1 || percent > 100)) {
-            throw new IllegalArgumentException("PercentFeeSettings.percent must be in 1..100: " + percent);
+        if (percent != null && !PercentFeeRules.isPercent(percent)) {
+            throw new IllegalArgumentException(
+                    "PercentFeeSettings.percent must be 0.1..100 in steps of 0.1: " + percent);
         }
         if (enabled && (percent == null || itemTemplateIds.isEmpty())) {
             throw new IllegalArgumentException("PercentFeeSettings requires percent and itemTemplateIds while enabled");
@@ -29,8 +31,8 @@ public final class PercentFeeSettings {
         return enabled;
     }
 
-    /** Whole percent, 1 to 100; {@code null}: unset, never while {@link #isEnabled()}. */
-    public @Nullable Integer getPercent() {
+    /** 0.1 to 100 in steps of 0.1; {@code null}: unset, never while {@link #isEnabled()}. */
+    public @Nullable Double getPercent() {
         return percent;
     }
 
@@ -73,7 +75,7 @@ public final class PercentFeeSettings {
 
     public static final class Builder {
         private boolean enabled;
-        private @Nullable Integer percent;
+        private @Nullable Double percent;
         private @Nullable List<Long> itemTemplateIds;
 
         public Builder enabled(boolean enabled) {
@@ -81,7 +83,7 @@ public final class PercentFeeSettings {
             return this;
         }
 
-        public Builder percent(@Nullable Integer percent) {
+        public Builder percent(@Nullable Double percent) {
             this.percent = percent;
             return this;
         }

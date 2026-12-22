@@ -87,7 +87,7 @@ class AppSettingsFileTest {
                     + "app.character.shop.npc-allowlist=30047, 30081\n"
                     + "app.character.shop.community-board.enabled=true\n"
                     + "app.character.shop.buy-fee.enabled=true\n"
-                    + "app.character.shop.buy-fee.percent=5\n"
+                    + "app.character.shop.buy-fee.percent=2.5\n"
                     + "app.character.shop.buy-fee.item-template-ids=57,4037\n"
                     + "app.mail.send-fee.enabled=true\n"
                     + "app.mail.send-fee.item-template-id=4037\n"
@@ -137,7 +137,7 @@ class AppSettingsFileTest {
                                     .npcTemplateIds(Arrays.asList(30_047L, 30_081L))
                                     .communityBoard(true)
                                     .buyFee(f ->
-                                            f.enabled(true).percent(5).itemTemplateIds(Arrays.asList(57L, 4037L)))))
+                                            f.enabled(true).percent(2.5).itemTemplateIds(Arrays.asList(57L, 4037L)))))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.PARTY, ChatChannel.WHISPER))
                             .offlineSendChannels(EnumSet.of(ChatChannel.CLAN)))
@@ -316,8 +316,12 @@ class AppSettingsFileTest {
                             + " template ids, got ''",
                     "app.character.shop.buy-fee.item-template-ids|adena|app.character.shop.buy-fee.item-template-ids:"
                             + " not an integer: 'adena'",
-                    "app.character.shop.buy-fee.percent|0|app.character.shop.buy-fee.percent: out of range 1..100: 0",
-                    "app.character.shop.buy-fee.percent|2.5|app.character.shop.buy-fee.percent: not an integer: '2.5'",
+                    "app.character.shop.buy-fee.percent|0|app.character.shop.buy-fee.percent: expected 0.1 to 100 in steps"
+                            + " of 0.1, got '0'",
+                    "app.character.shop.buy-fee.percent|2.55|app.character.shop.buy-fee.percent: expected 0.1 to 100 in"
+                            + " steps of 0.1, got '2.55'",
+                    "app.character.shop.buy-fee.percent|100.1|app.character.shop.buy-fee.percent: expected 0.1 to 100 in"
+                            + " steps of 0.1, got '100.1'",
                     "app.mail.send-fee.item-template-count|-5|app.mail.send-fee.item-template-count: less than 1: -5",
                     "app.mail.send-fee.item-template-id|2147483648|app.mail.send-fee.item-template-id: more than"
                             + " 2147483647: 2147483648",

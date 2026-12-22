@@ -93,6 +93,8 @@ final class AppSettingsCatalog {
 
     private static final Pattern RGB_HEX = Pattern.compile("[0-9A-Fa-f]{6}");
 
+    private static final Pattern PERCENT = Pattern.compile("[0-9]{1,3}(?:\\.[0-9])?");
+
     private static final Set<ChatChannel> SENDABLE_FROM_APP = sendableFromApp();
 
     private static final Map<String, Key> KEYS = keys();
@@ -467,8 +469,15 @@ final class AppSettingsCatalog {
         return ids.isEmpty() ? empty : ids.stream().map(String::valueOf).collect(Collectors.joining(","));
     }
 
-    static @Nullable Integer percent(String raw) {
-        return raw.isEmpty() ? null : intIn(raw, PercentFeeRules.PERCENT);
+    static @Nullable Double percent(String raw) {
+        if (raw.isEmpty()) {
+            return null;
+        }
+        // The pattern keeps out what parseDouble also takes, such as 1e1 and 5d.
+        if (!PERCENT.matcher(raw).matches() || !PercentFeeRules.isPercent(Double.parseDouble(raw))) {
+            throw new InvalidValueException("expected 0.1 to 100 in steps of 0.1, got '" + raw + "'");
+        }
+        return Double.valueOf(raw);
     }
 
     /** Empty: read-only in that character state, not the default list. */

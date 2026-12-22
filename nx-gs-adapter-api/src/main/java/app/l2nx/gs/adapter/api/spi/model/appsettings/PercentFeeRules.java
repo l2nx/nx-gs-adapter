@@ -1,5 +1,6 @@
 package app.l2nx.gs.adapter.api.spi.model.appsettings;
 
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -11,15 +12,14 @@ import org.jspecify.annotations.Nullable;
  */
 public final class PercentFeeRules {
 
-    public static final AppRules.Range PERCENT = AppRules.Range.between(1, 100);
-
     private final boolean enabled;
-    private final @Nullable Integer percent;
+    private final @Nullable Double percent;
     private final List<Long> itemTemplateIds;
 
     private PercentFeeRules(Builder b, String path) {
-        if (b.percent != null) {
-            PERCENT.check(path + ".percent", b.percent);
+        if (b.percent != null && !isPercent(b.percent)) {
+            throw new IllegalArgumentException(
+                    "AppRules." + path + ".percent must be 0.1..100 in steps of 0.1: " + b.percent);
         }
         this.enabled = b.enabled;
         this.percent = b.percent;
@@ -30,8 +30,12 @@ public final class PercentFeeRules {
         }
     }
 
+    public static boolean isPercent(double value) {
+        return value >= 0.1 && value <= 100 && BigDecimal.valueOf(value).scale() <= 1;
+    }
+
     /** An enabled fee needs both values; a disabled one may keep them. */
-    public static boolean valuesSuffice(boolean enabled, @Nullable Integer percent, List<Long> itemTemplateIds) {
+    public static boolean valuesSuffice(boolean enabled, @Nullable Double percent, List<Long> itemTemplateIds) {
         return !enabled || (percent != null && !itemTemplateIds.isEmpty());
     }
 
@@ -39,8 +43,8 @@ public final class PercentFeeRules {
         return enabled;
     }
 
-    /** Never {@code null} while {@link #enabled()}. */
-    public @Nullable Integer percent() {
+    /** 0.1 to 100 in steps of 0.1; never {@code null} while {@link #enabled()}. */
+    public @Nullable Double percent() {
         return percent;
     }
 
@@ -76,7 +80,7 @@ public final class PercentFeeRules {
 
     public static final class Builder {
         private boolean enabled;
-        private @Nullable Integer percent;
+        private @Nullable Double percent;
         private List<Long> itemTemplateIds = Collections.<Long>emptyList();
 
         Builder() {}
@@ -86,7 +90,7 @@ public final class PercentFeeRules {
             return this;
         }
 
-        public Builder percent(@Nullable Integer percent) {
+        public Builder percent(@Nullable Double percent) {
             this.percent = percent;
             return this;
         }

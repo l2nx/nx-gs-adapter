@@ -71,7 +71,7 @@ class AppSettingsTest {
                         new ItemAugmentationSettings(
                                 true, fee().itemTemplateCount(10_000L).build()),
                         new ShopSettings(
-                                true, true, Arrays.asList(30_047L, 30_081L), new PercentFeeSettings(true, 5, ADENA))))
+                                true, true, Arrays.asList(30_047L, 30_081L), new PercentFeeSettings(true, 2.5, ADENA))))
                 .chat(new ChatSettings(
                         true, Arrays.asList("WHISPER", "PARTY", "CLAN", "ALLIANCE"), Arrays.asList("WHISPER", "CLAN")))
                 .mail(new AppMailSettings(fee().build(), noFee()))
@@ -171,11 +171,11 @@ class AppSettingsTest {
                 invalid(
                         "percent fee enabled without items",
                         IllegalArgumentException.class,
-                        () -> new PercentFeeSettings(true, 5, Collections.<Long>emptyList())),
+                        () -> new PercentFeeSettings(true, 2.5, Collections.<Long>emptyList())),
                 invalid(
-                        "percent fee of 101",
+                        "percent fee of 2.55",
                         IllegalArgumentException.class,
-                        () -> new PercentFeeSettings(false, 101, ADENA)));
+                        () -> new PercentFeeSettings(false, 2.55, ADENA)));
     }
 
     private static Arguments invalid(String name, Class<? extends Exception> expected, Executable build) {
@@ -198,7 +198,7 @@ class AppSettingsTest {
                         + "\"itemAugmentation\":{\"enabled\":true,\"rollFee\":{\"enabled\":true,"
                         + "\"itemTemplateId\":57,\"itemTemplateCount\":10000}},"
                         + "\"shop\":{\"enabled\":true,\"communityBoard\":true,\"npcTemplateIds\":[30047,30081],"
-                        + "\"buyFee\":{\"enabled\":true,\"percent\":5,\"itemTemplateIds\":[57]}}},"
+                        + "\"buyFee\":{\"enabled\":true,\"percent\":2.5,\"itemTemplateIds\":[57]}}},"
                         + "\"chat\":{\"enabled\":true,\"onlineSendChannels\":[\"WHISPER\",\"PARTY\",\"CLAN\","
                         + "\"ALLIANCE\"],\"offlineSendChannels\":[\"WHISPER\",\"CLAN\"]},"
                         + "\"mail\":{\"sendFee\":{\"enabled\":true,\"itemTemplateId\":57,\"itemTemplateCount\":50000},"

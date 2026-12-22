@@ -6,6 +6,7 @@ import app.l2nx.gs.adapter.api.domain.shop.ShopOpenerType;
 import app.l2nx.gs.adapter.api.domain.shop.ShopType;
 import app.l2nx.gs.adapter.api.kafka.commands.TestInitiators;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.model.HtmlDialog;
+import app.l2nx.gs.adapter.api.kafka.commands.shop.model.HtmlDialogButton;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopClick;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopEntrySnapshot;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopOpener;
@@ -23,8 +24,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class OpenShopCommandTest {
 
-    private static final HtmlDialog BOARD =
-            new HtmlDialog(ShopOpenerType.COMMUNITY_BOARD, null, "en", "<button value=\"Potions\" data-click=\"0\">");
+    private static final HtmlDialog BOARD = new HtmlDialog(
+            ShopOpenerType.COMMUNITY_BOARD,
+            null,
+            "en",
+            "<button value=\"Potions\" data-click=\"0\">",
+            Collections.singletonList(new HtmlDialogButton(0, "Potions", HtmlDialogButton.Type.SHOP)));
     private static final ShopSnapshot MERCHANT =
             new ShopSnapshot(ShopType.BUY_LIST, 3_004_700, 15, Collections.<ShopEntrySnapshot>emptyList());
 
@@ -78,6 +83,7 @@ class OpenShopCommandTest {
                 ShopOpener.class,
                 ShopClick.class,
                 HtmlDialog.class,
+                HtmlDialogButton.class,
                 ShopSnapshot.class,
                 ShopEntrySnapshot.class
             })

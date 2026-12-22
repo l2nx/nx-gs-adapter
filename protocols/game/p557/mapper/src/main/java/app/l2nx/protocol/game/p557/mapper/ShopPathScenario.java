@@ -7,6 +7,7 @@ package app.l2nx.protocol.game.p557.mapper;
 import app.l2nx.gs.adapter.api.domain.shop.PointsType;
 import app.l2nx.gs.adapter.api.domain.shop.ShopIngredient;
 import app.l2nx.gs.adapter.api.domain.shop.ShopType;
+import app.l2nx.gs.adapter.api.kafka.commands.shop.model.HtmlDialogButton;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopClick;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopEntrySnapshot;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopRefusalReason;
@@ -34,7 +35,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
@@ -56,7 +57,7 @@ abstract class ShopPathScenario<R> implements Scenario<R, ShopRefusalReason> {
 
     private final List<ShopClick> path;
     private final @Nullable Integer npcObjectId;
-    private final Predicate<String> clickAllowed;
+    private final Function<String, HtmlDialogButton.@Nullable Type> buttonType;
 
     private final List<SMultiSellList.Entry> multisell = new ArrayList<>();
     private final Map<String, @Nullable String> boardParts = new HashMap<>();
@@ -64,10 +65,13 @@ abstract class ShopPathScenario<R> implements Scenario<R, ShopRefusalReason> {
     private @Nullable String dialog;
     private @Nullable ShopRefusalReason told;
 
-    ShopPathScenario(List<ShopClick> path, @Nullable Integer npcObjectId, Predicate<String> clickAllowed) {
+    ShopPathScenario(
+            List<ShopClick> path,
+            @Nullable Integer npcObjectId,
+            Function<String, HtmlDialogButton.@Nullable Type> buttonType) {
         this.path = path;
         this.npcObjectId = npcObjectId;
-        this.clickAllowed = clickAllowed;
+        this.buttonType = buttonType;
     }
 
     @Override
@@ -128,6 +132,17 @@ abstract class ShopPathScenario<R> implements Scenario<R, ShopRefusalReason> {
                 .orElseThrow();
     }
 
+    final List<HtmlDialogButton> buttons(L2Html page) {
+        return page.clickables().stream()
+                .map(clickable -> new HtmlDialogButton(
+                        clickable.number(),
+                        clickable.label(),
+                        clickable.bypass() == null
+                                ? HtmlDialogButton.Type.NOT_ALLOWED
+                                : buttonType.apply(clickable.bypass())))
+                .toList();
+    }
+
     final Step<R, ShopRefusalReason> refused(ShopRefusalReason reason) {
         return new Step.Refused<>(reason);
     }
@@ -147,13 +162,13 @@ abstract class ShopPathScenario<R> implements Scenario<R, ShopRefusalReason> {
                         switch (refusal) {
                             case INPUT_REQUIRED -> ShopRefusalReason.INPUT_REQUIRED;
                             case INPUT_INVALID -> ShopRefusalReason.INPUT_INVALID;
-                            case NOT_A_BYPASS -> ShopRefusalReason.WINDOW_CHANGED;
+                            case NOT_A_BYPASS -> ShopRefusalReason.ACTION_NOT_ALLOWED;
                         });
         };
     }
 
     private Step<R, ShopRefusalReason> send(String bypass) {
-        if (!clickAllowed.test(bypass)) {
+        if (buttonType.apply(bypass) == HtmlDialogButton.Type.NOT_ALLOWED) {
             return refused(ShopRefusalReason.ACTION_NOT_ALLOWED);
         }
         clicksPlayed++;

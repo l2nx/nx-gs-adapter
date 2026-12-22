@@ -115,11 +115,11 @@ class AppRulesTest {
                 invalid(
                         "shop buy fee enabled without items",
                         b -> b.character(
-                                c -> c.shop(s -> s.buyFee(f -> f.enabled(true).percent(5))))),
-                invalid("shop buy fee of 0 percent", b -> b.character(c -> c.shop(s -> s.buyFee(f -> f.percent(0))))),
+                                c -> c.shop(s -> s.buyFee(f -> f.enabled(true).percent(2.5))))),
+                invalid("shop buy fee of 0 percent", b -> b.character(c -> c.shop(s -> s.buyFee(f -> f.percent(0.0))))),
                 invalid(
-                        "shop buy fee of 101 percent",
-                        b -> b.character(c -> c.shop(s -> s.buyFee(f -> f.percent(101))))),
+                        "shop buy fee of 100.1 percent",
+                        b -> b.character(c -> c.shop(s -> s.buyFee(f -> f.percent(100.1))))),
                 invalid(
                         "shop NPC listed twice",
                         b -> b.character(c -> c.shop(s -> s.npcTemplateIds(Arrays.asList(30_047L, 30_047L))))));
@@ -404,7 +404,7 @@ class AppRulesTest {
                             .shop(s -> s.enabled(true)
                                     .communityBoard(true)
                                     .npcTemplateIds(Arrays.asList(30_047L, 30_081L))
-                                    .buyFee(f -> f.enabled(true).percent(5).itemTemplateIds(Arrays.asList(57L)))))
+                                    .buyFee(f -> f.enabled(true).percent(2.5).itemTemplateIds(Arrays.asList(57L)))))
                     .chat(c -> c.enabled(true)
                             .onlineSendChannels(EnumSet.of(ChatChannel.PARTY))
                             .offlineSendChannels(EnumSet.of(ChatChannel.WHISPER)))

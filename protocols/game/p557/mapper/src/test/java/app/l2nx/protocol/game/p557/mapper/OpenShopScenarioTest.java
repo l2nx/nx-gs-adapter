@@ -34,6 +34,7 @@ import app.l2nx.gs.adapter.api.domain.shop.ShopIngredient;
 import app.l2nx.gs.adapter.api.domain.shop.ShopOpenerType;
 import app.l2nx.gs.adapter.api.domain.shop.ShopType;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.OpenShopCommand;
+import app.l2nx.gs.adapter.api.kafka.commands.shop.model.HtmlDialogButton;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopClick;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopEntrySnapshot;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.model.ShopOpener;
@@ -79,6 +80,19 @@ class OpenShopScenarioTest {
             final String actual = dialogOf(answer(started(), npcDialog(PAGE)));
 
             assertThat(actual).contains("data-click=\"0\"", "data-click=\"1\"").doesNotContain("bypass");
+        }
+
+        @Test
+        void noMoreReplies_shouldTellWhatEachButtonOpens() {
+            final OpenShopScenario scenario = new OpenShopScenario(
+                    command(), NPC, bypass -> bypass.equals("1a30") ? HtmlDialogButton.Type.HTML_DIALOG : null);
+            scenario.start();
+
+            assertThat(outcomeOf(answer(scenario, npcDialog(PAGE))).buttons())
+                    .containsExactly(
+                            new HtmlDialogButton(0, "Potions", null),
+                            new HtmlDialogButton(1, "Back", HtmlDialogButton.Type.HTML_DIALOG),
+                            new HtmlDialogButton(2, "Help", HtmlDialogButton.Type.NOT_ALLOWED));
         }
 
         @Test
@@ -145,7 +159,7 @@ class OpenShopScenarioTest {
         @CsvSource({
             "3, Back, , WINDOW_CHANGED",
             "0, Back, 5, WINDOW_CHANGED",
-            "2, Help, , WINDOW_CHANGED",
+            "2, Help, , ACTION_NOT_ALLOWED",
             "0, Potions, , INPUT_REQUIRED",
             "0, Potions, five, INPUT_INVALID"
         })
@@ -160,7 +174,7 @@ class OpenShopScenarioTest {
         @Test
         void noMoreReplies_shouldRefuse_whenTheHostDoesNotAllowTheClick() {
             final OpenShopScenario scenario =
-                    new OpenShopScenario(command(click(1, "Back")), NPC, bypass -> !bypass.equals("1a30"));
+                    new OpenShopScenario(command(click(1, "Back")), NPC, bypass -> HtmlDialogButton.Type.NOT_ALLOWED);
             scenario.start();
 
             assertRefused(answer(scenario, npcDialog(PAGE)), ShopRefusalReason.ACTION_NOT_ALLOWED);
@@ -295,7 +309,10 @@ class OpenShopScenarioTest {
     }
 
     private OpenShopScenario scenario(@Nullable Integer npcObjectId, ShopClick... path) {
-        return new OpenShopScenario(command(path), npcObjectId, asked::add);
+        return new OpenShopScenario(command(path), npcObjectId, bypass -> {
+            asked.add(bypass);
+            return null;
+        });
     }
 
     private static OpenShopCommand command(ShopClick... path) {
@@ -309,7 +326,11 @@ class OpenShopScenarioTest {
     }
 
     private static String dialogOf(Step<OpenShopOutcome, ShopRefusalReason> step) {
-        return ((OpenShopOutcome.HtmlDialog) ((Step.Done<OpenShopOutcome, ShopRefusalReason>) step).outcome()).html();
+        return outcomeOf(step).html();
+    }
+
+    private static OpenShopOutcome.HtmlDialog outcomeOf(Step<OpenShopOutcome, ShopRefusalReason> step) {
+        return (OpenShopOutcome.HtmlDialog) ((Step.Done<OpenShopOutcome, ShopRefusalReason>) step).outcome();
     }
 
     private static OpenShopOutcome.Shop shopOf(Step<OpenShopOutcome, ShopRefusalReason> step) {

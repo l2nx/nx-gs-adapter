@@ -2,6 +2,7 @@ package app.l2nx.gs.adapter.api.kafka.commands.shop.model;
 
 import app.l2nx.gs.adapter.api.domain.shop.ShopOpenerType;
 import app.l2nx.gs.adapter.api.kafka.commands.shop.ShopArguments;
+import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -12,8 +13,14 @@ public final class HtmlDialog {
     private final @Nullable Integer npcTemplateId;
     private final String locale;
     private final String html;
+    private final List<HtmlDialogButton> buttons;
 
-    public HtmlDialog(ShopOpenerType opener, @Nullable Integer npcTemplateId, String locale, String html) {
+    public HtmlDialog(
+            ShopOpenerType opener,
+            @Nullable Integer npcTemplateId,
+            String locale,
+            String html,
+            List<HtmlDialogButton> buttons) {
         ShopArguments.requireOpener(opener, npcTemplateId);
         ShopArguments.requireNotBlank(locale, "locale");
         ShopArguments.requireNotBlank(html, "html");
@@ -21,6 +28,7 @@ public final class HtmlDialog {
         this.npcTemplateId = npcTemplateId;
         this.locale = Objects.requireNonNull(locale, "locale");
         this.html = Objects.requireNonNull(html, "html");
+        this.buttons = ShopArguments.freeze(buttons, "buttons");
     }
 
     public ShopOpenerType getOpener() {
@@ -42,12 +50,18 @@ public final class HtmlDialog {
         return html;
     }
 
+    /** Every clickable of the html, in document order. */
+    public List<HtmlDialogButton> getButtons() {
+        return buttons;
+    }
+
     public Builder toBuilder() {
         return new Builder()
                 .opener(opener)
                 .npcTemplateId(npcTemplateId)
                 .locale(locale)
-                .html(html);
+                .html(html)
+                .buttons(buttons);
     }
 
     public static Builder builder() {
@@ -62,18 +76,19 @@ public final class HtmlDialog {
         return opener == that.opener
                 && Objects.equals(npcTemplateId, that.npcTemplateId)
                 && Objects.equals(locale, that.locale)
-                && Objects.equals(html, that.html);
+                && Objects.equals(html, that.html)
+                && Objects.equals(buttons, that.buttons);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(opener, npcTemplateId, locale, html);
+        return Objects.hash(opener, npcTemplateId, locale, html, buttons);
     }
 
     @Override
     public String toString() {
         return "HtmlDialog[opener=" + opener + ", npcTemplateId=" + npcTemplateId + ", locale=" + locale + ", html="
-                + html + "]";
+                + html + ", buttons=" + buttons + "]";
     }
 
     public static final class Builder {
@@ -81,6 +96,7 @@ public final class HtmlDialog {
         private @Nullable Integer npcTemplateId;
         private @Nullable String locale;
         private @Nullable String html;
+        private @Nullable List<HtmlDialogButton> buttons;
 
         public Builder opener(@Nullable ShopOpenerType opener) {
             this.opener = opener;
@@ -102,8 +118,13 @@ public final class HtmlDialog {
             return this;
         }
 
+        public Builder buttons(@Nullable List<HtmlDialogButton> buttons) {
+            this.buttons = buttons;
+            return this;
+        }
+
         public HtmlDialog build() {
-            return new HtmlDialog(opener, npcTemplateId, locale, html);
+            return new HtmlDialog(opener, npcTemplateId, locale, html, buttons);
         }
     }
 }
