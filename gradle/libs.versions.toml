@@ -61,3 +61,4 @@ mysql-connector = { module = "com.mysql:mysql-connector-j", version = "26.10.0" 
 [plugins]
 shadow = { id = "com.gradleup.shadow", version = "9.6.1" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+sonar = { id = "org.sonarqube", version = "7.6.0.18749" }

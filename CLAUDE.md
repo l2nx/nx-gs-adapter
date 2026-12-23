@@ -313,6 +313,9 @@ shipped before this rule: `docs/specs/029-character-class-state-sync.md` (`subcl
 ./gradlew publishToMavenLocal             # publish all modules to ~/.m2
 ```
 
+SonarQube Cloud (project `l2nx_nx-gs-adapter`, public) analyzes every push of `master`: `.github/workflows/sonar.yml`, with a token by
+OIDC, so no secret is stored. Its findings are read, they block nothing.
+
 ## Testing
 
 - **Naming**: `methodName_shouldExpectedBehavior` or `methodName_shouldExpectedBehavior_whenCondition`

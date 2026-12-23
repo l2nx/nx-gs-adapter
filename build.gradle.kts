@@ -1,6 +1,7 @@
 plugins {
     base
     alias(libs.plugins.spotless) apply false
+    alias(libs.plugins.sonar)
 }
 
 allprojects {
@@ -25,5 +26,13 @@ subprojects {
     // Publishing builds the javadoc jar; failing it here keeps a broken doc from reaching a release tag.
     plugins.withId("java") {
         tasks.named("check") { dependsOn("javadoc") }
+    }
+}
+
+sonar {
+    properties {
+        property("sonar.organization", "l2nx")
+        property("sonar.projectKey", "l2nx_nx-gs-adapter")
+        property("sonar.scanner.javaOpts", "-Xmx6g")
     }
 }
