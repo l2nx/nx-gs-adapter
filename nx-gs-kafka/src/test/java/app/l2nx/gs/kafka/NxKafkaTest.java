@@ -67,6 +67,20 @@ class NxKafkaTest {
     }
 
     @Test
+    void build_shouldLeaveTheThreadInterrupted_whenInterruptedWhileConnecting() {
+        Thread.currentThread().interrupt();
+
+        NxKafka kafka = NxKafka.configure()
+                .brokers("localhost:19999")
+                .connectTimeout(1, TimeUnit.SECONDS)
+                .reconnect(false)
+                .build();
+
+        assertTrue(Thread.interrupted());
+        assertEquals(KafkaState.DISCONNECTED, kafka.state());
+    }
+
+    @Test
     void state_shouldBeDisconnected_whenBrokerUnavailable() {
         NxKafka kafka = NxKafka.configure()
                 .brokers("localhost:19999")

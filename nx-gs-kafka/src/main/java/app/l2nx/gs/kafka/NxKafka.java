@@ -404,6 +404,11 @@ public final class NxKafka {
                 changeState(KafkaState.CONNECTED);
                 log.info("Connected to cluster {}, brokers: {}", clusterId, brokerCount);
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            if (!closed.get()) {
+                changeState(KafkaState.DISCONNECTED);
+            }
         } catch (Exception e) {
             if (!closed.get()) {
                 changeState(KafkaState.DISCONNECTED);
