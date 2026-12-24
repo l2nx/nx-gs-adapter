@@ -1,8 +1,10 @@
-# wire-protocols Specification
+# adapter/wire-protocol Specification
 
 ## Purpose
 
 Lineage 2 wire protocols as libraries: the packets, opcodes, keys and ciphers of the login and game clients, for anything that plays either side of the wire.
+
+Parent: `adapter/headless-session`
 
 ## Requirements
 

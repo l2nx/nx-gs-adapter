@@ -1,8 +1,10 @@
-# command-scenarios Specification
+# adapter/command-scenario Specification
 
 ## Purpose
 
 How a platform command becomes an exchange of client packets: one scenario per command and protocol, run the same way by a host inside the server and by a headless client outside it.
+
+Parent: `adapter/command`
 
 ## Requirements
 
@@ -316,7 +318,7 @@ The 557 scenario of `UseItemCommand` SHALL send one use of the item and end as d
 
 `OpenShopScenario` and `BuyFromShopScenario` (p557) SHALL start by sending the opener: the Community Board home request
 for `COMMUNITY_BOARD`, the talk to the NPC the host targeted for `NPC`. Each click is sent as the bypass of that
-clickable of the dialog that answered the step before, through `html-dialogs`.
+clickable of the dialog that answered the step before, through `app/html-dialog`.
 
 #### Scenario: The board answers
 

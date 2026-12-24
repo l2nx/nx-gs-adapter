@@ -108,4 +108,4 @@ The snapshot event is removed in api `0.105.0`; the straddle lives on the platfo
 ## Related
 
 - Command side of read mail shipped in the same api release:
-  capability [`player-mail-commands`](../../openspec/specs/player-mail-commands/spec.md).
+  capability [`app/mail-command`](../../openspec/specs/app/mail-command/spec.md).

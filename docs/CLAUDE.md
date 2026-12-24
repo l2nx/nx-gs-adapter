@@ -11,15 +11,9 @@ author's guide; a new command or command family adds a `<command>.md` there (no 
 catalog entry. A feature that also ships events keeps its event spec at the top level and links
 across.
 
-**OpenSpec capabilities** live in [`../openspec/specs/`](../openspec/specs/) (changes in `../openspec/changes/`):
-`item-augmentation-commands` (life stone augmentation from the app: roll, check, apply, the candidate store, settings)
-and `augmentation-catalog` (gd-sync `itemoption` / `lifestone` / `augmentationtargetgroup`, subtype `LIFE_STONE`;
-migrated from `030-gamedata-sync/augmentation-contract.md`), `wire-protocols` (the `l2-protocol-*` artifacts) and `command-scenarios` (platform commands played through client packets) and `player-mail-commands` (send, accept, return, cancel,
-delete and read of a character's mail, `MailRef`, the refusal vocabulary, the mail events and `MailSettings`; migrated from the three former per-command files of
-`009-commands`), `html-dialogs` (how a client reads and clicks an html dialog of the game, module `l2-protocol-game-html`) and `shop-commands`
-(opening the game's shops from the app and buying in them: `OpenShopCommand`, `BuyFromShopCommand`, the settings `app.character.shop.*`; migrated from
-`buy-from-shop.md` of `009-commands`). A legacy spec below migrates when a task touches its
-feature.
+**Living specs** are [`../openspec/specs/<group>/<name>/spec.md`](../openspec/specs/), changes in `../openspec/changes/`. The parent
+of each (the `Parent` line of its Purpose) is a business spec in `nx-platform`, a closed repository. A legacy spec below
+migrates when a task touches its feature.
 
 Any spec change (new spec, rename, re-scope, deletion) updates this table in the same pass. Deferred
 work lives in [`TODO.md`](TODO.md). Retired specs: [`archive/`](archive/).
@@ -34,7 +28,7 @@ work lives in [`TODO.md`](TODO.md). Retired specs: [`archive/`](archive/).
 | 006 | runtime-sync (ticks wait for the host's declared start)                                                                                                                                                                                                                                                                                                                                          | 2026-05-01 | [spec](specs/006-runtime-sync.md)                         |
 | 007 | per-server-sync                                                                                                                                                                                                                                                                                                                                                                                  | 2026-05-02 | [spec](specs/007-per-server-sync.md)                      |
 | 008 | messaging                                                                                                                                                                                                                                                                                                                                                                                        | 2026-05-06 | [spec](specs/008-messaging.md)                            |
-| 009 | commands (rail + every command; `CommandInitiator` on every command, owner scope, app-session check commands, chat send settings; shop commands: capability `shop-commands`; fee standard: `Fee`, `appFee` / `gameFee`; player mail: capability `player-mail-commands`; group from the topic, a taken `Message-Type` refused)                                                                                                                                                                                                          | 2026-11-18 | [spec](specs/009-commands/spec.md)                        |
+| 009 | commands (rail + every command; `CommandInitiator` on every command, owner scope, app-session check commands, chat send settings; shop commands: capability `app/shop-command`; fee standard: `Fee`, `appFee` / `gameFee`; player mail: capability `app/mail-command`; group from the topic, a taken `Message-Type` refused)                                                                                                                                                                                                          | 2026-11-18 | [spec](specs/009-commands/spec.md)                        |
 | 011 | events-online-snapshot (closed `ServerOnlineBucket` with `OFFLINE_TRADE`; per-clan breakdown; started / stopping facts)                                                                                                                                                                                                                                                                          | 2026-10-15 | [spec](specs/011-events-online-snapshot.md)               |
 | 012 | snapshot-persistence                                                                                                                                                                                                                                                                                                                                                                             | 2026-05-17 | [spec](specs/012-snapshot-persistence.md)                 |
 | 013 | character-core-extension (presence `source` incl. `HEADLESS`, `activity`, flat `logoutReason`, `resumed`; `result`, offline sessions after a client leaves; `reputation`, typed locks)                                                                                                                                                                                                           | 2026-10-15 | [spec](specs/013-character-core-extension.md)             |
@@ -84,7 +78,7 @@ Companion docs of the folder-form specs:
 - `020-stats/tokens.md` — every `Stat` token by meaning, shared stats first.
 - `030-gamedata-sync/skill-contract.md` — living wire contract of the `skill` entity; the augmentation catalog
   (`itemoption`, `lifestone`, `augmentationtargetgroup`, subtype `LIFE_STONE`) moved to the OpenSpec capability
-  [`augmentation-catalog`](../openspec/specs/augmentation-catalog/spec.md); the item-skill
+  [`gamedata/augmentation-catalog`](../openspec/specs/gamedata/augmentation-catalog/spec.md); the item-skill
   type and the `soulcrystal` entity are in `030-gamedata-sync/spec.md` §8;
   `030-gamedata-sync/fishing-gear-contract.md` — contract of the fishing gear catalog (`fishingbait`,
   `fishingrod`, `fishingshot`); `030-gamedata-sync/location-contract.md` — contract of the world places entity
@@ -96,7 +90,7 @@ Companion docs of the folder-form specs:
   limits, openers).
 - `009-commands/catalog.md` — per-command wire contract (inputs, results, error statuses).
 - `009-commands/guide.md` — handler author's guide (lifecycle, threading, registration).
-- `009-commands/<command>.md` — one per command family: `send-mail` (the player mail commands live in the OpenSpec capability `player-mail-commands`),
+- `009-commands/<command>.md` — one per command family: `send-mail` (the player mail commands live in the OpenSpec capability `app/mail-command`),
   `ban`, `send-chat-message`, `character-admin`, `captcha`, `offline-fishing`, `enchant-item` (enchant attempt and enchant
   targets with chance and every fitting support item with its chance, engine-decided; the `NO_HEADLESS_SESSION` rename; attempt fee, `INSUFFICIENT_FEE`), `enchant-item-attribute` (attribute enchant batch with `count` and
   `AttributeEnchantStopReason`, the check of item and stone pairs with caps, next power and chance, attempt fee), `revive-character`, `change-character-class`, `session` (start, stop, account character sync), `clan-divisions`, `teleport-character` (teleport by a typed

@@ -16,7 +16,7 @@ The session mechanics (table, lifecycle, events, restart) are in
 ## Requirements
 
 > Siblings: [`spec.md`](spec.md) (rail: `OwnerVerified`, `COMMAND_EXPIRED`), [`catalog.md`](catalog.md) (wire entry),
-> [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md) (reference for the reason conventions), [`../040-command-receipts.md`](../040-command-receipts.md) (receipts).
+> [`app/mail-command`](../../../openspec/specs/app/mail-command/spec.md) (reference for the reason conventions), [`../040-command-receipts.md`](../040-command-receipts.md) (receipts).
 
 **Must:**
 
@@ -177,7 +177,7 @@ Until R12 ships there is no IP scope and app sessions are not counted in any per
 
 `CHARACTER_BANNED` and `CHARACTER_JAILED` are the same codes the other character-acting commands use ([`spec.md`](spec.md)
 R29). The set of codes is the design's. The `CommandStatus` carrying each follows the convention of
-[`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md) (the status classifies the refusal, the reason names it):
+[`app/mail-command`](../../../openspec/specs/app/mail-command/spec.md) (the status classifies the refusal, the reason names it):
 
 | Status              | Reason codes                                                                                                                                   |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |

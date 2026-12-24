@@ -1,8 +1,10 @@
-# item-use-commands Specification
+# app/item-use-command Specification
 
 ## Purpose
 
 Commands with which a player of the app puts an item on, takes it off or uses a consumable, run the same way by an embedded host and by a headless client.
+
+Parent: `app/item`
 
 ## Requirements
 

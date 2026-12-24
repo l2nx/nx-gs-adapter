@@ -94,7 +94,7 @@ in its root and splits effect / condition / learn / produced types into sub-pack
   the static `NxAdapter.appRules()`, spec 038 R20),
   `NxCommandReceipts` (+ `spi.model.receipt`; via `CommandContext` and the static `NxAdapter.commandReceipts()`, spec
   040), `NxAugmentationCandidates` (+ `spi.model.AugmentationCandidateRow`; only the static
-  `NxAdapter.augmentationCandidates()`, OpenSpec capability `item-augmentation-commands`), `NxRuntimeSync` (the runtime-sync start gate; via `ConnectContext` and the static `NxAdapter.runtimeSync()`,
+  `NxAdapter.augmentationCandidates()`, OpenSpec capability `app/augmentation-command`), `NxRuntimeSync` (the runtime-sync start gate; via `ConnectContext` and the static `NxAdapter.runtimeSync()`,
   spec 006 R14). Each ships a `NoOp*` fallback so a context wired without that runtime never returns null; the receipts
   fallback throws instead of doing nothing, since a dropped receipt write loses money, and the runtime-sync one never
   fires, so a module on it gets no ticks. The candidate store is on no context, so it has no fallback.
@@ -242,14 +242,14 @@ They all live here so a host provider depends on the contracts artifact alone.
   (`EnchantItemAttributeRefusal.REASON`, an `EnchantItemAttributeRefusalReason` name), a vocabulary of its own. The
   check answers flat `entries` of item and stone pairs the engine accepts now, `power < nextPower <= maxPower` (spec
   `009-commands/enchant-item-attribute.md`).
-- **Augmentation is a roll, then an apply** (OpenSpec capability `item-augmentation-commands`).
+- **Augmentation is a roll, then an apply** (OpenSpec capability `app/augmentation-command`).
   `RollItemAugmentationCommand` answers `APPLIED` (nothing to compare, the augmentation is on the item) or `CANDIDATE`
   (the item keeps `previousAugmentation`, the candidate waits); `ApplyItemAugmentationCommand` carries the candidate it
   expects, so an apply never puts on what the player did not see. The check answers flat `entries` of stone and item
   pairs and the pending `candidate`. Refusals carry `reason` (`ItemAugmentationRefusal.REASON`, an
   `ItemAugmentationRefusalReason` name; status per reason on the enum) and `appFee` / `gameFee` where the reason defines
   them. `ItemAugmentation` is compacted in engine order: no option is `null`, never `option1Id = 0`.
-- **Equip names a state, use takes one piece** (OpenSpec capability `item-use-commands`). The client has one packet for
+- **Equip names a state, use takes one piece** (OpenSpec capability `app/item-use-command`). The client has one packet for
   both and it toggles, so `SetItemEquippedCommand.equipped` is the wanted state and an item already in it is `OK` without a
   packet. `ItemTemplate.equippable` / `usable` are the host's own verdict (`null` = it does not know); a runner refuses
   anything that is not `true`, because the server opens, reads or puts on whatever it is given. Refusals carry `reason`
@@ -259,8 +259,8 @@ They all live here so a host provider depends on the contracts artifact alone.
   rules as the receipts store: `Connection` methods join the host's transaction, every call throws until the schema
   is migrated. The row holds no game rule; validity is the host's.
 - **`LIFE_STONE` comes only from the life stone registry record** (`LifeStone.etcItemType()`, derived, not on the
-  wire), the same rule as the attribute stones. Contract: OpenSpec capability `augmentation-catalog`.
-- **Player mail** (`kafka.commands.mail`, capability `player-mail-commands`: `openspec/specs/player-mail-commands/spec.md`): six owner-scoped commands
+  wire), the same rule as the attribute stones. Contract: OpenSpec capability `gamedata/augmentation-catalog`.
+- **Player mail** (`kafka.commands.mail`, capability `app/mail-command`: `openspec/specs/app/mail-command/spec.md`): six owner-scoped commands
   (`SendPlayerMailCommand`, `AcceptMailCommand`, `ReturnMailCommand`, `CancelMailCommand`, `DeleteMailCommand`,
   `ReadMailCommand`); the contract holds only what a game client sees. A command on an existing mail and every lifecycle
   event name it by `domain.mail.MailRef`. The family has one refusal vocabulary: `MailRefusal.REASON` (a
@@ -275,7 +275,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   enchant and augmentation roll: after the outcome, for the attempts made, never for an unknown one); a character that cannot
   pay is refused with `INSUFFICIENT_FEE` (the `appFee` extension, a `Fee`) before anything is taken,
   an unknown or non-stackable fee item refuses the paid command with `FEATURE_DISABLED`, never runs it free. The api
-  holds no item knowledge (specs `009-commands/enchant-item.md` and the capability `player-mail-commands`).
+  holds no item knowledge (specs `009-commands/enchant-item.md` and the capability `app/mail-command`).
 - **Fee standard**: every fee on the wire is `domain.fee.Fee` (`itemTemplateId`, `itemTemplateCount`, both positive; zero
   is `null`) under the names `appFee` / `gameFee` / `<role>AppFee` / `*AppFeePercent` / `acceptedGameFee`; results hold
   the fee actually taken, refusals carry it under the same name (`APP_FEE` / `GAME_FEE`). No bare adena number, no flat
@@ -338,7 +338,7 @@ They all live here so a host provider depends on the contracts artifact alone.
   read it there; the same file also holds the `Message-Type` value used for polymorphic dispatch.
 - **Augmentation chances are the host's own roll, not a model to replay.** `AugmentationOutcome.chancePercent` is the
   final marginal of one slot; slot marginals are not combinable, and `LifeStone` rejects outcomes of unlisted groups,
-  repeats and slot sums over 100. Contract: OpenSpec capability `augmentation-catalog`.
+  repeats and slot sums over 100. Contract: OpenSpec capability `gamedata/augmentation-catalog`.
 - **An `ENCHANT_*` item subtype comes only from the enchant registry record.** `EnchantScroll.etcItemType()` /
   `EnchantSupportItem.etcItemType()` is the one mapping (derived, not on the wire); the host's item-template provider
   reads the same registry object and never computes the value itself. The records validate in the constructor with
@@ -350,7 +350,7 @@ They all live here so a host provider depends on the contracts artifact alone.
 - **Shop records are keyed by payload `type` + `id`, not by pk.** A multisell list and a buy list may share an id; the
   entity pk packs `type.ordinal()` with `id` and is diagnostic. `Shop.openers` is a set (a repeated opener is collapsed by the consumer): one shop opens in several
   ways. Contract: `docs/specs/030-gamedata-sync/shop-contract.md`.
-- **A shop command names the clicks, not the catalog** (OpenSpec capability `shop-commands`): `opener` + `path`, replayed
+- **A shop command names the clicks, not the catalog** (OpenSpec capability `app/shop-command`): `opener` + `path`, replayed
   from the opener on every command. `commands.shop.model.ShopOpener` is not the catalog's `sync.gd.shop.ShopOpener`: it
   takes only `NPC` and `COMMUNITY_BOARD`. `HtmlDialog.html` and the labels of its `buttons` are untrusted. `BuyFromShopResult.appFee` is a list of `Fee`
   (`PercentFeeRules`, one per item template), empty when none; both commands refuse through `BuyFromShopRefusal`

@@ -1,4 +1,4 @@
-# shop-commands Specification
+# app/shop-command Specification
 
 ## Purpose
 
@@ -20,6 +20,8 @@ flowchart TB
     shop -->|same| buy["purchase packet, fee after it"]
     buy --> result["BuyFromShopResult, in the receipt"]
 ```
+
+Parent: `app/shop`
 
 ## Requirements
 
@@ -63,7 +65,7 @@ ingredients of one purchase as the app showed them, non-empty) and `idempotencyK
 ### Requirement: The path is replayed from the opener
 
 A host SHALL open the opener and play every click of `path` in order on the dialog it just received, through
-`html-dialogs`, on every command; no dialog, key or path is kept between commands.
+`app/html-dialog`, on every command; no dialog, key or path is kept between commands.
 
 #### Scenario: Same path twice
 
@@ -238,7 +240,7 @@ inside the group). The host reads them as `ShopRules` on `CharacterRules.shop()`
 
 ### Requirement: A dialog tells what its buttons open
 
-`HtmlDialog.buttons` SHALL list every clickable of the html (`html-dialogs`) in document order as `HtmlDialogButton`: `click`
+`HtmlDialog.buttons` SHALL list every clickable of the html (`app/html-dialog`) in document order as `HtmlDialogButton`: `click`
 and `label`, which go into a `ShopClick` as they are, and `type`: `HTML_DIALOG`, `SHOP`, `NOT_ALLOWED`, or `null` when it is
 unknown before the click. The host MUST decide the type and the refusal of a click by one rule: a click is refused with
 `ACTION_NOT_ALLOWED` exactly when its type is `NOT_ALLOWED`.
@@ -301,7 +303,7 @@ unknown before the click. The host MUST decide the type and the refusal of a cli
 | `CHARACTER_BANNED`                 | `FORBIDDEN`         |                                                              |
 | `ACTION_NOT_ALLOWED`               | `FORBIDDEN`         | the host does not allow that click from the app              |
 | `WINDOW_CHANGED`                   | `INVALID_STATE`     | the path no longer matches the server's dialogs              |
-| `INPUT_REQUIRED`, `INPUT_INVALID`  | `VALIDATION_FAILED` | inputs of a click (`html-dialogs`)                           |
+| `INPUT_REQUIRED`, `INPUT_INVALID`  | `VALIDATION_FAILED` | inputs of a click (`app/html-dialog`)                           |
 | `PRICE_CHANGED`                    | `INVALID_STATE`     | the shop or the entry differs from what the player saw       |
 | `NOT_ENOUGH_ITEMS`                 | `INVALID_STATE`     | the character cannot pay the price                           |
 | `INSUFFICIENT_FEE`                 | `INVALID_STATE`     | the price and the app fee together are not there             |

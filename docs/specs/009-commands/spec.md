@@ -826,6 +826,6 @@ NxCommand<Void>` is the sanctioned exception, and payload-less `CommandResult.ok
   [`docs/specs/007-per-server-sync.md`](../007-per-server-sync.md)
 - Sibling feature (`NxSync` / force-resync): [`docs/specs/021-force-resync.md`](../021-force-resync.md)
 - Follow-up command slice: [`docs/specs/009-commands/send-mail.md`](send-mail.md)
-- Follow-up command slice: capability [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md)
+- Follow-up command slice: capability [`app/mail-command`](../../../openspec/specs/app/mail-command/spec.md)
 - Follow-up command slice: [`docs/specs/009-commands/ban.md`](ban.md)
 - Platform side of owner verification (R28): `nx-gameservers/docs/specs/053-character-ownership.md`

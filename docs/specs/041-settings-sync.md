@@ -89,7 +89,7 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
 
 - [done] R8. The canonical term for neck, ear and finger equipment is `jewelry`. The same api release renames
   `LifeStoneGrade.ACCESSORY` to `JEWELRY` (no deprecated copy); a host switches in its release, and the platform reads
-  `ACCESSORY` from a not-yet-restarted host with its own legacy mapping (`nx-gamedata/openspec/specs/item-augmentation/spec.md`).
+  `ACCESSORY` from a not-yet-restarted host with its own legacy mapping (`nx-gamedata/openspec/specs/gamedata/augmentation-catalog/spec.md`).
 
 - R9. `AppSettings` MUST carry the server's chat settings in a `chat` group (`ChatSettings`), built from the
   `app.chat.*` keys of the app settings file ([`send-chat-message`](009-commands/send-chat-message.md) R33):
@@ -127,10 +127,10 @@ SettingsSyncEvent`. Each record is the full current settings of one server; the 
   (`ItemAugmentationSettings`: `enabled`, `rollFee` as `FeeSettings` of R11), built from
   `app.character.item-augmentation.enabled` and the `app.character.item-augmentation.roll-fee.*` triple; `null` from a
   host whose adapter predates it, `rollFee` always present inside it. Host: `ItemAugmentationRules` on
-  `CharacterRules.itemAugmentation()`. Contract: OpenSpec capability `item-augmentation-commands`.
+  `CharacterRules.itemAugmentation()`. Contract: OpenSpec capability `app/augmentation-command`.
 - R14. `CharacterSettings` MUST carry the nullable shop group `shop` (`ShopSettings`), built from `app.character.shop.*`;
   `null` from a host whose adapter predates it, `buyFee` (`PercentFeeSettings`) always present inside it. Host:
-  `ShopRules` on `CharacterRules.shop()`. Contract: OpenSpec capability `shop-commands`.
+  `ShopRules` on `CharacterRules.shop()`. Contract: OpenSpec capability `app/shop-command`.
 
 **Non-goals:**
 
@@ -244,7 +244,7 @@ None.
 - [`038-app-offline-sessions`](038-app-offline-sessions.md): contents of `AppSettings`.
 - [`009-commands/enchant-item.md`](009-commands/enchant-item.md): the item enchant switch `character.itemEnchant`
   (R10). Enchant applicability and chances come from `CheckEnchantItemCommand`, not from `gamesettings.enchant`.
-- capability [`player-mail-commands`](../../openspec/specs/player-mail-commands/spec.md): the mail fees `mail.sendFee`, `mail.acceptFee` (R11).
+- capability [`app/mail-command`](../../openspec/specs/app/mail-command/spec.md): the mail fees `mail.sendFee`, `mail.acceptFee` (R11).
   The game's own mail fee in adena stays `gamesettings.mail`.
 - [`009-commands/enchant-item-attribute.md`](009-commands/enchant-item-attribute.md): the switch and fee
   `character.itemAttribute` (R12). Attribute applicability, caps and chances per item come from

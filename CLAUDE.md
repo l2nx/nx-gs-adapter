@@ -31,8 +31,8 @@ own, fill this".
 - **The gd contracts are living docs.** Any change to the `Stat` enum updates `docs/specs/020-stats/` (`tokens.md` for
   a constant); any change to the `gd.skill` DTOs or the skill vocabulary enums updates
   `docs/specs/030-gamedata-sync/skill-contract.md`, and any change to the `gd.itemoption` / `gd.augmentation` DTOs or
-  their enums, or `EtcItemType.LIFE_STONE`, updates the OpenSpec capability `augmentation-catalog`
-  (`openspec/specs/augmentation-catalog/spec.md`, through a change), and any change to the `gd.fishing*` DTOs
+  their enums, or `EtcItemType.LIFE_STONE`, updates the OpenSpec capability `gamedata/augmentation-catalog`
+  (`openspec/specs/gamedata/augmentation-catalog/spec.md`, through a change), and any change to the `gd.fishing*` DTOs
   updates `docs/specs/030-gamedata-sync/fishing-gear-contract.md`, and any change to the `gd.location` DTOs updates
   `docs/specs/030-gamedata-sync/location-contract.md`, and any change to the `gd.enchant` DTOs, `ItemType` or the
   enchant constants of `EtcItemType` updates `docs/specs/030-gamedata-sync/enchant-contract.md`, and any change to
@@ -89,13 +89,13 @@ when a feature carries companion docs). `NNN` is a zero-padded sequential id; th
 | `:nx-gs-log`                    | `app.l2nx.gs.log`                       | internal logging facade — NOT published, bundled into the jars above                                                                                                                                        | —                                      |
 
 **Wire protocols** live in `protocols/`, one folder per protocol with its parts inside (`game/p557/packet`), next to the
-shared `protocols/codec`; capability `wire-protocols` (`openspec/specs/wire-protocols/spec.md`). The Gradle project name
+shared `protocols/codec`; capability `adapter/wire-protocol` (`openspec/specs/adapter/wire-protocol/spec.md`). The Gradle project name
 is the artifact id (`:l2-protocol-game-p557-packet`), not the folder path. A packet record carries the client's own name of the packet with its
 direction letter (`S_USER_INFO` → `SUserInfo`), the opcode constant the same name without the letter. The codec and the `packet` modules never
 depend on an adapter module, and no Java 8 module depends on any of them. Platform commands are played through the packets by
-scenarios (capability `command-scenarios`): the contract in `game/scenario`, one scenario per command in the protocol's
+scenarios (capability `adapter/command-scenario`): the contract in `game/scenario`, one scenario per command in the protocol's
 `mapper`, next to its `packet`; these two kinds depend on `:nx-gs-adapter-api`. Html of the game's dialogs is read, clicked and sanitized only through
-`game/html` (`L2Html`, capability `html-dialogs`), by scenarios and by the platform alike. Their shared build is `build-logic/`. `nx-l2` still builds its own copy of them until
+`game/html` (`L2Html`, capability `app/html-dialog`), by scenarios and by the platform alike. Their shared build is `build-logic/`. `nx-l2` still builds its own copy of them until
 [nx-l2#259](https://github.com/l2nx/nx-l2/issues/259); new `p557` records land here only.
 
 Every published `nx-gs-*` module shadow-includes `:nx-gs-log`. Library code never imports SLF4J directly:
@@ -161,7 +161,7 @@ Things that cost time to learn and are not visible from the code you are editing
   `NxAdapter.commandReceipts()` (`NxCommandReceipts`): no SQL and no table names in the host. Operations taking a `Connection` join the host's
   transaction; every call throws until `migrateSchema()` has succeeded, never a silent no-op. See 040. Augmentation
   candidates follow the same rules through `NxAdapter.augmentationCandidates()` (`NxAugmentationCandidates`, OpenSpec
-  capability `item-augmentation-commands`); the host prunes them next to the receipts.
+  capability `app/augmentation-command`); the host prunes them next to the receipts.
 - **The app-session engine boots before the platform connect.** Right after the schema migration, on the connect thread,
   so `NxAdapter.appSessions().onClientLogin(...)` finds a character's open session even while the platform is down;
   presence events of that window are buffered until the `app-sessions` module connects. The restore runs only once the
@@ -374,11 +374,11 @@ OIDC, so no secret is stored. Its findings are read, they block nothing.
 - **Commands are the exception to "one feature, one `NNN`":** every legacy command spec lives in
   `docs/specs/009-commands/<command>.md` (no number) next to the rail `spec.md`, `catalog.md` and
   `guide.md`. Never open a top-level `NNN` for a command.
-- **OpenSpec (since 2026-12-17).** New behaviour is specified as native OpenSpec: living capabilities in
-  `openspec/specs/<capability>/spec.md`, one change per task in `openspec/changes/<id>/` (skill `spec-authoring`). A
-  new command family is its own capability (first: `item-augmentation-commands`) with a pointer entry in
+- **OpenSpec (since 2026-12-17).** New behaviour is specified as native OpenSpec: living specs in
+  `openspec/specs/<group>/<name>/spec.md`, one change per task in `openspec/changes/<id>/` (skill `spec-authoring`). A
+  new command family is its own capability (first: `app/augmentation-command`) with a pointer entry in
   `009-commands/catalog.md`; a legacy `docs/specs` spec migrates into a capability when a task touches its feature
-  (first: `augmentation-catalog`, from `030-gamedata-sync/augmentation-contract.md`).
+  (first: `gamedata/augmentation-catalog`, from `030-gamedata-sync/augmentation-contract.md`).
 - `docs/public/{en,ru}/` — source of the l2nx.dev «Adapter» section (except `changelog.mdx`, owned by the portal),
   published by `publish.yml` on every module release. Public content: no internal hosts, topics or tenant names.
   English source + full Russian translation in the same commit. `DocsCoverageTest` (core) keeps the

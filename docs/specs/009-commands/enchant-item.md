@@ -14,7 +14,7 @@
 > bans), [`../040-command-receipts.md`](../040-command-receipts.md), [`../038-app-offline-sessions.md`](../038-app-offline-sessions.md)
 > (app settings file and snapshot), [`../041-settings-sync.md`](../041-settings-sync.md),
 > [`change-character-class.md`](change-character-class.md) (an out-of-game command with receipts), the capability
-> [`command-scenarios`](../../../openspec/specs/command-scenarios/spec.md) (which packets the command sends and how the
+> [`adapter/command-scenario`](../../../openspec/specs/adapter/command-scenario/spec.md) (which packets the command sends and how the
 > replies are read).
 
 ## Summary
@@ -209,7 +209,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 - [host rule] R9. One path with the client. The host MUST play the client's own packets into the game's own packet
   handlers: use the scroll, put the item, put the support item when one is named, enchant. Which packets to send and how
   to read the replies is `EnchantItemScenario` of `l2-protocol-game-p557-mapper`
-  ([`command-scenarios`](../../../openspec/specs/command-scenarios/spec.md)), one scenario for embedded and headless
+  ([`adapter/command-scenario`](../../../openspec/specs/adapter/command-scenario/spec.md)), one scenario for embedded and headless
   hosts. The checks, the order of spends, the roll and the side effects (achievements and listeners, announcements,
   enchant skills of the item, the enchant log) are the handlers'; the command repeats none of them. It decides only what
   a handler cannot know: that the named items are the ones in the inventory (a packet carries an instance id alone, and
@@ -323,7 +323,7 @@ enchant failure with `DESTROY`). The new and corrected terms land in the nx-l2 p
 The `rail` rows are `CommandStatus` values the command rail answers with ([`spec.md`](spec.md) R23), not constants of
 the reason enum. A missing character is `NOT_FOUND` without a reason code, as for every command; `ITEM_NOT_FOUND` and
 `MATERIAL_NOT_FOUND` are `NOT_FOUND` with a reason, so the reason tells a missing item from a missing character.
-`OUTCOME_UNKNOWN` is a problem only, no payload, as in the capability [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md) (Outcome): the platform treats it as
+`OUTCOME_UNKNOWN` is a problem only, no payload, as in the capability [`app/mail-command`](../../../openspec/specs/app/mail-command/spec.md) (Outcome): the platform treats it as
 final and never resends the command.
 
 ### Edge-flow table
@@ -532,9 +532,9 @@ None.
 
 ## Links
 
-- [`command-scenarios`](../../../openspec/specs/command-scenarios/spec.md)
+- [`adapter/command-scenario`](../../../openspec/specs/adapter/command-scenario/spec.md)
 - [`spec.md`](spec.md), [`catalog.md`](catalog.md), [`change-character-class.md`](change-character-class.md),
-  [`teleport-character.md`](teleport-character.md), [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md)
+  [`teleport-character.md`](teleport-character.md), [`app/mail-command`](../../../openspec/specs/app/mail-command/spec.md)
 - [`../038-app-offline-sessions.md`](../038-app-offline-sessions.md), [`../040-command-receipts.md`](../040-command-receipts.md),
   [`../041-settings-sync.md`](../041-settings-sync.md),
   [`../030-gamedata-sync/enchant-contract.md`](../030-gamedata-sync/enchant-contract.md)

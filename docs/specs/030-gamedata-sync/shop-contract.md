@@ -6,8 +6,8 @@ contract of the shop catalog on the gd-sync stream: the entity `shop`. It is kep
 protocol, readiness, `null` vs empty snapshot) are in [`spec.md`](spec.md); the naming rules N1-N10 of
 [`skill-contract.md`](skill-contract.md) apply.
 
-Counterparts: platform storage and its internal API — `nx-gamedata/openspec/specs/shop/spec.md`; the shop commands —
-OpenSpec capability [`shop-commands`](../../../openspec/specs/shop-commands/spec.md). Issue:
+Counterparts: platform storage and its internal API — `nx-gamedata/openspec/specs/gamedata/shop/spec.md`; the shop commands —
+OpenSpec capability [`app/shop-command`](../../../openspec/specs/app/shop-command/spec.md). Issue:
 [l2nx/nx-gamedata#13](https://github.com/l2nx/nx-gamedata/issues/13), epic
 [l2nx/nx-platform#124](https://github.com/l2nx/nx-platform/issues/124).
 

@@ -1,4 +1,4 @@
-# item-augmentation-commands Specification
+# app/augmentation-command Specification
 
 ## Purpose
 
@@ -10,6 +10,8 @@ mode, where the roll keeps the item's augmentation and yields an `augmentation-c
 again. Embedded hosts keep the candidate in the adapter's store; headless hosts (nx-pulse) keep it in the game session.
 Every refusal comes before anything is spent; the engine decides every rule, roll and price. This capability holds the
 contract and the rules every host follows; each host's own spec holds its mechanics and links here.
+
+Parent: `app/augmentation`
 
 ## Requirements
 
@@ -836,5 +838,5 @@ whose augmentation did not reach the item's row is unknown too. An open receipt 
 
 ## Threat model
 
-Attacker and scope: capability `item-augmentation` of nx-gameservers. Here: the store is written only by the host process, and a candidate is never
+Attacker and scope: capability `app/augmentation` of nx-gameservers. Here: the store is written only by the host process, and a candidate is never
 taken from the wire; apply compares the command's candidate with the host's own row.

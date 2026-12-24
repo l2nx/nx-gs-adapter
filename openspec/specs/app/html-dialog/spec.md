@@ -1,4 +1,4 @@
-# html-dialogs Specification
+# app/html-dialog Specification
 
 ## Purpose
 
@@ -6,6 +6,8 @@ How every client of the platform reads an `html-dialog` of the game (an NPC dial
 and tutorial pages) and clicks through it: the client's html dialect, the numbering of its clickables, the rewrite of
 bypass actions for the platform and the allowlist the platform sanitizes with. The module `l2-protocol-game-html`
 (`protocols/game/html`) holds it; scenarios and the platform call it, no one parses dialog html on their own.
+
+Parent: `app/shop`
 
 ## Requirements
 

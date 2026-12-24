@@ -1,4 +1,4 @@
-# augmentation-catalog Specification
+# gamedata/augmentation-catalog Specification
 
 ## Purpose
 
@@ -10,6 +10,8 @@ own roll code and checks applicability with the check its refine packet uses; th
 repeats the engine's algorithm. The module mechanics (burst protocol, readiness, `null` vs empty snapshot) are in
 `docs/specs/030-gamedata-sync/spec.md`; the naming rules N1-N10 of `docs/specs/030-gamedata-sync/skill-contract.md`
 apply unchanged.
+
+Parent: `gamedata/augmentation-outcome`
 
 ## Requirements
 

@@ -7,7 +7,7 @@
 Three nx-gameservers-driven features landed on the same `nx-gs-adapter-api` release, all touching
 private-store / item-classification wire shape:
 
-- **Exact market-category signals** — `nx-gameservers` openspec/specs/private-store-category/spec.md
+- **Exact market-category signals** — `nx-gameservers` openspec/specs/app/private-store-category/spec.md
   needed a few `EtcItemType` values the host was silently dropping to `null`, plus a new
   `consumable` predicate on the item-template catalog wire DTO, so the market category bar can stop
   approximating.
@@ -28,7 +28,7 @@ index. No new design decisions are made here.
 `NONE` already existed on this enum but the host mapping (the host
 its item-template provider) fell through its `default -> null` branch for it and
 for these three — 4 host `EtcItemType` values were silently dropped. The host-side fix (out of scope
-for this repo — see `nx-gameservers` capability `private-store-category`) adds the 4 missing `case`s; `default -> null`
+for this repo — see `nx-gameservers` capability `app/private-store-category`) adds the 4 missing `case`s; `default -> null`
 remains for genuinely unmapped future values. Additive, backward-compatible — no existing constant
 changes meaning.
 
@@ -108,13 +108,13 @@ rollout (enchant-contract §6).
 
 ## Links
 
-- `nx-gameservers/openspec/specs/private-store-category/spec.md` — taxonomy owner for `EtcItemType` +
+- `nx-gameservers/openspec/specs/app/private-store-category/spec.md` — taxonomy owner for `EtcItemType` +
   `consumable`, deploy ordering across `nx-gs-adapter` → the host → `nx-gamedata` →
   `nx-gameservers`.
 - `nx-gameservers/docs/specs/052-private-store-start-commands.md` — full gate inventory, platform
   wiring (permissions, controller, audit), host handler design for the command family in §3.
-- `nx-gameservers/openspec/specs/private-store-trade-list/spec.md` — read-side filtering and package
+- `nx-gameservers/openspec/specs/app/private-store-trade-list/spec.md` — read-side filtering and package
   identity (`trader_id`-keyed) built on top of `Offer.packaged`.
-- `nx-gamedata/openspec/specs/item-template/spec.md` — thin spec for the
+- `nx-gamedata/openspec/specs/gamedata/item-template/spec.md` — thin spec for the
   `gd.item_templates.consumable` column (adapter-owned `EXCLUDED` semantics), cross-linking back to
-  `nx-gameservers` capability `private-store-category`.
+  `nx-gameservers` capability `app/private-store-category`.

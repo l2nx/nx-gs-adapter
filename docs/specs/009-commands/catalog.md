@@ -887,14 +887,14 @@ Package `item.augmentation`. Life stone augmentation from the app: the check of 
 `gameFee`, roll outcome, current augmentation, the character's pending candidate), one roll (`AugmentationRollOutcome` `APPLIED` or
 `CANDIDATE`), the apply of the pending candidate. Payloads, results, `ItemAugmentationRefusalReason` and host
 semantics live in the OpenSpec capability
-[`item-augmentation-commands`](../../../openspec/specs/item-augmentation-commands/spec.md).
+[`app/augmentation-command`](../../../openspec/specs/app/augmentation-command/spec.md).
 
 ### `SetItemEquippedCommand`, `UseItemCommand`
 
 Package `item.use`. A player puts an item on, takes it off, or uses one piece of a consumable. Equip names the wanted
 state, so a repeat never undoes it. The rules of `ItemTemplate.equippable` and `ItemTemplate.usable`, the refusals
 (`ItemUseRefusalReason`) and host semantics live in the OpenSpec capability
-[`item-use-commands`](../../../openspec/specs/item-use-commands/spec.md).
+[`app/item-use-command`](../../../openspec/specs/app/item-use-command/spec.md).
 
 ---
 
@@ -947,10 +947,10 @@ A repeat of a completed correlation id replays the stored `createdMailIds`.
 ### Player mail commands
 
 `SendPlayerMailCommand`, `AcceptMailCommand`, `ReturnMailCommand`, `CancelMailCommand`, `DeleteMailCommand` and
-`ReadMailCommand` (package `kafka.commands.mail`) are specified by the OpenSpec capability `player-mail-commands`
-([`openspec/specs/player-mail-commands/spec.md`](../../../openspec/specs/player-mail-commands/spec.md)): payloads,
+`ReadMailCommand` (package `kafka.commands.mail`) are specified by the OpenSpec capability `app/mail-command`
+([`openspec/specs/app/mail-command/spec.md`](../../../openspec/specs/app/mail-command/spec.md)): payloads,
 `MailRef`, the outcome rule, the refusal vocabulary `MailRefusalReason` / `MailRefusal`, the mail events and
-`MailSettings`. The scenarios that play them through the client's packets are the capability `command-scenarios`.
+`MailSettings`. The scenarios that play them through the client's packets are the capability `adapter/command-scenario`.
 All six are `OwnerVerified`. This entry holds no fields: the code and the capability are the source.
 
 ---
@@ -1490,7 +1490,7 @@ characters of the account missing from it as deleted.
 Package `shop`. A player opens the game's shops from the app and buys one entry, by the clicks from an opener (an NPC
 dialog or the Community Board), as the game client does. Open is a read: it answers the html dialog or the shop the
 last click opened. Payloads, results, `ShopRefusalReason`, the app fee and host semantics live in the OpenSpec
-capability [`shop-commands`](../../../openspec/specs/shop-commands/spec.md).
+capability [`app/shop-command`](../../../openspec/specs/app/shop-command/spec.md).
 
 ---
 
@@ -1741,7 +1741,7 @@ to players yet, so the contract is changed directly, with no deprecated fields a
 
 ### Changes of api `0.105.0` (mail, private store)
 
-- Added: `ReadMailCommand` (`NxCommand<Void>`) and `WellKnownReadMailReasons` (since replaced; contract: capability [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md)).
+- Added: `ReadMailCommand` (`NxCommand<Void>`) and `WellKnownReadMailReasons` (since replaced; contract: capability [`app/mail-command`](../../../openspec/specs/app/mail-command/spec.md)).
 - Removed (events, breaking): `PrivateStoreSnapshotEvent` and its `Offer` line, with no deprecated copy and no
   `EventTypeRegistry` binding left. Added: `PrivateStoreStateEvent`, `StoreState`, `StoreLine`, the full state of one
   trader's store; see [`039`](../039-private-store-state-event.md) (R8 for the removal, migration gate there).
@@ -1852,7 +1852,7 @@ to players yet, so the contract is changed directly, with no deprecated fields a
   `kafka.commands.mail.model`, next to `MailItem`.
 - Added (additive on the wire): `INSUFFICIENT_FEE` (`INVALID_STATE`, extensions `itemTemplateId`, `itemTemplateCount`)
   and `FEATURE_DISABLED` (`INVALID_STATE`, a fee item the host cannot charge) in both mail enums, the app's send and
-  accept fees (capability [`player-mail-commands`](../../../openspec/specs/player-mail-commands/spec.md)). Results
+  accept fees (capability [`app/mail-command`](../../../openspec/specs/app/mail-command/spec.md)). Results
   unchanged.
 - **Breaking (source):** fees in the app settings ([`../038-app-offline-sessions.md`](../038-app-offline-sessions.md)
   R31): `ItemEnchantSettings` takes `attemptFee` (`FeeSettings`: `enabled`, `itemTemplateId`, `itemTemplateCount`;
@@ -1914,9 +1914,9 @@ to players yet, so the contract is changed directly, with no deprecated fields a
   `character.itemAugmentation` group of `AppSettings` (`ItemAugmentationRules` for the host) and the keys
   `app.character.item-augmentation.enabled`, `app.character.item-augmentation.roll-fee.*`; the host capability
   `NxAugmentationCandidates` (`NxAdapter.augmentationCandidates()`, core) over the new adapter table
-  `l2nx_augmentation_candidates` (db-migrations). Contract: OpenSpec capability `item-augmentation-commands`.
+  `l2nx_augmentation_candidates` (db-migrations). Contract: OpenSpec capability `app/augmentation-command`.
 - Added (wire, closed vocabulary): `EtcItemType.LIFE_STONE`, decided by the life stone registry
-  (`LifeStone.etcItemType()`); OpenSpec capability `augmentation-catalog`.
+  (`LifeStone.etcItemType()`); OpenSpec capability `gamedata/augmentation-catalog`.
 - Changed (Java source and binary, not the wire): the `CharacterSettings` constructor takes the new
   `itemAugmentation` argument; a host that builds it must be recompiled.
 - Rollout: release the api, core and db-migrations together, then the platform (its `EtcItemType` CHECK knows
@@ -1927,7 +1927,7 @@ to players yet, so the contract is changed directly, with no deprecated fields a
 
 - Added (additive): `SetItemEquippedCommand`, `UseItemCommand` (wire type = class name, `OwnerVerified`), their results,
   `ItemUseRefusal`, `ItemUseRefusalReason`; `ItemTemplate.equippable` and `ItemTemplate.usable`, `null` when the host does
-  not know. Contract: OpenSpec capability `item-use-commands`.
+  not know. Contract: OpenSpec capability `app/item-use-command`.
 - Changed (Java source and binary, not the wire): the `ItemTemplate` constructor takes the two flags after `consumable`;
   the builder is unaffected.
 - Rollout: release the api, then the platform, then the hosts; a host that has not restarted answers

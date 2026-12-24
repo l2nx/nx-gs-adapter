@@ -1,4 +1,4 @@
-# player-mail-commands Specification
+# app/mail-command Specification
 
 ## Purpose
 
@@ -6,6 +6,8 @@ What a player does with the mail of their character from the platform: send, acc
 contract requires only what a game client sees, so a host inside the server and a headless client fill it the same way.
 Game rules belong to the server; a refusal names a reason and means that nothing was spent; a spend without a proven
 result is an unknown outcome. `SendMailCommand`, a system mail, is not part of it.
+
+Parent: `app/mail`
 
 ## Requirements
 

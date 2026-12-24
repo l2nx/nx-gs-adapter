@@ -207,7 +207,7 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   the fee is charged by the host, inside the command, atomically with it (an enchant and an attribute enchant: after the
   outcome, for the attempts made, [`enchant-item`](009-commands/enchant-item.md) R16), and its refusal is
   `INSUFFICIENT_FEE` ([`enchant-item`](009-commands/enchant-item.md) R16,
-  capability [`player-mail-commands`](../../openspec/specs/player-mail-commands/spec.md), mail fees), with
+  capability [`app/mail-command`](../../openspec/specs/app/mail-command/spec.md), mail fees), with
   the extension `appFee` (the fee the command asked for, a `Fee` object; names in
   [`009-commands/guide.md`](009-commands/guide.md) § Fees). A fee is only for commands from the app: the client's own
   actions and system mail have none. The fee item MUST be stackable (one stack, one row to debit and to verify in a
@@ -228,12 +228,12 @@ adapter and released (see [Rollout](#rollout)), as are the acknowledged end (R24
   `app.character.item-augmentation.enabled` (default `false`) and the fee triple
   `app.character.item-augmentation.roll-fee.*` (R31; one roll, whatever it draws; the apply is free). Nullable in the
   snapshot as a group added after the canon, its `rollFee` always present inside it; non-null in `AppRules`. Contract:
-  OpenSpec capability `item-augmentation-commands` ([`041`](041-settings-sync.md) R13). Owner decision 2026-12-17
+  OpenSpec capability `app/augmentation-command` ([`041`](041-settings-sync.md) R13). Owner decision 2026-12-17
   (l2nx/nx-gameservers#309).
 - R34. **Shop group.** The `character` domain gains the feature group `shop` (`ShopSettings` / `ShopRules`), keys
   `app.character.shop.*`. Its `buyFee` is the second kind of fee, a percent of the price (`PercentFeeSettings` /
   `PercentFeeRules`, keys `<prefix>-fee.enabled` / `.percent` / `.item-template-ids`), next to the fixed one of R31.
-  Nullable in the snapshot, non-null in `AppRules`. Keys, defaults and rules: OpenSpec capability `shop-commands`
+  Nullable in the snapshot, non-null in `AppRules`. Keys, defaults and rules: OpenSpec capability `app/shop-command`
   ([`041`](041-settings-sync.md) R14).
 
 **Out of scope:**
@@ -705,11 +705,11 @@ snapshot carries, with its snapshot path.
 | `app.character.item-attribute.attempt-fee.enabled`           | boolean | `true` / `false`                                                                  | `false`                       | fee of one item attribute enchant attempt from the app (R31), charged per attempt whatever its outcome; a fee that covers only some attempts runs those, none is `INSUFFICIENT_FEE`; `true` requires the two keys below. Snapshot `character.itemAttribute.attemptFee.enabled`                                                           |
 | `app.character.item-attribute.attempt-fee.item-template-id`  | long    | 1..2147483647; blank = unset                                                      | unset                         | item template of the fee; the host requires a stackable item it knows (R31: otherwise `FEATURE_DISABLED`). Snapshot `character.itemAttribute.attemptFee.itemTemplateId`                                                                                                                                                                  |
 | `app.character.item-attribute.attempt-fee.item-template-count` | long    | > 0; blank = unset                                                                | unset                         | how many of that item one attempt costs. Snapshot `character.itemAttribute.attemptFee.itemTemplateCount`                                                                                                                                                                                                                                 |
-| `app.character.item-augmentation.enabled`                    | boolean | `true` / `false`                                                                  | `false`                       | life stone augmentation from the app (capability `item-augmentation-commands`): an embedded host rolls and applies on a character out of the game or in it with a client of protocol 557; off: `FEATURE_DISABLED`. Snapshot `character.itemAugmentation.enabled` |
+| `app.character.item-augmentation.enabled`                    | boolean | `true` / `false`                                                                  | `false`                       | life stone augmentation from the app (capability `app/augmentation-command`): an embedded host rolls and applies on a character out of the game or in it with a client of protocol 557; off: `FEATURE_DISABLED`. Snapshot `character.itemAugmentation.enabled` |
 | `app.character.item-augmentation.roll-fee.enabled`           | boolean | `true` / `false`                                                                  | `false`                       | fee of one augmentation roll from the app (R31), whatever it draws; the apply is free; `true` requires the two keys below. Snapshot `character.itemAugmentation.rollFee.enabled` |
 | `app.character.item-augmentation.roll-fee.item-template-id`  | long    | 1..2147483647; blank = unset                                                      | unset                         | item template of the fee; the host requires a stackable item it knows (R31: otherwise `FEATURE_DISABLED`). Snapshot `character.itemAugmentation.rollFee.itemTemplateId` |
 | `app.character.item-augmentation.roll-fee.item-template-count` | long  | > 0; blank = unset                                                                | unset                         | how many of that item one roll costs. Snapshot `character.itemAugmentation.rollFee.itemTemplateCount` |
-| `app.character.shop.enabled`                                 | boolean | `true` / `false`                                                                  | `false`                       | shops of the game from the app (R34, capability `shop-commands`); off: `FEATURE_DISABLED`. Snapshot `character.shop.enabled` |
+| `app.character.shop.enabled`                                 | boolean | `true` / `false`                                                                  | `false`                       | shops of the game from the app (R34, capability `app/shop-command`); off: `FEATURE_DISABLED`. Snapshot `character.shop.enabled` |
 | `app.character.shop.npc-allowlist`                           | list    | NPC template ids 1..2147483647, comma-separated, no repeats                       | empty                         | NPCs whose shops the app may open; empty: none. Snapshot `character.shop.npcTemplateIds` |
 | `app.character.shop.community-board.enabled`                 | boolean | `true` / `false`                                                                  | `false`                       | shops of the Community Board from the app. Snapshot `character.shop.communityBoard` |
 | `app.character.shop.buy-fee.enabled`                         | boolean | `true` / `false`                                                                  | `false`                       | percent fee of one purchase (R34); `true` requires the two keys below. Snapshot `character.shop.buyFee.enabled` |

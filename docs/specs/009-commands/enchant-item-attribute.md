@@ -15,7 +15,7 @@
 > Related: [`enchant-item.md`](enchant-item.md) (the pattern this command copies; every rule of it that is not
 > overridden here holds), [`spec.md`](spec.md) (rail: `OwnerVerified`, `initiator`, `COMMAND_EXPIRED`,
 > `UNSUPPORTED_COMMAND`, R29 bans), the capability
-> [`command-scenarios`](../../../openspec/specs/command-scenarios/spec.md) (which packets the command sends and how the
+> [`adapter/command-scenario`](../../../openspec/specs/adapter/command-scenario/spec.md) (which packets the command sends and how the
 > replies are read), [`../040-command-receipts.md`](../040-command-receipts.md),
 > [`../038-app-offline-sessions.md`](../038-app-offline-sessions.md) (app settings file, fees R31),
 > [`../041-settings-sync.md`](../041-settings-sync.md) (R4 `attribute` group, R12 `character.itemAttribute`),
@@ -224,7 +224,7 @@ new terms land in the nx-l2 public glossary in the delivery.
 - [host rule] R9. One path with the client ([`enchant-item.md`](enchant-item.md) R9). The host MUST play the client's
   own packets into the game's own packet handlers: use the stone, and once the game lists the item as a possible target,
   the attribute request with the count. The scenario is `EnchantItemAttributeScenario` of `l2-protocol-game-p557-mapper`
-  ([`command-scenarios`](../../../openspec/specs/command-scenarios/spec.md)). The checks, the cap, the chance, the rolls
+  ([`adapter/command-scenario`](../../../openspec/specs/adapter/command-scenario/spec.md)). The checks, the cap, the chance, the rolls
   and the loop of the batch are the handlers'; the command repeats none of them and checks only that the named item and
   stone are the ones in the inventory and that the stone is an attribute stone. What the client path does about a forged
   or impossible request (an illegal-action report) holds for the command too. `CheckEnchantItemAttributeCommand` sends
