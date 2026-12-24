@@ -58,7 +58,6 @@ own, fill this".
 
 ## Workflow
 
-- Always confirm before creating or modifying files — never write code without user approval
 - Keep `CLAUDE.md`, `README.md`, and `docs/` in sync with code changes
 - Do not run `compile`/`build` after every change — only when explicitly asked or all changes are
   complete
