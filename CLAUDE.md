@@ -349,6 +349,16 @@ OIDC, so no secret is stored. Its findings are read, they block nothing.
   `itemTemplateCount`.
 - **Units live in field names, not comments** — `respawnSec`, `reuseDelayMs`, `chancePercent`.
   Non-physical counts / ids (`level`, `weight`, coordinates, stat values) stay unsuffixed.
+- **No `_` in the names of new fields, parameters and locals**, neither as a prefix nor inside. `UPPER_SNAKE` constants
+  and `method_shouldX_whenY` test names are not variables.
+
+## Imports and dependencies
+
+- **No fully qualified names where an import works**, in code, Javadoc and annotations. The only exception is two classes
+  with the same simple name in one file: import the more used one.
+- **Dependencies go through the version catalog**, and a dependency line carries no comment: it goes stale on the first
+  bump. A build-file comment explains build mechanics only (task order, a plugin workaround, the reason for an
+  `exclude`).
 
 ## Comments
 
