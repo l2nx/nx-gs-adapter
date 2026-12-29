@@ -584,7 +584,8 @@ public final class NxAdapter {
                 messagingTopics != null ? messagingTopics.getEvents() : Collections.emptyMap();
         EventsConfig cfg = eventsConfig != null ? eventsConfig : EventsConfig.defaults();
         EventsPublisher.Sender sender = (record, callback) -> NxKafka.instance().sendBytesKeyRecord(record, callback);
-        EventsPublisher.ProducerFlusher flusher = () -> NxKafka.instance().flush();
+        EventsPublisher.ProducerFlusher flusher =
+                timeoutMs -> NxKafka.instance().flush(Duration.ofMillis(timeoutMs));
         NxEvents facade = eventsFacade;
         if (facade == null) {
             EventsBootstrap.Started started = EventsBootstrap.start(serverId, familyTopics, sender, flusher, cfg);

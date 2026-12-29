@@ -29,6 +29,9 @@ public interface NxProducer {
     /** Blocks until buffered records reach the broker. */
     void flush();
 
+    /** Returns false when records are still in flight after {@code timeout}. */
+    boolean flush(Duration timeout);
+
     void close();
 
     static NxProducer create(Map<String, Object> config, Gson gson) {

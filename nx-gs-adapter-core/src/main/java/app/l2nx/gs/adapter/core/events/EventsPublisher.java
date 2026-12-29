@@ -29,7 +29,7 @@ public final class EventsPublisher {
     /** Lets the daemon finish its post-loop drain before the join times out. */
     private static final long SHUTDOWN_GRACE_MS = 1000L;
 
-    private static final ProducerFlusher NO_OP_FLUSHER = () -> {};
+    private static final ProducerFlusher NO_OP_FLUSHER = timeoutMs -> true;
 
     public enum DropPolicy {
         OLDEST,
@@ -58,7 +58,8 @@ public final class EventsPublisher {
 
     @FunctionalInterface
     public interface ProducerFlusher {
-        void flush();
+        /** Returns false when records are still in flight after {@code timeoutMs}. */
+        boolean flush(long timeoutMs);
     }
 
     private final Map<String, String> familyTopics;
@@ -175,12 +176,11 @@ public final class EventsPublisher {
             }
         }
         try {
-            producerFlusher.flush();
+            return producerFlusher.flush(Math.max(0L, deadline - System.currentTimeMillis()));
         } catch (Throwable t) {
             log.warn("Events flush: producer flush threw {} — {}", t.getClass().getName(), t.getMessage());
             return false;
         }
-        return timeoutMs <= 0 || System.currentTimeMillis() < deadline;
     }
 
     /** {@code DEGRADED} is never surfaced; operators derive degradation from the raw counters. */

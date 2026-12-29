@@ -61,6 +61,30 @@ class NxProducerIntegrationTest {
     }
 
     @Test
+    void flushWithTimeout_shouldGiveUpWhileTheBrokerIsDown_andTheRecordShouldArriveAfterIt() throws Exception {
+        String topic = "test.flush-timeout";
+        NxKafka kafka = buildKafka("test-producer-flush");
+        kafka.send(topic, new TestEvent("before", 1));
+        assertTrue(kafka.flush(Duration.ofSeconds(15)));
+
+        CountDownLatch delivered = new CountDownLatch(1);
+        AtomicReference<Exception> failure = new AtomicReference<>();
+        KAFKA.getDockerClient().pauseContainerCmd(KAFKA.getContainerId()).exec();
+        try {
+            kafka.send(topic, new TestEvent("during", 2), (metadata, exception) -> {
+                failure.set(exception);
+                delivered.countDown();
+            });
+            assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertFalse(kafka.flush(Duration.ofMillis(500))));
+        } finally {
+            KAFKA.getDockerClient().unpauseContainerCmd(KAFKA.getContainerId()).exec();
+        }
+
+        assertTrue(delivered.await(60, TimeUnit.SECONDS));
+        assertNull(failure.get());
+    }
+
+    @Test
     void send_shouldInvokeCallback_withMetadata() throws Exception {
         String topic = "test.callback";
         NxKafka kafka = buildKafka("test-producer-cb");

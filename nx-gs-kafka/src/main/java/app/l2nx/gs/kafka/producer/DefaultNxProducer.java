@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.apache.kafka.clients.producer.Callback;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.Producer;
@@ -220,6 +222,29 @@ class DefaultNxProducer implements NxProducer {
             producer.flush();
         } catch (Exception e) {
             log.warn("Error flushing producer", e);
+        }
+    }
+
+    /**
+     * KafkaProducer has no timed flush and blocks for up to delivery.timeout.ms while the broker is down, so the wait
+     * runs on a thread that is left behind on a timeout; closing the producer ends it.
+     */
+    @Override
+    public boolean flush(Duration timeout) {
+        CountDownLatch flushed = new CountDownLatch(1);
+        Thread flusher = new Thread(
+                () -> {
+                    flush();
+                    flushed.countDown();
+                },
+                "nx-kafka-flush");
+        flusher.setDaemon(true);
+        flusher.start();
+        try {
+            return flushed.await(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         }
     }
 

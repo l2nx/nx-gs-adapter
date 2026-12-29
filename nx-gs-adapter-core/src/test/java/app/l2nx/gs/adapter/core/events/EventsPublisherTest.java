@@ -196,7 +196,7 @@ class EventsPublisherTest {
             callback.onCompletion(null, null);
         };
         java.util.concurrent.atomic.AtomicInteger flushes = new java.util.concurrent.atomic.AtomicInteger();
-        EventsPublisher.ProducerFlusher flusher = flushes::incrementAndGet;
+        EventsPublisher.ProducerFlusher flusher = timeoutMs -> flushes.incrementAndGet() > 0;
 
         Map<String, String> topics = Collections.singletonMap("premiumpurchase", "acme.gs.events.premiumpurchase");
         EventTypeRegistry registry = new EventTypeRegistry();
@@ -220,12 +220,29 @@ class EventsPublisherTest {
         publisher = new EventsPublisher(
                 Collections.emptyMap(),
                 noopSender(),
-                flushes::incrementAndGet,
+                timeoutMs -> flushes.incrementAndGet() > 0,
                 cfg(10, EventsPublisher.DropPolicy.NEWEST, 0L),
                 new EventTypeRegistry());
 
         assertTrue(publisher.flush(1000L));
         assertEquals(1, flushes.get());
+    }
+
+    @Test
+    void flush_shouldReturnFalse_whenTheProducerStillHoldsRecordsAtTheTimeout() {
+        List<Long> timeouts = new ArrayList<Long>();
+        publisher = new EventsPublisher(
+                Collections.emptyMap(),
+                noopSender(),
+                timeoutMs -> {
+                    timeouts.add(timeoutMs);
+                    return false;
+                },
+                cfg(10, EventsPublisher.DropPolicy.NEWEST, 0L),
+                new EventTypeRegistry());
+
+        assertFalse(publisher.flush(1000L));
+        assertTrue(timeouts.get(0) > 0L && timeouts.get(0) <= 1000L, "got " + timeouts);
     }
 
     private static EventsConfig cfg(int capacity, EventsPublisher.DropPolicy policy, long shutdownDrainMs) {
