@@ -571,7 +571,7 @@ replies-published == 0}` is visible as a failure rather than as silence
 - **Handler throws `RuntimeException`** — replied as `INTERNAL_ERROR`, stack logged at WARN. There
   is no redelivery to retry into, which is the point: the same input would hit the same bug.
 - **Reply producer back-pressure** — replies go into the producer's record accumulator (R13). A
-  saturated accumulator blocks `send(...)` up to `delivery.timeout.ms` on the consumer thread,
+  saturated accumulator blocks `send(...)` up to `max.block.ms` on the consumer thread,
   which slows the topic but cannot lose the offset position, since the offset was already
   committed.
 - **`commandsRepliesTopic` unconfigured** — handlers run to completion, every reply is dropped and

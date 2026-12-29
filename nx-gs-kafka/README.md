@@ -207,7 +207,7 @@ The library pins durability-relevant producer defaults; per-property overrides v
 | `linger.ms`                             | `10`                |
 | `compression.type`                      | `gzip`              |
 | `retries`                               | `Integer.MAX_VALUE` |
-| `delivery.timeout.ms`                   | `120000`            |
+| `delivery.timeout.ms`                   | `600000`            |
 
 Consumer side: `enable.auto.commit=false` is pinned — commits happen synchronously
 after handler success.

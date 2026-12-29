@@ -36,7 +36,7 @@ the published jar so consumers don't see a separate `nx-gs-log` Maven dep.
 | `linger.ms`                             | `10`                |
 | `compression.type`                      | `gzip`              |
 | `retries`                               | `Integer.MAX_VALUE` |
-| `delivery.timeout.ms`                   | `120000`            |
+| `delivery.timeout.ms`                   | `600000`            |
 
 `lz4` / `snappy` / `zstd` native libs are excluded in `build.gradle.kts` — only
 `gzip` (JDK-built-in) works without classpath additions.

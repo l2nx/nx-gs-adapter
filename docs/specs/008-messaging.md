@@ -415,7 +415,7 @@ command-handler authors across `char` / `clan` / `mail` / `account` domains.
   at-least-once durability defaults into the single producer: `acks=all`,
   `enable.idempotence=true`, `max.in.flight.requests.per.connection=5`,
   `linger.ms=10`, `compression.type=gzip`, `retries=Integer.MAX_VALUE`,
-  `delivery.timeout.ms=120000`. All overridable via user properties (config
+  `delivery.timeout.ms=600000`. All overridable via user properties (config
   file or system properties). The at-least-once contract is enforced at the
   producer level, not merely claimed in docs.]
 
@@ -453,7 +453,7 @@ event payload via a hardcoded type-registry, and hands off to the single
 encoded to UTF-8 bytes at the boundary). Producer durability is wire-enforced
 — `acks=all`, `enable.idempotence=true`, `max.in.flight.requests.per.connection=5`,
 `linger.ms=10`, `compression.type=gzip`, `retries=Integer.MAX_VALUE`,
-`delivery.timeout.ms=120000` — all overridable via user properties. Producer
+`delivery.timeout.ms=600000` — all overridable via user properties. Producer
 close timeout is configurable via `KafkaConfig.Builder.producerCloseTimeout(Duration)`
 (default `10s`).
 
@@ -729,8 +729,16 @@ Object payload)` would allow). Adding a family is a binary-compatible API
   callers had to keep in sync with their own producer properties. Adapter-core
   now defaults `acks=all`, `enable.idempotence=true`, `max.in.flight=5`,
   `linger.ms=10`, `compression=gzip`, `retries=MAX`,
-  `delivery.timeout.ms=120000` at the producer level. User properties
+  `delivery.timeout.ms=600000` at the producer level. User properties
   (config file or sysprops) override but the wire defaults are conservative.
+
+- **Decision:** A record waits for the broker for 10 minutes, `flush` only for its own timeout.
+  **Why:** events have no copy on disk, so an expired record is lost, and a planned reboot of the broker host took
+  118 s of the former 120 s limit (2026-12-15). `KafkaProducer.flush()` blocks until every record completes or
+  expires, which would hold a stopping game server for those 10 minutes, so the wait is bounded in
+  `DefaultNxProducer.flush(Duration)`. The limit past that is the 32 MiB `buffer.memory`; db-sync, runtime-sync and
+  gd-sync share it with the events. Considered: a disk queue on the host — the only way to survive an outage longer
+  than the buffer, not needed for a planned reboot.
 
 - **Decision:** UUIDv7 lives in `:nx-gs-commons`, hand-rolled, no fasterxml.
   **Why:** `:nx-gs-adapter-api` charter is zero-runtime-deps; `:nx-gs-commons`

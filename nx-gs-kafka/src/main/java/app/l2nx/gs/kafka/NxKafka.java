@@ -5,6 +5,7 @@ import app.l2nx.gs.kafka.consumer.ReplyContext;
 import app.l2nx.gs.kafka.producer.NxProducer;
 import app.l2nx.gs.log.NxLog;
 import app.l2nx.gs.log.NxLogFactory;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.*;
@@ -258,6 +259,19 @@ public final class NxKafka {
         }
     }
 
+    /** As {@link #flush()}, but gives up after {@code timeout}; returns false when records are still in flight then. */
+    public boolean flush(Duration timeout) {
+        if (closed.get()) {
+            return true;
+        }
+        sendLock.readLock().lock();
+        try {
+            return closed.get() || producer.flush(timeout);
+        } finally {
+            sendLock.readLock().unlock();
+        }
+    }
+
     public boolean isConnected() {
         return state == KafkaState.CONNECTED;
     }
@@ -346,7 +360,8 @@ public final class NxKafka {
         props.put(ProducerConfig.LINGER_MS_CONFIG, "10");
         props.put(ProducerConfig.COMPRESSION_TYPE_CONFIG, "gzip");
         props.put(ProducerConfig.RETRIES_CONFIG, Integer.toString(Integer.MAX_VALUE));
-        props.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, "120000");
+        // Outlives a reboot of the broker host (about 2 minutes): a record that expires is lost.
+        props.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, "600000");
         props.putAll(config.getProperties());
         props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, config.getBrokers());
         props.put(ProducerConfig.CLIENT_ID_CONFIG, config.getClientId() + "-producer");

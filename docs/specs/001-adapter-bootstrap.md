@@ -434,7 +434,7 @@ Lifecycle FSM (`AdapterState`) — единственный шарящийся s
     containing escape-significant characters produced a malformed JAAS value. Also
     wires the at-least-once producer durability defaults (`acks=all`,
     `enable.idempotence=true`, `max.in.flight=5`, `linger.ms=10`,
-    `compression=gzip`, `retries=MAX`, `delivery.timeout.ms=120000`) — all
+    `compression=gzip`, `retries=MAX`, `delivery.timeout.ms=600000`) — all
     overridable via user properties.
   - `kafka/KafkaFactory.java` [done] — interface (test seam over the
     `NxKafka.configure().build()` singleton); contract returns post-build `KafkaState`

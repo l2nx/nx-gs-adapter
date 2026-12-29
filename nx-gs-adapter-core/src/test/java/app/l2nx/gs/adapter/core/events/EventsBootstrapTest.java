@@ -36,7 +36,7 @@ class EventsBootstrapTest {
         CountDownLatch latch = new CountDownLatch(1);
 
         EventsBootstrap.Started started = EventsBootstrap.start(
-                SERVER_ID, topics(), recordingSender(sent, latch), () -> {}, EventsConfig.defaults());
+                SERVER_ID, topics(), recordingSender(sent, latch), timeoutMs -> true, EventsConfig.defaults());
         publisher = started.publisher();
         started.events().publish(snapshot());
 
@@ -46,8 +46,8 @@ class EventsBootstrapTest {
 
     @Test
     void swap_shouldKeyTheSnapshotByTheNewServerId() throws InterruptedException {
-        EventsBootstrap.Started started =
-                EventsBootstrap.start(SERVER_ID, topics(), (record, callback) -> {}, () -> {}, EventsConfig.defaults());
+        EventsBootstrap.Started started = EventsBootstrap.start(
+                SERVER_ID, topics(), (record, callback) -> {}, timeoutMs -> true, EventsConfig.defaults());
         started.publisher().stop();
         AtomicReference<ProducerRecord<byte[], Object>> sent = new AtomicReference<ProducerRecord<byte[], Object>>();
         CountDownLatch latch = new CountDownLatch(1);
@@ -57,7 +57,7 @@ class EventsBootstrapTest {
                 NEXT_SERVER_ID,
                 topics(),
                 recordingSender(sent, latch),
-                () -> {},
+                timeoutMs -> true,
                 EventsConfig.defaults());
         started.events().publish(snapshot());
 
