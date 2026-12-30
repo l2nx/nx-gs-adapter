@@ -81,10 +81,8 @@ public final class ModuleRegistry {
     }
 
     /** Reverse discovery order; failures are logged and don't abort the sequence. */
-    public void shutdown() {
-        List<AdapterModule> reversed = new ArrayList<AdapterModule>(snapshot());
-        Collections.reverse(reversed);
-        for (AdapterModule m : reversed) {
+    public void stop() {
+        for (AdapterModule m : reversed()) {
             invokeIgnoringFailure(m, "stop", new Runnable() {
                 @Override
                 public void run() {
@@ -92,7 +90,11 @@ public final class ModuleRegistry {
                 }
             });
         }
-        for (AdapterModule m : reversed) {
+    }
+
+    /** Runs after {@link #stop()}, in the same order and with the same failure policy. */
+    public void disconnect() {
+        for (AdapterModule m : reversed()) {
             invokeIgnoringFailure(m, "onDisconnect", new Runnable() {
                 @Override
                 public void run() {
@@ -131,6 +133,12 @@ public final class ModuleRegistry {
         synchronized (lock) {
             return Collections.unmodifiableList(new ArrayList<AdapterModule>(modules));
         }
+    }
+
+    private List<AdapterModule> reversed() {
+        List<AdapterModule> reversed = snapshot();
+        Collections.reverse(reversed);
+        return reversed;
     }
 
     private List<AdapterModule> snapshot() {

@@ -27,6 +27,8 @@ public final class DefaultKafkaFactory implements KafkaFactory {
                 .brokers(brokers)
                 .clientId(clientId)
                 .gson(gson)
+                // NxAdapter closes the client itself; its own hook would cut off the events still queued.
+                .jvmShutdownHook(false)
                 .onStateChange(stateChangeListener);
         for (Map.Entry<String, Object> e : properties.entrySet()) {
             builder.property(e.getKey(), e.getValue());

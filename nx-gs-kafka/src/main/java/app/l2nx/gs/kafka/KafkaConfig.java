@@ -16,6 +16,7 @@ public final class KafkaConfig {
     private final boolean reconnect;
     private final long reconnectIntervalMs;
     private final Duration producerCloseTimeout;
+    private final boolean jvmShutdownHook;
     private final Map<String, Object> properties;
     private final Map<String, byte[]> producerStaticHeaders;
     private final Gson gson;
@@ -28,6 +29,7 @@ public final class KafkaConfig {
         this.reconnect = builder.reconnect;
         this.reconnectIntervalMs = builder.reconnectIntervalMs;
         this.producerCloseTimeout = builder.producerCloseTimeout;
+        this.jvmShutdownHook = builder.jvmShutdownHook;
         this.properties = Collections.unmodifiableMap(new HashMap<>(builder.properties));
         this.producerStaticHeaders = Collections.unmodifiableMap(new HashMap<>(builder.producerStaticHeaders));
         this.gson = builder.gson;
@@ -58,6 +60,10 @@ public final class KafkaConfig {
         return producerCloseTimeout;
     }
 
+    public boolean isJvmShutdownHook() {
+        return jvmShutdownHook;
+    }
+
     public Map<String, Object> getProperties() {
         return properties;
     }
@@ -82,6 +88,7 @@ public final class KafkaConfig {
         private boolean reconnect = true;
         private long reconnectIntervalMs = 30000;
         private Duration producerCloseTimeout = Duration.ofSeconds(10);
+        private boolean jvmShutdownHook = true;
         private final Map<String, Object> properties = new HashMap<>();
         private final Map<String, byte[]> producerStaticHeaders = new HashMap<>();
         private Gson gson = new Gson();
@@ -120,6 +127,12 @@ public final class KafkaConfig {
          */
         public Builder producerCloseTimeout(Duration timeout) {
             this.producerCloseTimeout = timeout;
+            return this;
+        }
+
+        /** Default true. With false the owner calls {@link NxKafka#shutdown()} itself, or queued records are lost. */
+        public Builder jvmShutdownHook(boolean enabled) {
+            this.jvmShutdownHook = enabled;
             return this;
         }
 

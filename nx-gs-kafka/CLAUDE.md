@@ -57,6 +57,8 @@ is redelivered on the next poll / on restart.
 - **Idempotent shutdown.** A `CountDownLatch` guards `NxKafka.shutdown()` so that
   concurrent callers (e.g. application code + the JVM shutdown hook) all await
   the first caller's completion instead of racing each other.
+- **The JVM shutdown hook is optional.** `KafkaConfig.Builder.jvmShutdownHook(false)` is for an owner that closes the
+  client itself: JVM hooks run in parallel, so the client's own hook would close it under records still being sent.
 - **Send-vs-close.** Operations are guarded by a `ReentrantReadWriteLock` —
   every `send(...)` takes the read lock, `close(...)` takes the write lock.
   No send can race a close.

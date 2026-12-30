@@ -50,13 +50,14 @@ class ModuleRegistryTest {
     }
 
     @Test
-    void shutdown_shouldInvokeStopThenOnDisconnect_inReverseOrder() {
+    void stopThenDisconnect_shouldRunInReverseOrder() {
         RecordingModule first = new RecordingModule("a-first");
         RecordingModule second = new RecordingModule("z-second");
         ModuleRegistry registry = new ModuleRegistry();
         registry.discoverFrom(Arrays.asList(first, second));
 
-        registry.shutdown();
+        registry.stop();
+        registry.disconnect();
 
         assertEquals(
                 Arrays.asList("z-second.stop", "a-first.stop", "z-second.onDisconnect", "a-first.onDisconnect"),
@@ -64,13 +65,14 @@ class ModuleRegistryTest {
     }
 
     @Test
-    void shutdown_shouldContinue_whenStopThrows() {
+    void stop_shouldContinue_whenAModuleThrows() {
         ThrowingOnStopModule first = new ThrowingOnStopModule("a");
         RecordingModule second = new RecordingModule("b");
         ModuleRegistry registry = new ModuleRegistry();
         registry.discoverFrom(Arrays.asList(first, second));
 
-        registry.shutdown();
+        registry.stop();
+        registry.disconnect();
 
         assertTrue(first.onDisconnectCalled);
         assertTrue(second.onDisconnectCalled);

@@ -111,7 +111,12 @@ DEGRADED` post-handshake. Reconnect cycles (re-fetched creds) MUST shut down the
   - `void shutdown()` — graceful stop: cancel heartbeat scheduler, close Kafka producer,
     transition to `CLOSED`, emit a final `onStateChange(CLOSED)` callback. Idempotent.
 - [done] R9. Adapter MUST register a JVM shutdown hook on `start()` that invokes `shutdown()`
-  idempotently for graceful resource cleanup.
+  idempotently for graceful resource cleanup. A host whose own hook saves and disconnects players calls
+  `NxAdapter.hostControlsShutdown()` once that hook is registered (before it nobody but the adapter's hook closes the
+  adapter): JVM hooks run in parallel, so the adapter's hook then only stops
+  the work (heartbeat, commands, sync, app sessions; `AdapterModule.stop()`), while events and Kafka stay open until the
+  host calls `shutdown()` (`onDisconnect()`, events drain, Kafka close). The Kafka client the adapter builds has no hook
+  of its own: it would close under the events still queued.
 - [done] R10. Adapter MUST never propagate exceptions to host-JVM threads — including the
   calling thread of `NxAdapter.start()`. Every entry point (the caller's `start()` thread,
   connect retry loop, heartbeat scheduler tick, Kafka producer callback) MUST catch
@@ -473,7 +478,7 @@ Lifecycle FSM (`AdapterState`) — единственный шарящийся s
     `EntityStats.lastSyncEpochMs` and `SyncEvent.timestampEpochMs`
   - shutdown hook is registered inline inside `NxAdapter.start()` (no separate
     `ShutdownHook.java`); a `Thread` named `nx-adapter-shutdown` wrapping
-    `SafeRunnable.wrap(INSTANCE::shutdown)`
+    `SafeRunnable.wrap(INSTANCE::onJvmShutdown)`
   - logging via `app.l2nx.gs.log.NxLog` from sibling `:nx-gs-log` subproject (shadow-included
     into the published jar — see Integration points)
 - `nx-gs-adapter-core/src/test/java/app/l2nx/gs/adapter/core/` — unit tests for
@@ -569,7 +574,7 @@ ofMinutes(5)`, capped at 5 minutes for all subsequent attempts.
   dashboards show session-uptime rather than adapter-uptime. The tick runnable
   is wrapped in `SafeRunnable`; errors are logged, never propagated.
 - **JVM shutdown hook** [done] (R9) — registered inline in `NxAdapter.start()` via
-  `Runtime.getRuntime().addShutdownHook(new Thread(SafeRunnable.wrap(INSTANCE::shutdown,
+  `Runtime.getRuntime().addShutdownHook(new Thread(SafeRunnable.wrap(INSTANCE::onJvmShutdown,
 log), "nx-adapter-shutdown"))`. Skipped on `FAILED` (config error) and on `DISABLED`
   (R14 short-circuit) so a misconfigured / disabled adapter doesn't leave a hook
   attached. `shutdown()` itself is idempotent — JVM-exit hook + explicit host call won't
@@ -617,9 +622,11 @@ log), "nx-adapter-shutdown"))`. Skipped on `FAILED` (config error) and on `DISAB
    `KafkaPublisher`. nx-gs-kafka handles producer-side retries and reconnection;
    failed sends do not change adapter state. The tick runnable is wrapped in
    `SafeRunnable` so an uncaught throwable can't cancel the schedule.
-5. **Shutdown** — JVM shutdown hook (`nx-adapter-shutdown`) OR explicit `shutdown()` →
-   `closed.compareAndSet` guards idempotency → stop heartbeat → cancel schedulers →
-   `NxKafka.shutdown()` (when alive) → state `CLOSED`.
+5. **Shutdown** — two idempotent steps under one lock. Stop the work: heartbeat, connect scheduler, modules' `stop()`,
+   app sessions, commands. Close: modules' `onDisconnect()`, IO pool, events drain, `NxKafka.shutdown()` (when alive) →
+   state `CLOSED`. Explicit `shutdown()` and the JVM shutdown hook (`nx-adapter-shutdown`) run both; after
+   `hostControlsShutdown()` the hook runs only the first. A handshake holds the same lock while it starts Kafka and the
+   modules, and starts nothing once the work is stopped.
 
 ### Integration points
 

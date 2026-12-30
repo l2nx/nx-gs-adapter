@@ -184,6 +184,7 @@ NxKafka kafka = NxKafka.configure()
     .reconnect(true)                          // optional, default: true
     .reconnectInterval(30, TimeUnit.SECONDS)  // optional, default: 30s, max: 5min
     .producerCloseTimeout(Duration.ofSeconds(10))  // optional, default: 10s
+    .jvmShutdownHook(false)                   // optional, default: true; false = you call shutdown() yourself
     .gson(customGson)                         // optional, default: new Gson()
     .onStateChange(state -> log.info("Kafka state: {}", state))  // optional
     .property("security.protocol", "SASL_SSL") // any kafka-clients property

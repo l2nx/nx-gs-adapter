@@ -127,7 +127,9 @@ consecutiveErrors }` — populated by `cdc-engine` per cycle; surfaced through t
   - **on shutdown:** `NxAdapter.shutdown()` iterates modules in **reverse discovery
     order**, calling `module.stop()` first on each, then iterates again calling
     `module.onDisconnect()`. Reverse order matches resource-acquisition ordering for
-    future cross-module deps.
+    future cross-module deps. After `NxAdapter.hostControlsShutdown()` a JVM exit runs only the `stop()` pass; the
+    `onDisconnect()` pass waits for the host's `shutdown()`, so a module that publishes events must not release
+    `NxEvents` in `stop()`.
 
 - [done] R6. `HeartbeatEvent` MUST carry `List<ModuleStatus> enabledModules` (optional on the wire: a `HEADLESS`
   sender, [`001`](../001-adapter-bootstrap.md) R7a, sends an empty list).
@@ -353,8 +355,8 @@ deleted` from one cycle's diff; nested inside `EntityStats.lastCycleChanges`.
   - `connect(ConnectContext)` — two-phase `onConnect` then `start` dispatch;
     modules whose `onConnect` throws are marked `FAILED` and skipped in the
     `start` pass
-  - `shutdown()` — reverse-order `stop` then `onDisconnect` dispatch;
-    shutdown failures are logged but do not abort the sequence
+  - `stop()`, then `disconnect()` — reverse-order `stop` and `onDisconnect` dispatch;
+    failures are logged but do not abort the sequence
   - `currentStatuses()` — snapshot of `ModuleStatus` per discovered module;
     `FAILED` modules return `{name, "FAILED", empty}` without invoking the module;
     a throwing `currentStatus()` falls back to the same shape
@@ -412,10 +414,12 @@ HeartbeatService tick
 
 ```
 NxAdapter.shutdown()
-  → ModuleRegistry.shutdown()
+  → ModuleRegistry.stop()
        → for each module IN REVERSE DISCOVERY ORDER:
            SafeRunnable.wrap(module.stop()).run()
            on Throwable: log, continue (already shutting down)
+  → stop app sessions and commands
+  → ModuleRegistry.disconnect()
        → for each module IN REVERSE DISCOVERY ORDER:
            SafeRunnable.wrap(module.onDisconnect()).run()
            on Throwable: log, continue

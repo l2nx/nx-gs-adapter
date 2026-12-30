@@ -70,6 +70,7 @@ public final class NxAdapter {
     private static final AtomicReference<AdapterState> STATE = new AtomicReference<>(AdapterState.INIT);
     private static final NxRuntimeSyncImpl RUNTIME_SYNC = new NxRuntimeSyncImpl();
     private static final AtomicBoolean started = new AtomicBoolean(false);
+    private static final AtomicBoolean workStopped = new AtomicBoolean(false);
     private static final AtomicBoolean closed = new AtomicBoolean(false);
     /** Latches on first ACTIVE: before it a connect failure stays REGISTERING, after it drives DEGRADED. */
     private static final AtomicBoolean wasActive = new AtomicBoolean(false);
@@ -88,6 +89,7 @@ public final class NxAdapter {
     private static volatile ModuleRegistry moduleRegistry;
     private static volatile String adapterVersion;
     private static volatile Thread shutdownHook;
+    private static volatile boolean hostControlsShutdown;
     private static volatile KafkaFactory kafkaFactoryOverride;
     private static volatile boolean failEventsBootstrapForTesting;
     private static volatile EventsPublisher eventsPublisher;
@@ -121,6 +123,16 @@ public final class NxAdapter {
      */
     public static void hostExecutor(Executor executor) {
         hostExecutorRef.set(executor);
+    }
+
+    /**
+     * For a host whose own JVM shutdown hook keeps saving and disconnecting players and then calls {@link #shutdown()}.
+     * JVM hooks run in parallel, so the adapter's hook then only stops commands, sync and app sessions; events are
+     * accepted and sent until that call. Call it once that host hook is registered: from here on nobody else closes
+     * the adapter, and the events still queued at the exit would be lost.
+     */
+    public static void hostControlsShutdown() {
+        hostControlsShutdown = true;
     }
 
     public static AdapterState state() {
@@ -283,12 +295,23 @@ public final class NxAdapter {
     /** Idempotent; a concurrent second caller blocks until the in-flight shutdown completes. */
     public void shutdown() {
         synchronized (shutdownLock) {
-            shutdownLocked();
+            stopWork();
+            close();
         }
     }
 
-    private void shutdownLocked() {
-        if (!closed.compareAndSet(false, true)) {
+    private void onJvmShutdown() {
+        if (!hostControlsShutdown) {
+            shutdown();
+            return;
+        }
+        synchronized (shutdownLock) {
+            stopWork();
+        }
+    }
+
+    private static void stopWork() {
+        if (!workStopped.compareAndSet(false, true)) {
             return;
         }
 
@@ -324,11 +347,10 @@ public final class NxAdapter {
         ModuleRegistry registry = moduleRegistry;
         if (registry != null) {
             try {
-                registry.shutdown();
+                registry.stop();
             } catch (Throwable t) {
-                log.error("ModuleRegistry.shutdown threw {}", t.getClass().getName(), t);
+                log.error("ModuleRegistry.stop threw {}", t.getClass().getName(), t);
             }
-            moduleRegistry = null;
         }
         AppSessionsRuntime.shutdown();
         AppSettingsRuntime.shutdown();
@@ -344,6 +366,22 @@ public final class NxAdapter {
             commandsConsumer = null;
         }
         shutdownDeferredReplies();
+    }
+
+    private static void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
+
+        ModuleRegistry registry = moduleRegistry;
+        if (registry != null) {
+            try {
+                registry.disconnect();
+            } catch (Throwable t) {
+                log.error("ModuleRegistry.disconnect threw {}", t.getClass().getName(), t);
+            }
+            moduleRegistry = null;
+        }
 
         ExecutorService io = ioExecutor;
         if (io != null) {
@@ -427,7 +465,7 @@ public final class NxAdapter {
     }
 
     private static void registerShutdownHook() {
-        Thread hook = new Thread(SafeRunnable.wrap(INSTANCE::shutdown, log), "nx-adapter-shutdown");
+        Thread hook = new Thread(SafeRunnable.wrap(INSTANCE::onJvmShutdown, log), "nx-adapter-shutdown");
         try {
             Runtime.getRuntime().addShutdownHook(hook);
             shutdownHook = hook;
@@ -463,7 +501,18 @@ public final class NxAdapter {
         }
     }
 
+    /** Under the shutdown lock: a handshake that ends during the stop would start commands and sync nobody stops. */
     private static void initKafka(KafkaInitializer init, HostConnectFlow<?> active) {
+        synchronized (shutdownLock) {
+            if (workStopped.get()) {
+                log.info("Handshake completed during the shutdown, Kafka is not started");
+                return;
+            }
+            startOnKafka(init, active);
+        }
+    }
+
+    private static void startOnKafka(KafkaInitializer init, HostConnectFlow<?> active) {
         // Test paths call initKafka directly; prime an IO pool so ConnectContext.io() and CommandContext.io() work
         if (ioExecutor == null) {
             ioExecutor = createIoExecutor(AdapterConfig.defaultIoWorkers());
@@ -867,7 +916,9 @@ public final class NxAdapter {
         STATE.set(AdapterState.INIT);
         stateCallback = null;
         started.set(false);
+        workStopped.set(false);
         closed.set(false);
+        hostControlsShutdown = false;
         wasActive.set(false);
         kafkaFactoryOverride = null;
         failEventsBootstrapForTesting = false;

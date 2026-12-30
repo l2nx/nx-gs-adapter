@@ -45,8 +45,12 @@ public final class NxKafka {
         this.state = KafkaState.CREATED;
         this.stateChangeListener = config.getStateChangeListener();
 
-        shutdownHook = new Thread(this::doShutdown, "nx-gs-kafka-shutdown");
-        Runtime.getRuntime().addShutdownHook(shutdownHook);
+        if (config.isJvmShutdownHook()) {
+            shutdownHook = new Thread(this::doShutdown, "nx-gs-kafka-shutdown");
+            Runtime.getRuntime().addShutdownHook(shutdownHook);
+        } else {
+            shutdownHook = null;
+        }
 
         this.adminClient = createAdminClient();
         tryConnect();
@@ -280,12 +284,17 @@ public final class NxKafka {
         return state;
     }
 
-    /** Idempotent; also runs as a JVM shutdown hook. Concurrent callers wait for the first to finish. */
+    /**
+     * Idempotent; also runs as a JVM shutdown hook unless {@link KafkaConfig.Builder#jvmShutdownHook} is off.
+     * Concurrent callers wait for the first to finish.
+     */
     public void shutdown() {
-        try {
-            Runtime.getRuntime().removeShutdownHook(shutdownHook);
-        } catch (IllegalStateException e) {
-            // JVM already shutting down; the hook is firing or has fired
+        if (shutdownHook != null) {
+            try {
+                Runtime.getRuntime().removeShutdownHook(shutdownHook);
+            } catch (IllegalStateException e) {
+                // JVM already shutting down; the hook is firing or has fired
+            }
         }
         doShutdown();
         try {
